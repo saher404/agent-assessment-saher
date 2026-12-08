@@ -43,6 +43,13 @@
 | `ghcr.nju.edu.cn` | `502` |
 | 本机工作站直连同一 CDN | 477 KB/s，约为实例的 9 倍 |
 
+**拉取故障与恢复（实际发生，2026-12-09 01:38–01:57）**
+
+- 现象：`docker pull` 进程存在、`/var/lib/containerd` 停止增长、60 秒增量 0 字节；`journalctl -u docker` 只有 `failed to cleanup "extract-…" … does not exist`，无网络错误。
+- 诱因：多次 `pkill -f 'docker pull'` 中断拉取后，dockerd 侧留下僵死连接与未清理的 extract 快照。
+- 恢复：`systemctl restart docker` 后重新拉取，速率恢复为 153 KiB/s（60 秒 9 MiB）。
+- 结论：中断拉取会留下脏状态，恢复手段是重启 dockerd；生产拉取不要用 `pkill` 中断。
+
 ## 3. 出站可达性实测
 
 | 目标 | 时间 | 结果 |
