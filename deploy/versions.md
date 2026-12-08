@@ -23,13 +23,25 @@
 
 2026-12-09 00:38 用 `docker buildx imagetools inspect` 核对，三个地址均存在并返回 OCI image index：
 
-| 镜像 | tag | index digest | 平台 |
-|---|---|---|---|
-| `ghcr.io/chaitin/octobus` | `latest` | `sha256:377409360a3d54f8e058340a7fb4874a994f18d11d35ba8f7cae0bec23a724a6` | linux/amd64、linux/arm64 |
-| `ghcr.io/chaitin/agent-compose` | `latest` | `sha256:3117226250256b03d25815bd1bb584ade5ac225b83f55d527be122b8b75a61e8` | 待补完整矩阵 |
-| `ghcr.io/chaitin/agent-compose-guest` | `latest` | `sha256:a99584629d9fe8c677683cdb6be88578b556a6e04e50abc5f1039424fdbefe73` | 待补完整矩阵 |
+| 镜像 | index digest（tag `latest`） | 架构 | amd64 平台 digest | amd64 体积 |
+|---|---|---|---|---|
+| `ghcr.io/chaitin/octobus` | `sha256:377409360a3d54f8e058340a7fb4874a994f18d11d35ba8f7cae0bec23a724a6` | amd64、arm64 | `sha256:c0f7593eab7cff7e16a2b6c7521c45f6da453c40e364f89086bfe4a9e2a9b78f` | 163.0 MiB |
+| `ghcr.io/chaitin/agent-compose` | `sha256:3117226250256b03d25815bd1bb584ade5ac225b83f55d527be122b8b75a61e8` | amd64（另有 attestation） | `sha256:fa7b6a71d5ee5ff9b9bb8dd66b4b16837dabbea06e612e8bba34a2cd2e16ede2` | 201.7 MiB |
+| `ghcr.io/chaitin/agent-compose-guest` | `sha256:a99584629d9fe8c677683cdb6be88578b556a6e04e50abc5f1039424fdbefe73` | amd64（另有 attestation） | `sha256:5ff85d8da1021a2efa60871e6d87e7726ae88f505e841cbef6b2f79b445a777c` | 1758.2 MiB |
 
-`latest` 不是可复现引用：部署时改用 `@sha256:` 形式固定 digest，并把实际使用的 digest 回填到本表。
+三个 amd64 镜像合计约 2.1 GiB。`latest` 不是可复现引用：部署时改用 `@sha256:` 形式（见 `deploy/README.md`）。
+
+**镜像搬运实测（2026-12-09 01:20–01:35）**
+
+| 方式 | 结果 |
+|---|---|
+| 直连 `ghcr.io`（单连接） | blob 307 跳 `pkg-containers.githubusercontent.com`，实测 24–54 KB/s；按 2.1 GiB 估算约 12 小时 |
+| 直连 + `max-concurrent-downloads=16` | 聚合速率约 200 KB/s 量级，downloads 落在 `/var/lib/containerd`（不是 `/var/lib/docker`） |
+| `ghcr.dockerproxy.net` | index digest 与官方一致，但 blob 传输被对端重置（`172.245.43.104:443` reset） |
+| `docker.1ms.run` | 返回的 digest 与官方不一致（`84a3db3b…`），不采用 |
+| `docker.xuanyuan.me` | digest 为空，不可用 |
+| `ghcr.nju.edu.cn` | `502` |
+| 本机工作站直连同一 CDN | 477 KB/s，约为实例的 9 倍 |
 
 ## 3. 出站可达性实测
 
@@ -44,13 +56,21 @@
 
 结论：Docker Hub 直连不可用；镜像统一走 ghcr.io，Docker 安装走阿里云 docker-ce 镜像源。
 
-## 4. 待验（尚无实测依据）
+## 4. 工作树与 compose 校验（已实测）
+
+| 项目 | 结果 |
+|---|---|
+| 工作树 | `workbench upload` 上传 `agent-assessment.tgz`（102.5 KiB，含 `.git`）到 `/root/agent-assessment`，解压后 `git status --short --branch` 为 `## main`，`git log` 首条 `ed08610`——干净 |
+| `docker compose config` | `docker compose --env-file .env -f deploy/compose.yml config` 退出码 **0**，无 error/warn |
+| 归一化结果 | `restart: always` 出现 2 次；`published:` 仅 1 处（`127.0.0.1:7410`）；octobus 段无 ports/published |
+| 网络 | `baseline-infra_baseline-net`（bridge）+ `baseline-infra_default` |
+| 卷 | `octobus-data`；证据目录只读挂到 `/srv/evidence` |
+
+## 5. 待验（尚无实测依据）
 
 | 项目 | 依据 | 当前状态 |
 |---|---|---|
-| 三个镜像 amd64 平台 digest 与实际拉取 | T00 退出条件“可重拉” | 拉取进行中，完成后回填本表 |
-| 工作树 `/root/agent-assessment` | T00 | 尚未上传 |
-| `docker compose config` 校验 | T00 | `deploy/compose.yml` 草稿已落地，未校验 |
-| 两个 daemon 的 `restart: always` 与状态查询 | T00 | 尚未 `up` |
+| 三个镜像的实际拉取完成 | T00 退出条件“可重拉” | 采集中：顺序拉取脚本 `/tmp/pull-all.sh` 在实例后台运行，日志 `/tmp/pull-all.log`（ghcr 直连限速，见 §2） |
+| 两个 daemon 起停与 `restart: always` 实测 | T00 | 阻塞于镜像；`compose config` 已证明配置本身合法 |
 | Guest 内 `node:sqlite` 可加载性、SDK 版本 | T00 | 需先起 daemon 并创建 Guest |
 | SSH 安全组与考官入口 | T00 / T10 | 未配置 |
