@@ -1,0 +1,60 @@
+# 常驻基础设施：OctoBus 证据网关 + agent-compose daemon。
+#
+# 状态：草稿。本机无 Docker，未经本地校验；权威校验为云机上的
+# `docker compose config` 与 `docker compose up -d`，结果记入 deploy/versions.md。
+# 设计依据见 docs/upstream.md（daemon 控制面 127.0.0.1:7410、/data 卷、
+# docker.sock、AGENT_COMPOSE_AUTH_TOKEN、Guest 内部网络访问 OctoBus）。
+
+name: baseline-infra
+
+services:
+  octobus:
+    image: ${OCTOBUS_IMAGE:-ghcr.io/chaitin/octobus:latest}
+    container_name: octobus
+    restart: always
+    # 不发布任何宿主端口：只经内部网络 baseline-net 供 Guest 调用。
+    environment:
+      OCTOBUS_BOOTSTRAP_ADMIN_TOKEN: ${OCTOBUS_BOOTSTRAP_ADMIN_TOKEN:-}
+    volumes:
+      - octobus-data:/var/lib/octobus
+      # 只读证据目录：服务包按实例配置的 evidenceRoot 读取。
+      - ${BASELINE_EVIDENCE_DIR:-./evidence}:/srv/evidence:ro
+    networks:
+      - baseline-net
+
+  agent-compose:
+    image: ${AGENT_COMPOSE_IMAGE:-ghcr.io/chaitin/agent-compose:latest}
+    container_name: agent-compose
+    restart: always
+    environment:
+      # 空值时启动失败，避免无鉴权的控制面。
+      AGENT_COMPOSE_AUTH_TOKEN: ${AGENT_COMPOSE_AUTH_TOKEN:?AGENT_COMPOSE_AUTH_TOKEN is required}
+      HTTP_LISTEN: 0.0.0.0:7410
+      AGENT_COMPOSE_RUNTIME_BASE_URL: http://agent-compose:7410
+      SANDBOX_INIT_SOCKET_DIR: /data/run/agent-compose
+      SCHEDULER_RUN_TIMEOUT: 20m
+      DEFAULT_IMAGE: ${AGENT_COMPOSE_GUEST_IMAGE:-ghcr.io/chaitin/agent-compose-guest:latest}
+      LLM_API_ENDPOINT: ${LLM_API_ENDPOINT:-}
+      LLM_API_PROTOCOL: ${LLM_API_PROTOCOL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /etc/localtime:/etc/localtime:ro
+      - ${AGENT_COMPOSE_DATA_DIR:-./data}:/data
+    working_dir: /data/work
+    ports:
+      # 控制面仅绑定宿主回环，公网不可达。
+      - 127.0.0.1:7410:7410
+    networks:
+      # baseline-net：与 OctoBus 同网，Guest 侧可按别名解析网关。
+      # default：daemon 自身访问模型服务与镜像仓库的出网路径。
+      - baseline-net
+      - default
+
+volumes:
+  octobus-data:
+
+networks:
+  baseline-net:
+    driver: bridge
