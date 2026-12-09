@@ -1,0 +1,34 @@
+{
+  "triage_schema_version": 1,
+  "package_id": "ev-IR-LIVE-20261209-01-1-activity",
+  "case_id": "IR-LIVE-20261209-01",
+  "host_id": "lab-a",
+  "revision": 1,
+  "group": "activity",
+  "window": {
+    "start": "2026-12-10T01:00:00Z",
+    "end": "2026-12-10T01:10:00Z"
+  },
+  "coverage_detail": {
+    "status": "complete",
+    "sources": [
+      {
+        "name": "journal",
+        "status": "ok",
+        "observed_from": null,
+        "observed_to": null,
+        "records": 0,
+        "deduped": 0,
+        "notes": [
+          "auditd 未运行；无可用会话/命令记录；deleted 进程另案复核"
+        ]
+      }
+    ]
+  },
+  "clock": {
+    "status": "trusted",
+    "max_skew_seconds": 0
+  },
+  "events": [],
+  "event_count": 0
+}

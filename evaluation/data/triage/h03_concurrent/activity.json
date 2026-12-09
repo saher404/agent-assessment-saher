@@ -1,0 +1,101 @@
+{
+  "triage_schema_version": 1,
+  "package_id": "ev-IR-EVAL-H03C-1-activity",
+  "case_id": "IR-EVAL-H03C",
+  "host_id": "lab-a",
+  "revision": 1,
+  "group": "activity",
+  "window": {
+    "start": "2026-12-10T01:00:00Z",
+    "end": "2026-12-10T01:10:00Z"
+  },
+  "coverage_detail": {
+    "status": "complete",
+    "sources": [
+      {
+        "name": "journal",
+        "status": "ok",
+        "observed_from": null,
+        "observed_to": null,
+        "records": 4,
+        "deduped": 0,
+        "notes": []
+      }
+    ]
+  },
+  "clock": {
+    "status": "trusted",
+    "max_skew_seconds": 0
+  },
+  "events": [
+    {
+      "event_id": "evt-b0b90e1b7699",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-10T01:00:06Z",
+      "source": "journal",
+      "sources": [
+        "journal"
+      ],
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-100",
+      "audit_session_ref": "audit-42",
+      "source_ref": null,
+      "command_class": null,
+      "evidence_id": "ev-IR-EVAL-H03C-1-activity"
+    },
+    {
+      "event_id": "evt-118db655966a",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-10T01:02:00Z",
+      "source": "journal",
+      "sources": [
+        "journal"
+      ],
+      "event_type": "privilege_action",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": "audit-999",
+      "audit_session_ref": "audit-999",
+      "source_ref": null,
+      "command_class": "systemctl",
+      "evidence_id": "ev-IR-EVAL-H03C-1-activity"
+    },
+    {
+      "event_id": "evt-e3eaa43f5e63",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-10T01:05:00Z",
+      "source": "journal",
+      "sources": [
+        "journal"
+      ],
+      "event_type": "session_close",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-100",
+      "audit_session_ref": "audit-42",
+      "source_ref": null,
+      "command_class": null,
+      "evidence_id": "ev-IR-EVAL-H03C-1-activity"
+    },
+    {
+      "event_id": "evt-0e3f23d2ceb4",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-10T01:00:21Z",
+      "source": "journal",
+      "sources": [
+        "journal"
+      ],
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": "sshd-200",
+      "audit_session_ref": "audit-99",
+      "source_ref": null,
+      "command_class": null,
+      "evidence_id": "ev-IR-EVAL-H03C-1-activity"
+    }
+  ],
+  "event_count": 4
+}

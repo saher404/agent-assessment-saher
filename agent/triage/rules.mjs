@@ -224,6 +224,9 @@ export function evaluateTriage({ caseDocument, packages = {}, rules }) {
   const denials = facts.filter(
     (fact) => fact.event_type === "maintenance_authorization" && fact.result === "failure"
   );
+  if (completedActions.length === 0) {
+    gaps.push({ code: "no_completed_action", detail: "没有可归属的已完成特权动作", evidence_ref: null });
+  }
 
   if (failedLogins.length > 0) {
     counterEvidence.push({
@@ -311,7 +314,6 @@ export function evaluateTriage({ caseDocument, packages = {}, rules }) {
   } else if (completedActions.length === 0) {
     verdict = VERDICT.INSUFFICIENT;
     ruleId = "IR04";
-    gaps.push({ code: "no_completed_action", detail: "没有可归属的已完成特权动作", evidence_ref: null });
   } else if (unattributed.length > 0) {
     verdict = VERDICT.INSUFFICIENT;
     ruleId = "IR04";

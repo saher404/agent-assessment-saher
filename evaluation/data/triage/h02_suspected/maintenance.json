@@ -1,0 +1,32 @@
+{
+  "triage_schema_version": 1,
+  "package_id": "ev-IR-EVAL-H02S-1-maintenance",
+  "case_id": "IR-EVAL-H02S",
+  "host_id": "lab-a",
+  "revision": 1,
+  "group": "maintenance",
+  "window": {
+    "start": "2026-12-10T01:00:00Z",
+    "end": "2026-12-10T01:10:00Z"
+  },
+  "coverage_detail": {
+    "status": "complete",
+    "sources": [
+      {
+        "name": "maintenance",
+        "status": "ok",
+        "observed_from": null,
+        "observed_to": null,
+        "records": 0,
+        "deduped": 0,
+        "notes": []
+      }
+    ]
+  },
+  "clock": {
+    "status": "trusted",
+    "max_skew_seconds": 0
+  },
+  "events": [],
+  "event_count": 0
+}

@@ -1,0 +1,90 @@
+{
+  "triage_schema_version": 1,
+  "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+  "case_id": "IR-LIVE-20261209-01",
+  "host_id": "lab-a",
+  "revision": 1,
+  "group": "maintenance",
+  "window": {
+    "start": "2026-12-10T01:00:00Z",
+    "end": "2026-12-10T01:10:00Z"
+  },
+  "coverage_detail": {
+    "status": "complete",
+    "sources": [
+      {
+        "name": "maintenance",
+        "status": "ok",
+        "observed_from": null,
+        "observed_to": null,
+        "records": 3,
+        "deduped": 0,
+        "notes": []
+      }
+    ]
+  },
+  "clock": {
+    "status": "trusted",
+    "max_skew_seconds": 0
+  },
+  "events": [
+    {
+      "event_id": "evt-93c552282207",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-08T09:57:33Z",
+      "source": "maintenance",
+      "sources": [
+        "maintenance"
+      ],
+      "event_type": "maintenance_authorization",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "source_ref": "OWNER-CONFIRM-1",
+      "command_class": "ssh_login",
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "target": "lab-a",
+      "granted_to": "2026-12-08T09:57:33Z"
+    },
+    {
+      "event_id": "evt-def777c2a618",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-08T17:12:40Z",
+      "source": "maintenance",
+      "sources": [
+        "maintenance"
+      ],
+      "event_type": "maintenance_authorization",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "source_ref": "OWNER-CONFIRM-2",
+      "command_class": "ssh_login",
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "target": "lab-a",
+      "granted_to": "2026-12-08T17:12:40Z"
+    },
+    {
+      "event_id": "evt-c379da354484",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-09T02:40:43Z",
+      "source": "maintenance",
+      "sources": [
+        "maintenance"
+      ],
+      "event_type": "maintenance_authorization",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "source_ref": "OWNER-CONFIRM-3",
+      "command_class": "ssh_login",
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "target": "lab-a",
+      "granted_to": "2026-12-09T02:40:43Z"
+    }
+  ],
+  "event_count": 3
+}

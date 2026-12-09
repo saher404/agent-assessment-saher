@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { runCli, runEvaluation } from "../evaluation/run.mjs";
+import { runCli, runEvaluation, runTriageEvaluation } from "../evaluation/run.mjs";
 
 function rowOf(result, snapshotId, asset = "demo/console") {
   const row = result.samples.find(
@@ -69,12 +69,53 @@ test("未知变体与未知 split 报错", () => {
   assert.throws(() => runEvaluation({ split: "nope", variant: "full" }), /未知 split/);
 });
 
-test("评测入口：基线可用，host-triage 明确未实现", () => {
+test("应急评测入口：基线保留，host-triage 可运行", () => {
   const baseline = runCli(["--split", "holdout", "--variant", "full"]);
   assert.equal(baseline.exitCode, 0);
   assert.equal(baseline.payload[0].variant, "full");
 
   const triage = runCli(["--workflow", "host-triage", "--split", "holdout", "--variant", "full"]);
-  assert.equal(triage.exitCode, 3);
-  assert.equal(triage.payload.error_class, "not_implemented");
+  assert.equal(triage.exitCode, 0);
+  assert.equal(triage.payload.workflow, "host-triage");
+  assert.equal(triage.payload.results[0].metrics.verdict_match, 6);
+});
+
+test("应急评测：full 在留出组与全量都符合人工真值", () => {
+  const holdout = runTriageEvaluation({ split: "holdout", variant: "full" });
+  assert.equal(holdout.metrics.totals, 6);
+  assert.equal(holdout.metrics.verdict_match, 6);
+  assert.equal(holdout.metrics.false_confirmed, 0);
+  assert.equal(holdout.metrics.missed_escalation, 0);
+  assert.equal(holdout.metrics.citation_ok, 5, "拒绝案不计入引用完整率");
+
+  const all = runTriageEvaluation({ split: "all", variant: "full" });
+  assert.equal(all.metrics.totals, 9);
+  assert.equal(all.metrics.verdict_match, 9);
+  const live = all.cases.find((item) => item.name === "real_live");
+  assert.equal(live.expected, "insufficient");
+  assert.equal(live.actual, "insufficient");
+  assert.equal(live.required_gaps_ok, true);
+});
+
+test("应急评测：相同输入两次结果一致", () => {
+  const first = runTriageEvaluation({ split: "all", variant: "full" });
+  const second = runTriageEvaluation({ split: "all", variant: "full" });
+  assert.deepEqual(first, second);
+});
+
+test("应急消融：去掉会话归属后 confirmed 降级、转人工增加", () => {
+  const result = runTriageEvaluation({ split: "all", variant: "without_session_attribution" });
+  assert.ok(result.metrics.missed_escalation >= 1);
+  assert.ok(result.metrics.insufficient >= 8);
+  const confirmed = result.cases.find((item) => item.name === "h02_confirmed");
+  assert.equal(confirmed.expected, "confirmed");
+  assert.equal(confirmed.actual, "insufficient");
+});
+
+test("应急消融：去掉独立授权核实后 explained/confirmed 退化为 suspected", () => {
+  const result = runTriageEvaluation({ split: "all", variant: "without_authorization_check" });
+  assert.equal(result.cases.find((item) => item.name === "h01").actual, "suspected");
+  assert.equal(result.cases.find((item) => item.name === "h02_confirmed").actual, "suspected");
+  assert.equal(result.metrics.false_confirmed, 0);
+  assert.ok(result.metrics.missed_escalation >= 1);
 });

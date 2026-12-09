@@ -22,7 +22,8 @@
     "test": "npm run test:node",
     "test:triage-rules": "node --test tests/triage-rules.test.mjs",
     "test:triage-state": "node --test tests/triage-state.test.mjs",
-    "test:triage-workflow": "node --test tests/triage-workflow.test.mjs"
+    "test:triage-workflow": "node --test tests/triage-workflow.test.mjs",
+    "evaluate:triage": "node evaluation/run.mjs --workflow host-triage"
   },
   "dependencies": {
     "yaml": "^2.9.1"

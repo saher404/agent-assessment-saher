@@ -1,0 +1,53 @@
+{
+  "triage_schema_version": 1,
+  "case_id": "IR-EVAL-H04T",
+  "host_id": "lab-a",
+  "revision": 1,
+  "created_at": "2026-12-10T02:00:00Z",
+  "window": {
+    "start": "2026-12-10T01:00:00Z",
+    "end": "2026-12-10T01:10:00Z"
+  },
+  "clue": {
+    "type": "ssh_login",
+    "summary": "演练账户维护登录",
+    "source": "operator"
+  },
+  "status": "open",
+  "evidence_groups": [
+    {
+      "group": "auth",
+      "package_id": "ev-IR-EVAL-H04T-1-auth",
+      "sha256": "66b73058bb802fd81cddf5fccae5e23e84971efa60d51febea98face4567e389",
+      "coverage": "complete",
+      "window": {
+        "start": "2026-12-10T01:00:00Z",
+        "end": "2026-12-10T01:10:00Z"
+      },
+      "event_count": 1
+    },
+    {
+      "group": "activity",
+      "package_id": "ev-IR-EVAL-H04T-1-activity",
+      "sha256": "369ad514904fe0460857ff76ab72da2a584aad7219f98c125dd92654fd8aa4bb",
+      "coverage": "complete",
+      "window": {
+        "start": "2026-12-10T01:00:00Z",
+        "end": "2026-12-10T01:10:00Z"
+      },
+      "event_count": 3
+    },
+    {
+      "group": "maintenance",
+      "package_id": "ev-IR-EVAL-H04T-1-maintenance",
+      "sha256": "a0cd477ff0a4414e9dc9846db862ae7f0929594cdcbdf1dcd83db37815e48437",
+      "coverage": "complete",
+      "window": {
+        "start": "2026-12-10T01:00:00Z",
+        "end": "2026-12-10T01:10:00Z"
+      },
+      "event_count": 1
+    }
+  ],
+  "publish_seq": 1
+}

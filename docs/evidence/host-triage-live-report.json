@@ -1,0 +1,468 @@
+{
+  "triage_schema_version": 1,
+  "report_id": "tr-IR-LIVE-20261209-01-2-triage-rules-v1",
+  "app_run_id": "triage-20261209162931475-38faf49f",
+  "case_id": "IR-LIVE-20261209-01",
+  "host_id": "lab-a",
+  "revision": 2,
+  "rules_version": "triage-rules-v1",
+  "verdict": "insufficient",
+  "rule_id": "IR04",
+  "case_status": "open",
+  "generated_at": "2026-12-09T16:29:31Z",
+  "summary": "案件 IR-LIVE-20261209-01 修订 2：证据不足或关键来源冲突，不给出整机安全结论，需补证后重新研判。",
+  "timeline": [
+    {
+      "observed_at": "2026-12-08T09:57:33Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/0"
+      }
+    },
+    {
+      "observed_at": "2026-12-08T09:57:33Z",
+      "source": "maintenance",
+      "event_type": "maintenance_authorization",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": "ssh_login",
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+        "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+        "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+        "group": "maintenance",
+        "pointer": "/events/0"
+      }
+    },
+    {
+      "observed_at": "2026-12-08T10:57:10Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/5"
+      }
+    },
+    {
+      "observed_at": "2026-12-08T11:17:21Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/6"
+      }
+    },
+    {
+      "observed_at": "2026-12-08T16:11:32Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/9"
+      }
+    },
+    {
+      "observed_at": "2026-12-08T17:12:40Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/1"
+      }
+    },
+    {
+      "observed_at": "2026-12-08T17:12:40Z",
+      "source": "maintenance",
+      "event_type": "maintenance_authorization",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": "ssh_login",
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+        "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+        "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+        "group": "maintenance",
+        "pointer": "/events/1"
+      }
+    },
+    {
+      "observed_at": "2026-12-08T17:33:35Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/8"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T01:40:09Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/3"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T02:13:40Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/4"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T02:40:43Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/2"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T02:40:43Z",
+      "source": "maintenance",
+      "event_type": "maintenance_authorization",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": "ssh_login",
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+        "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+        "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+        "group": "maintenance",
+        "pointer": "/events/2"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T06:20:03Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+        "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+        "group": "auth",
+        "pointer": "/events/7"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "rule_id": "IR01",
+      "outcome": "not_satisfied",
+      "reason": "不满足已解释条件",
+      "evidence_refs": [
+        {
+          "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+          "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+          "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+          "group": "maintenance",
+          "pointer": "/events/0"
+        },
+        {
+          "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+          "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+          "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+          "group": "maintenance",
+          "pointer": "/events/1"
+        },
+        {
+          "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+          "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+          "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+          "group": "maintenance",
+          "pointer": "/events/2"
+        }
+      ]
+    },
+    {
+      "rule_id": "IR02",
+      "outcome": "not_satisfied",
+      "reason": "不满足高度可疑条件",
+      "evidence_refs": []
+    },
+    {
+      "rule_id": "IR03",
+      "outcome": "not_satisfied",
+      "reason": "缺少独立核实材料，不得升级为已确认",
+      "evidence_refs": []
+    },
+    {
+      "rule_id": "IR04",
+      "outcome": "satisfied",
+      "reason": "证据不足或关键来源冲突",
+      "evidence_refs": []
+    }
+  ],
+  "evidence_packages": [
+    {
+      "group": "auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "coverage": "partial",
+      "clock": "trusted"
+    },
+    {
+      "group": "activity",
+      "package_id": "ev-IR-LIVE-20261209-01-1-activity",
+      "sha256": "3cdf789e6cedb7f186373a9d9ccfe3d16cff4e165764fe1f3c18364464797be0",
+      "coverage": "complete",
+      "clock": "trusted"
+    },
+    {
+      "group": "maintenance",
+      "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+      "coverage": "complete",
+      "clock": "trusted"
+    }
+  ],
+  "evidence_refs": [
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/0"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/1"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/2"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/3"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/4"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/5"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/6"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/7"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/8"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "package_id": "ev-IR-LIVE-20261209-01-1-auth",
+      "sha256": "0400f6b1a1e7e3d29a6504371e669f27fa9804ee8d9af6907d46b0131f6da1fb",
+      "group": "auth",
+      "pointer": "/events/9"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+      "group": "maintenance",
+      "pointer": "/events/0"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+      "group": "maintenance",
+      "pointer": "/events/1"
+    },
+    {
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "package_id": "ev-IR-LIVE-20261209-01-1-maintenance",
+      "sha256": "74e606b98a4e25f795c86d75f02fbd9b00a460a91548ed6b12db260523c7ffc3",
+      "group": "maintenance",
+      "pointer": "/events/2"
+    }
+  ],
+  "login_count": 10,
+  "failed_login_count": 0,
+  "action_count": 0,
+  "covered_action_count": 0,
+  "uncovered_action_count": 0,
+  "denied_action_count": 0,
+  "grant_count": 3,
+  "denial_count": 0,
+  "coverage": {
+    "auth": "partial",
+    "activity": "complete",
+    "maintenance": "complete"
+  },
+  "clock": {
+    "auth": "trusted",
+    "activity": "trusted",
+    "maintenance": "trusted"
+  },
+  "impact_scope": [],
+  "gaps": [
+    {
+      "code": "coverage_auth_partial",
+      "group": "auth",
+      "detail": "证据组 auth 覆盖状态为 partial",
+      "evidence_ref": null
+    },
+    {
+      "code": "no_completed_action",
+      "detail": "没有可归属的已完成特权动作",
+      "evidence_ref": null
+    }
+  ],
+  "counter_evidence": [],
+  "required_confirmations": [
+    "缺失来源、时间窗或授权信息需人工补齐"
+  ],
+  "next_actions": [
+    "补充缺失的来源或延长日志保留后重新采集",
+    "补充维护授权记录或由值班人员说明",
+    "在补证前不对整机安全作出结论"
+  ],
+  "model_call": {
+    "call_id": "model-5a13656e-baa2-4f24-bb30-156b6361c7d1",
+    "model": "deepseek-flash",
+    "response_id": "e86ea934-f9a2-488d-97dd-b57cb9394fb9",
+    "action": "read_maintenance"
+  },
+  "rpc_calls": [
+    {
+      "call_id": "call-7643f5ca-3410-4643-a126-31da15856db4",
+      "method": "triage.v1.TriageService/GetCaseEvidence",
+      "status": 200,
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-auth"
+    },
+    {
+      "call_id": "call-fb0b436a-6cd7-4f93-85fc-408a5eae99da",
+      "method": "triage.v1.TriageService/GetCaseEvidence",
+      "status": 200,
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-activity"
+    },
+    {
+      "call_id": "call-415d62d1-5bdc-4e60-bee3-c360425fb747",
+      "method": "triage.v1.TriageService/GetCaseEvidence",
+      "status": 200,
+      "evidence_id": "ev-IR-LIVE-20261209-01-1-maintenance"
+    }
+  ]
+}

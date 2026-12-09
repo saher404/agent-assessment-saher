@@ -1,0 +1,84 @@
+{
+  "triage_schema_version": 1,
+  "package_id": "ev-IR-EVAL-H04P-1-activity",
+  "case_id": "IR-EVAL-H04P",
+  "host_id": "lab-a",
+  "revision": 1,
+  "group": "activity",
+  "window": {
+    "start": "2026-12-10T01:00:00Z",
+    "end": "2026-12-10T01:10:00Z"
+  },
+  "coverage_detail": {
+    "status": "complete",
+    "sources": [
+      {
+        "name": "journal",
+        "status": "ok",
+        "observed_from": null,
+        "observed_to": null,
+        "records": 3,
+        "deduped": 0,
+        "notes": []
+      }
+    ]
+  },
+  "clock": {
+    "status": "trusted",
+    "max_skew_seconds": 0
+  },
+  "events": [
+    {
+      "event_id": "evt-d9e2b74110c3",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-10T01:00:06Z",
+      "source": "journal",
+      "sources": [
+        "journal"
+      ],
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-100",
+      "audit_session_ref": "audit-42",
+      "source_ref": null,
+      "command_class": null,
+      "evidence_id": "ev-IR-EVAL-H04P-1-activity"
+    },
+    {
+      "event_id": "evt-8295d005db41",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-10T01:02:00Z",
+      "source": "journal",
+      "sources": [
+        "journal"
+      ],
+      "event_type": "privilege_action",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "audit-42",
+      "audit_session_ref": "audit-42",
+      "source_ref": null,
+      "command_class": "systemctl",
+      "evidence_id": "ev-IR-EVAL-H04P-1-activity"
+    },
+    {
+      "event_id": "evt-58bab09edf4e",
+      "host_id": "lab-a",
+      "observed_at": "2026-12-10T01:05:00Z",
+      "source": "journal",
+      "sources": [
+        "journal"
+      ],
+      "event_type": "session_close",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-100",
+      "audit_session_ref": "audit-42",
+      "source_ref": null,
+      "command_class": null,
+      "evidence_id": "ev-IR-EVAL-H04P-1-activity"
+    }
+  ],
+  "event_count": 3
+}

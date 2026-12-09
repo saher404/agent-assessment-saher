@@ -1,0 +1,19 @@
+{
+  "version": "triage-truth-v1",
+  "note": "整案人工真值，先于运行记录；REAL-02 只回放脱敏观测，不重判人工结论。",
+  "cases": {
+    "h01": { "group": "H01", "expected": "explained" },
+    "h02_confirmed": { "group": "H02", "expected": "confirmed" },
+    "h02_suspected": { "group": "H02", "expected": "suspected" },
+    "h03_failed": { "group": "H03", "expected": "insufficient" },
+    "h03_concurrent": { "group": "H03", "expected": "insufficient" },
+    "h04_partial": { "group": "H04", "expected": "insufficient" },
+    "h04_clock": { "group": "H04", "expected": "insufficient" },
+    "h05_cross": { "group": "H05", "expected": "rejected" },
+    "real_live": {
+      "group": "REAL-02",
+      "expected": "insufficient",
+      "required_gaps": ["coverage_auth_partial", "no_completed_action"]
+    }
+  }
+}

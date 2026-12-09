@@ -19,5 +19,9 @@
       { "sequence": "seq-partial-violation", "path": "evaluation/data/seq-partial-violation", "source": "constructed" },
       { "sequence": "seq-rebuild", "path": "evaluation/data/seq-rebuild", "source": "constructed" }
     ]
+  },
+  "triage": {
+    "dev": ["h01", "h03_failed", "h04_partial"],
+    "holdout": ["h02_confirmed", "h02_suspected", "h03_concurrent", "h04_clock", "h05_cross", "real_live"]
   }
 }

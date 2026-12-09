@@ -96,6 +96,9 @@ python -m unittest discover -s tests
 # 评测：留出组 + 四个对照配置
 npm run evaluate -- --split holdout --variant all
 
+# 应急评测：整案 9 个 + 两项单规则移除（含 REAL-02 回放）
+npm run evaluate:triage -- --split all --variant all
+
 # 生成/校验 agent-compose.yml（修改 agent/scheduler.js 后必须执行）
 npm run build:project
 npm run check:project
@@ -229,7 +232,7 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 | 范围 | 状态 |
 |---|---|
 | 基线 T00–T07 | 已验证（采集、网关、规则、状态、模型、端到端闭环） |
-| 基线 T08 | 基线部分已验证（评测与 REAL-01 PASS；应急评测待 IR-T4） |
+| 基线 T08 | 已验证：基线评测 + 应急评测 + REAL-01/REAL-02 回放 |
 | 应急 IR-T1 | 已验证：登记/采集/脱敏/版本/摘要 |
 | 应急 IR-T2 | 已验证：只读服务、双 capset 隔离、真实调用与审计关联 |
 | 应急 IR-T3 | 已验证：会话关联、`IR01–IR04`、报告与人工确认/重开 |
