@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:triage:schema:case:v1",
+  "title": "应急案件修订 v1",
+  "description": "一个案件的一次不可变修订；旧修订保留，revision 递增。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "triage_schema_version",
+    "case_id",
+    "host_id",
+    "revision",
+    "created_at",
+    "window",
+    "clue",
+    "status",
+    "evidence_groups",
+    "publish_seq"
+  ],
+  "properties": {
+    "triage_schema_version": { "const": 1 },
+    "case_id": { "type": "string", "pattern": "^IR-[A-Za-z0-9-]+$" },
+    "host_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "created_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+        "end": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+      }
+    },
+    "clue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "summary", "source"],
+      "properties": {
+        "type": { "enum": ["ssh_login", "privileged_action", "other"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "source": { "enum": ["operator", "baseline_finding", "monitor"] }
+      }
+    },
+    "status": { "enum": ["open", "awaiting_review", "closed"] },
+    "evidence_groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["group", "package_id", "sha256", "coverage", "window", "event_count"],
+        "properties": {
+          "group": { "enum": ["auth", "activity", "maintenance"] },
+          "package_id": { "type": "string", "pattern": "^ev-[A-Za-z0-9-]+$" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "coverage": { "enum": ["complete", "partial", "unavailable"] },
+          "window": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["start", "end"],
+            "properties": {
+              "start": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+              "end": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+            }
+          },
+          "event_count": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "publish_seq": { "type": "integer", "minimum": 1 },
+    "content_signature": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

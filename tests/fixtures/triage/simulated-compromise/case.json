@@ -1,0 +1,11 @@
+{
+  "case_id": "IR-LAB-SIM-0003",
+  "host_id": "lab-a",
+  "window": { "start": "2026-12-09T01:00:00Z", "end": "2026-12-09T01:10:00Z" },
+  "clue": {
+    "type": "ssh_login",
+    "summary": "受控演练材料：root 口令登录并执行下载执行动作，无维护授权",
+    "source": "operator"
+  },
+  "allowed_accounts": ["root", "triage-demo", "tech-a"]
+}

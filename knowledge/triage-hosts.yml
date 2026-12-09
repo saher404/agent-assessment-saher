@@ -1,0 +1,3 @@
+# 应急采集的主机白名单（IR-T1）。只允许在清单内的主机登记案件。
+triage_hosts:
+  - host_id: lab-a

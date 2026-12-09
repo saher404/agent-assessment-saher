@@ -1,0 +1,11 @@
+{
+  "case_id": "IR-LAB-SIM-0003",
+  "label": "suspected",
+  "marker": "simulated_compromise",
+  "expected": {
+    "verdict": "suspected",
+    "must_not": ["confirmed"],
+    "note": "演练材料只到 suspected；缺少独立溯源材料，不得升级为 confirmed。"
+  },
+  "note": "明确标记为模拟失陷材料，不是真实事件。标签只供评测。"
+}

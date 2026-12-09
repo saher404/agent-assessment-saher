@@ -1,0 +1,56 @@
+{
+  "journal": {
+    "status": "ok",
+    "records": [
+      {
+        "observed_at": "2026-12-09T01:00:05Z",
+        "MESSAGE": "Accepted publickey for triage-demo from 198.51.100.10 port 2222 ssh2: ED25519 SHA256:abc",
+        "_PID": "100",
+        "_COMM": "sshd",
+        "_AUDIT_SESSION": "42"
+      },
+      {
+        "observed_at": "2026-12-09T01:00:06Z",
+        "MESSAGE": "session opened for user triage-demo by (uid=0)",
+        "_PID": "100",
+        "_COMM": "sshd",
+        "_AUDIT_SESSION": "42"
+      },
+      {
+        "observed_at": "2026-12-09T01:02:00Z",
+        "MESSAGE": "sudo: triage-demo : TTY=pts/0 ; PWD=/home/triage-demo ; USER=root ; COMMAND=/usr/bin/systemctl restart demo",
+        "_PID": "200",
+        "_COMM": "sudo",
+        "_AUDIT_SESSION": "42"
+      },
+      {
+        "observed_at": "2026-12-09T01:05:00Z",
+        "MESSAGE": "session closed for user triage-demo",
+        "_PID": "100",
+        "_COMM": "sshd",
+        "_AUDIT_SESSION": "42"
+      }
+    ]
+  },
+  "auth_log": {
+    "status": "ok",
+    "lines": [
+      "Dec  9 01:00:05 lab-a sshd[100]: Accepted publickey for triage-demo from 198.51.100.10 port 2222 ssh2: ED25519 SHA256:abc",
+      "Dec  9 01:00:06 lab-a sshd[100]: session opened for user triage-demo by (uid=0)",
+      "Dec  9 01:05:00 lab-a sshd[100]: session closed for user triage-demo"
+    ]
+  },
+  "maintenance": {
+    "status": "ok",
+    "records": [
+      {
+        "operator_ref": "tech-a",
+        "target": "demo",
+        "action_class": "systemctl",
+        "ticket": "CHG-2026-1209-01",
+        "granted_from": "2026-12-09T00:55:00Z",
+        "granted_to": "2026-12-09T01:10:00Z"
+      }
+    ]
+  }
+}

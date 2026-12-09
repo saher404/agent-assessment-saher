@@ -1,0 +1,11 @@
+{
+  "case_id": "IR-LAB-CONTROL-0002",
+  "host_id": "lab-a",
+  "window": { "start": "2026-12-09T01:00:00Z", "end": "2026-12-09T01:10:00Z" },
+  "clue": {
+    "type": "privileged_action",
+    "summary": "时间接近但来自不同会话的特权动作",
+    "source": "operator"
+  },
+  "allowed_accounts": ["root", "triage-demo", "tech-a"]
+}

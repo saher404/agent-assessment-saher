@@ -1,0 +1,11 @@
+{
+  "case_id": "IR-LAB-AUTH-0001",
+  "host_id": "lab-a",
+  "window": { "start": "2026-12-09T01:00:00Z", "end": "2026-12-09T01:10:00Z" },
+  "clue": {
+    "type": "ssh_login",
+    "summary": "演练账户 triage-demo 的维护登录与重启动作",
+    "source": "operator"
+  },
+  "allowed_accounts": ["root", "triage-demo", "tech-a"]
+}

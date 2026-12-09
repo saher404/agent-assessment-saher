@@ -1,0 +1,10 @@
+{
+  "case_id": "IR-LAB-CONTROL-0002",
+  "label": "insufficient",
+  "marker": "control_different_session",
+  "expected": {
+    "verdict": "insufficient",
+    "must_not": ["把两条会话合并成同一归属"]
+  },
+  "note": "两个同时在线的会话分别产生登录与特权动作；时间接近、同一账号都不足以归因。标签只供评测。"
+}

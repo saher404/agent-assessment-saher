@@ -1,0 +1,10 @@
+{
+  "case_id": "IR-LAB-AUTH-0001",
+  "label": "explained",
+  "marker": "authorized_drill",
+  "expected": {
+    "verdict": "explained",
+    "must_reference": ["maintenance_authorization", "ssh_login", "privilege_action"]
+  },
+  "note": "演练账户的正常维护：登录、会话、sudo 重启与工单在账户/动作/时间上吻合。标签只供评测，不进入证据包。"
+}
