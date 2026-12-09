@@ -73,11 +73,29 @@
 | 网络 | `baseline-infra_baseline-net`（bridge）+ `baseline-infra_default` |
 | 卷 | `octobus-data`；证据目录只读挂到 `/srv/evidence` |
 
-## 5. 待验（尚无实测依据）
+## 5. 两个常驻服务实测（A01）
+
+2026-12-09 09:40–09:47 在 `/root/agent-assessment` 执行（`.env` 中镜像引用已改为 `@sha256:` 固定形式）：
+
+| 检查 | 结果 |
+|---|---|
+| `docker compose --env-file .env -f deploy/compose.yml up -d` | 退出码 0；创建 `baseline-infra_baseline-net`、`baseline-infra_default`、卷 `baseline-infra_octobus-data` |
+| `compose ps` | `agent-compose` Up、`octobus` Up |
+| `docker inspect .HostConfig.RestartPolicy.Name` | 两者均 `always` |
+| 宿主端口 | `octobus` 仅容器内 `9000/tcp`（**无宿主发布**）；`agent-compose` `127.0.0.1:7410->7410/tcp` |
+| `ss -lntp` | `0.0.0.0:22`（sshd）、`127.0.0.1:7410`（docker-proxy）、systemd-resolved |
+| 控制面鉴权 | 无令牌 `/healthz` → **401**；带令牌 → 404（已过鉴权层，路径不存在） |
+| OctoBus | `docker exec octobus octobus status` → `{"services":0,"status":"ok"}`；启动日志 `daemon_listening addr=0.0.0.0:9000 data_dir=/var/lib/octobus`，`startup_inventory capsets=0 instances=0` |
+| agent-compose CLI | 容器内 `/usr/local/bin/agent-compose`，`version` → `v2607.10.0`；`project ls` 空表；`scheduler ls` 提示缺 `/data/work/agent-compose.yml`（T01 落地） |
+| 镜像本地状态 | 三个镜像均已拉到且 digest 与官方索引一致；解压后占用 octobus 835MB、agent-compose 778MB、guest 6.08GB；containerd 合计 7.2GB；根分区 11G/40G（28%） |
+| 镜像 tag | 按 digest 拉取，故本地 tag 为 `<none>`；compose 直接用 `@sha256:` 引用，不依赖 tag |
+| `.env` 权限 | `600 root:root` |
+| 镜像构建时间（label/inspect） | octobus `2026-07-24T08:51:44Z`、agent-compose `2026-07-17T13:34:51Z`、guest `2026-07-16T14:31:27Z`；agent-compose release `v2607.10.0`（revision `e14c4dbd5e3b0dec6178073902d67d2765390427`） |
+
+## 6. 待验（尚无实测依据）
 
 | 项目 | 依据 | 当前状态 |
 |---|---|---|
-| 三个镜像的实际拉取完成 | T00 退出条件“可重拉” | 采集中：顺序拉取脚本 `/tmp/pull-all.sh` 在实例后台运行，日志 `/tmp/pull-all.log`（ghcr 直连限速，见 §2） |
-| 两个 daemon 起停与 `restart: always` 实测 | T00 | 阻塞于镜像；`compose config` 已证明配置本身合法 |
-| Guest 内 `node:sqlite` 可加载性、SDK 版本 | T00 | 需先起 daemon 并创建 Guest |
-| SSH 安全组与考官入口 | T00 / T10 | 未配置 |
+| SSH 安全组规则与考官入口 | T00 / T10 | Workbench CLI 不管理安全组，未读到规则；宿主 `sshd` 监听 `0.0.0.0:22`，需按约定来源收紧 |
+| Guest 内 `node:sqlite` 可加载性、SDK 版本 | T00 / T01 | 需 T01 创建真实 Guest |
+| 自动化定时触发与真实模型调用 | T01 | `.env` 中 `LLM_*` 为空，模型凭据尚未配置 |
