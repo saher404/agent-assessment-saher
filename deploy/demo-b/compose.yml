@@ -1,0 +1,14 @@
+# 对照服务（T02）：同名服务、不同项目，且只发布到回环地址。
+# 用于验证"稳定身份"：demo 的整改不应影响 demo-b。
+name: demo-b
+
+services:
+  console:
+    image: baseline-guest:t01
+    command:
+      - node
+      - -e
+      - "require('http').createServer((req,res)=>res.end('demo-b ok\\n')).listen(8080)"
+    ports:
+      - "127.0.0.1:18081:8080"
+    restart: unless-stopped

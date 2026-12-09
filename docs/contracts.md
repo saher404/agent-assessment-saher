@@ -52,6 +52,18 @@
 - **身份与策略**　`knowledge/assets.yml` 为每个 host/project/service 指定期望副本、容器端口、协议、稳定的 check ID 和允许的绑定集合。规则键绑定受控服务身份，不使用会随重建变化的容器 ID 或宿主动态端口。policy 版本不可覆盖，按版本从已发布配置读取；找不到匹配的版本时进入复核。
 - **变更记录**　每条有 change ID、目标稳定身份、前后快照 ID、操作时刻、已知修改项和来源。只返回可脱敏的结构化事实。人工预期标签、正确答案及评测角色信息存放在离线评测目录，业务接口不提供这些字段。
 
+### 快照字段补充与索引语义（T02 实施，`schema_version` 仍为 1）
+
+- 顶层补充 `source`（`docker_cli|fixtures`）与 `clock_status`（`normal|backwards`）。`source` 保证构造样本不会被当成实测；`clock_status` 记录本批时间相对上一批是否回退，回退批次仍发布，但 `collection_status` 至少降为 `partial`。
+- 目标补充 `check_id` 与 `coverage_reasons`：后者只在对应维度未定稿时出现，取值来自封闭枚举，不允许自由文本，避免把人工解释混进机器字段。
+  - `identity`：`labels_missing`、`oneoff_container`、`network_unsupported`、`no_containers`
+  - `replicas`：`replicas_missing`、`replica_extra`、`not_running`、`inspect_failed`、`no_containers`
+  - `ipv4`：`docker_unavailable`、`inspect_failed`、`replicas_missing`、`network_unsupported`
+  - `ipv6`：另有 `ipv6_unproven`
+- **摘要外置**：快照 JSON 不含自身摘要；摘要为已发布字节的 SHA-256，记录在 `index/<host_id>.json` 与 `manifest.jsonl`。因此“同 ID 不同字节”可被 `--verify` 发现并报完整性错误。
+- **索引语义**：`latest_snapshot_id/latest_seq/latest_sha256/latest_captured_at` 之外同时保留 `last_success` 与 `last_attempt`。最近一次失败必须在 latest 查询中可见，不允许悄悄回退到上一次成功并把结果标绿。
+- `instance_ref` 形如 `replica-<n>`，按容器创建时间与 ID 稳定排序；不使用会随重建变化的容器 ID。`network_mode` 只有 `bridge|default|""` 记为 `bridge_nat`，其余记原名或 `other`，交由规则转人工。
+
 ## 3. 两个只读 RPC
 
 包名 `baseline.v1`，服务名 `EvidenceService`，OctoBus service ID 为 `baseline-evidence`，instance 为 `lab-evidence`，capset 为 `baseline-reader`。使用以下 proto 轮廓作为公共契约；任何调整同时修改客户端、服务包与契约测试。

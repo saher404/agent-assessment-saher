@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:baseline:schema:change-record:v1",
+  "title": "Change record v1",
+  "description": "操作者声明的变更记录，只含可脱敏的结构化事实。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "change_id",
+    "host_id",
+    "target",
+    "from_snapshot_id",
+    "to_snapshot_id",
+    "changed_at",
+    "source",
+    "changes"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "change_id": { "type": "string", "pattern": "^chg-[a-z0-9][a-z0-9-]*$" },
+    "host_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "service"],
+      "properties": {
+        "project": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "service": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+      }
+    },
+    "from_snapshot_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*-[0-9]{6}$" },
+    "to_snapshot_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*-[0-9]{6}$" },
+    "changed_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "source": { "enum": ["operator", "collector", "manual"] },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "before", "after"],
+        "properties": {
+          "field": { "type": "string", "minLength": 1 },
+          "before": {},
+          "after": {}
+        }
+      }
+    }
+  }
+}

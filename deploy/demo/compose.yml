@@ -1,0 +1,14 @@
+# 内部演示服务（T02）：故意把容器端口发布到所有地址。
+# 用于产生"管理端口发布偏差"的真实样本；不属于对外服务，演练后应停止。
+name: demo
+
+services:
+  console:
+    image: baseline-guest:t01
+    command:
+      - node
+      - -e
+      - "require('http').createServer((req,res)=>res.end('demo ok\\n')).listen(8080)"
+    ports:
+      - "0.0.0.0:18080:8080"
+    restart: unless-stopped

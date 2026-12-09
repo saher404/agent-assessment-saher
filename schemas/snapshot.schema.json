@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:baseline:schema:snapshot:v1",
+  "title": "Baseline snapshot v1",
+  "description": "宿主侧不可变快照。摘要不写入本文件，由 index/manifest 外部记录。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "snapshot_id",
+    "host_id",
+    "seq",
+    "captured_at",
+    "inventory_version",
+    "policy_version",
+    "collector_version",
+    "source",
+    "clock_status",
+    "collection_status",
+    "targets"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "snapshot_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*-[0-9]{6}$" },
+    "host_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "captured_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "inventory_version": { "type": "string", "minLength": 1 },
+    "policy_version": { "type": "string", "minLength": 1 },
+    "collector_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "source": { "enum": ["docker_cli", "fixtures"] },
+    "clock_status": { "enum": ["normal", "backwards"] },
+    "collection_status": { "enum": ["complete", "partial", "failed"] },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["project", "service", "check_id", "coverage", "expected_replicas", "instances"],
+        "properties": {
+          "project": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "service": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "check_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "coverage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["identity", "ipv4", "ipv6", "replicas"],
+            "properties": {
+              "identity": { "enum": ["known", "unknown"] },
+              "ipv4": { "enum": ["observed", "unknown"] },
+              "ipv6": { "enum": ["observed", "disabled_verified", "unknown"] },
+              "replicas": { "enum": ["complete", "partial", "unknown"] }
+            }
+          },
+          "coverage_reasons": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "identity": {
+                "enum": ["labels_missing", "oneoff_container", "network_unsupported", "no_containers"]
+              },
+              "ipv4": {
+                "enum": ["docker_unavailable", "inspect_failed", "replicas_missing", "network_unsupported"]
+              },
+              "ipv6": {
+                "enum": ["ipv6_unproven", "inspect_failed", "replicas_missing", "network_unsupported"]
+              },
+              "replicas": {
+                "enum": ["replicas_missing", "replica_extra", "not_running", "inspect_failed", "no_containers"]
+              }
+            }
+          },
+          "expected_replicas": { "type": "integer", "minimum": 0 },
+          "instances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["instance_ref", "state", "network_mode", "bindings"],
+              "properties": {
+                "instance_ref": { "type": "string", "pattern": "^replica-[0-9]+$" },
+                "state": {
+                  "enum": ["running", "exited", "created", "paused", "restarting", "dead", "unknown"]
+                },
+                "network_mode": {
+                  "enum": ["bridge_nat", "host", "container", "none", "other", "unknown"]
+                },
+                "declared_ports": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["container_port", "protocol"],
+                    "properties": {
+                      "container_port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+                      "protocol": { "enum": ["tcp", "udp", "sctp"] }
+                    }
+                  }
+                },
+                "bindings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["container_port", "protocol", "host_ip", "host_port"],
+                    "properties": {
+                      "container_port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+                      "protocol": { "enum": ["tcp", "udp", "sctp"] },
+                      "host_ip": { "type": "string", "minLength": 1 },
+                      "host_port": { "type": "integer", "minimum": 0, "maximum": 65535 }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+[Unit]
+Description=容器端口发布基线巡检：宿主采集（单批次）
+Documentation=file:///root/agent-assessment/docs/contracts.md
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# 采集器需要读 Docker 运行态，因此加入 docker 组；不需要 root。
+User=baseline
+Group=docker
+WorkingDirectory=/opt/baseline-collector
+Environment=BASELINE_SNAPSHOT_ROOT=/var/lib/baseline-collector
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m collector.collect --once
+TimeoutStartSec=120
+Nice=10
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

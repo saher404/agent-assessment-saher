@@ -25,4 +25,5 @@
 | 云机基础环境 | Ubuntu 24.04.5 / 4 vCPU / 7.4 GiB / 36G 可用；Docker 29.10.1 + Compose v5.8.1 已装 | [versions.md](../../deploy/versions.md) §1 |
 | 镜像与出站可达性 | ghcr.io 可达；Docker Hub 直连不可用 | [versions.md](../../deploy/versions.md) §2–§3 |
 | 模型桥接 | DeepSeek 可用；沙箱只拿 scoped token，真实密钥不出 daemon | [versions.md](../../deploy/versions.md) §7 |
+| T02 采集器 | 三种契约用例、并发序号、失败与时钟语义通过；云上真实采样待办 | [t02-collector.md](t02-collector.md) |
 | T01 纵向链路 | 一条 run 串起 sandbox、cell、app run ID 与真实模型调用 | [t01-vertical.md](t01-vertical.md) |

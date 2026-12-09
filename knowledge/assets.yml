@@ -1,0 +1,22 @@
+# 纳管资产清单（T02）。只描述可自主维护、有资产清单的 Linux Docker Compose 服务。
+# 采集器按 host_id + project + service 精确匹配，不做模糊归属。
+inventory_version: lab-v1
+policy_version: policy-v1
+hosts:
+  - host_id: lab-a
+    targets:
+      - project: demo
+        service: console
+        check_id: demo-console-host-publish
+        expected_replicas: 1
+        container_ports:
+          - port: 8080
+            protocol: tcp
+      # 同名服务、不同项目：用于 C07「稳定身份」对照，整改 demo 不应影响 demo-b。
+      - project: demo-b
+        service: console
+        check_id: demo-b-console-host-publish
+        expected_replicas: 1
+        container_ports:
+          - port: 8080
+            protocol: tcp
