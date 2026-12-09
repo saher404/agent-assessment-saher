@@ -32,7 +32,9 @@
   `explained / suspected / confirmed / insufficient` 四类结论；报告列出依据、缺口、反证、影响范围、
   人工确认项与下一步处置建议。模型只能在允许动作和已知证据包中选择补证，事实与引用由代码校验；
   报告按 `(host, case, revision, rules_version)` 去重，人工确认/重开单独留痕，旧版报告可复查；
-- 尚未实现：`host-triage` 定时执行角色与双工作流演练（IR-T4）。
+- 尚未实现：T09/T10（重启/故障恢复、权限与交接）。
+- **运行形态**：项目中并列注册 `baseline-scanner` 与 `host-triage` 两个角色，各自绑定只读 capset、
+  独立状态卷与调度；两者同时触发互不阻塞。
 
 ## 架构
 
@@ -61,6 +63,8 @@
 
 - **Guest 只读证据**：业务代码不能接触宿主机 Docker socket、SSH 目录或原始证据卷；
 - **状态在 Guest 的持久卷**：`deploy/data/baseline-agent/state.db`，重启/补跑不覆盖新观察；
+  应急状态在 `deploy/data/baseline-triage/state.db`；
+- **两个调度各自取数**：基线每 15 分钟取最新快照；应急先 `ListCases`，无案件时不调用模型；
 - **凭据在部署侧**：模型密钥与 capset token 只存在宿主 `.env` / daemon 环境，不下发到生成文件。
 
 ## 仓库结构
@@ -140,6 +144,26 @@ docker exec -w /data/work agent-compose agent-compose scheduler run baseline-sca
 结果：`deploy/data/baseline-agent/reports/<app_run_id>.{json,md}`；状态库 `state.db` 内含
 `attempts/observations/findings/rpc_calls/model_calls` 等表。
 
+### 应急轮询与人工结论
+
+```bash
+# 轮询已发布案件（与 cron 相同回调；无案件时直接空闲、不调模型）
+docker exec -w /data/work agent-compose agent-compose scheduler trigger host-triage host-triage-poll
+
+# 手动处理单个案件
+docker exec -w /data/work agent-compose agent-compose scheduler run host-triage \
+  --payload '{"case_id":"IR-DRILL-20261209-06"}'
+
+# 人工确认 / 重开（记录操作者、所据修订与原因）
+docker exec -w /data/work agent-compose agent-compose scheduler run host-triage \
+  --payload '{"action":"confirm","case_id":"IR-DRILL-20261209-06","operator":"oncall-a","reason":"授权核对完毕","revision":1}'
+docker exec -w /data/work agent-compose agent-compose scheduler run host-triage \
+  --payload '{"action":"reopen","case_id":"IR-DRILL-20261209-06","operator":"oncall-b","reason":"收到新的登录材料","revision":2}'
+```
+
+结果：`deploy/data/baseline-triage/state.db`（报告、案件状态、人工动作、游标）与 `reports/<report_id>.{json,md}`。
+每案最多两次模型补证；失败不推进游标，下一轮从同一案件重试。
+
 ### 采集一个应急案件
 
 ```bash
@@ -209,7 +233,7 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 | 应急 IR-T1 | 已验证：登记/采集/脱敏/版本/摘要 |
 | 应急 IR-T2 | 已验证：只读服务、双 capset 隔离、真实调用与审计关联 |
 | 应急 IR-T3 | 已验证：会话关联、`IR01–IR04`、报告与人工确认/重开 |
-| 应急 IR-T4 | 待做：`host-triage` 定时角色、双工作流演练、REAL-02 |
+| 应急 IR-T4 | 已验证：`host-triage` 轮询、真实模型补证、人工确认/重开、双角色并发 |
 | T09/T10 | 待做：重启/故障恢复、权限与交接 |
 
 逐项证据与命令见 [`docs/progress.md`](docs/progress.md)、[`docs/evidence/index.md`](docs/evidence/index.md)；

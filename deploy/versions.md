@@ -150,7 +150,20 @@
 | bootstrap | `deploy/bootstrap-host-triage.sh`（幂等；先建空 capset → token → 绑定 → 显式选方法，并复查基线 catalog） |
 | 探针 | `deploy/probe-triage.mjs`（Guest 容器内执行；结果见 `docs/evidence/ir-t2-triage-service.md`） |
 
-## 11. 待验（尚无实测依据）
+## 11. 双工作流（IR-T4，2026-12-10 00:15）
+
+| 项 | 实测值 |
+|---|---|
+| 镜像 | `baseline-guest:t08`（新增 `agent/triage/`、两份 prompt、`triage-*` schema） |
+| 项目文件 | `agent-compose.yml` 由 `tools/build-project.mjs` 生成，含 `baseline-scanner` 与 `host-triage` |
+| 调度 | `baseline-scan` / `host-triage-poll` 均为 `*/15 * * * *`（Asia/Shanghai） |
+| 实例/capset | `lab-triage` / `triage-reader`（2 方法）、`triage-acceptance`（1 方法） |
+| 凭据 | `TRIAGE_CAPSET_TOKEN` 仅注入 agent-compose 环境；scheduler.state 播种一次后经 `sandboxEnv` 下发 |
+| 状态卷 | 宿主 `deploy/data/baseline-triage` ↔ sandbox `/var/lib/triage-agent` |
+| 报告 | `reports/<report_id>.{json,md}`；样例见 `docs/evidence/host-triage-report.*` |
+| 审计 | access.log `user_agent = triage-agent/0.1.0 <app_run_id> <call_id>` |
+
+## 12. 待验（尚无实测依据）
 
 | 项目 | 依据 | 当前状态 |
 |---|---|---|

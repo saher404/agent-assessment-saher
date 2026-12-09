@@ -2,7 +2,7 @@
 // 运行在 agent-compose 的 scheduler runtime：不提供 import/require，
 // 宿主注入全局 scheduler 对象与兼容 timer。顶层只做注册，副作用留到回调里。
 
-const GUEST_IMAGE = "baseline-guest:t07";
+const GUEST_IMAGE = "baseline-guest:t08";
 const WORKSPACE_ID = "baseline-workflow";
 
 function capabilityToken() {

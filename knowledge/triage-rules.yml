@@ -7,6 +7,8 @@ description: 从 auth/activity/maintenance 三组证据还原登录、会话与�
 # 时钟与取数上限
 clock_tolerance_seconds: 5
 max_supplement_rpc: 2
+# 登录与 systemd-logind 会话注册的时间容差（同账户且同一次登录会话）
+session_map_tolerance_seconds: 2
 
 # 必需证据组；缺失按「证据不足」处理，缺口写入报告
 required_groups:

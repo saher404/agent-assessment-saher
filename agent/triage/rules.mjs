@@ -38,6 +38,9 @@ export function loadTriageRules(path) {
       ? document.clock_tolerance_seconds
       : 5,
     maxSupplementRpc: Number.isInteger(document.max_supplement_rpc) ? document.max_supplement_rpc : 2,
+    sessionMapToleranceSeconds: Number.isInteger(document.session_map_tolerance_seconds)
+      ? document.session_map_tolerance_seconds
+      : 2,
     requiredGroups: Array.isArray(document.required_groups) ? document.required_groups : REQUIRED_GROUPS,
     authorization: {
       requireAccountMatch: authorization.require_account_match !== false,
@@ -129,14 +132,24 @@ function covers(entry, action, hostId, rules, { requireGrant = true } = {}) {
   return at >= from && at <= to;
 }
 
-function attributeLogins(action, successfulLogins) {
+function attributeLogins(action, successfulLogins, sessionRegistrations, toleranceSeconds) {
   const matches = successfulLogins.filter((login) => {
-    if (action.audit_session_ref && login.audit_session_ref) {
-      return action.audit_session_ref === login.audit_session_ref;
+    const audits = new Set();
+    if (login.audit_session_ref) audits.add(login.audit_session_ref);
+    // 登录事件本身可能没有 audit session；用同账户、相邻时间且由 logind 注册的会话补齐。
+    for (const registration of sessionRegistrations) {
+      if (registration.account_ref && login.account_ref && registration.account_ref !== login.account_ref) {
+        continue;
+      }
+      const delta = Math.abs(
+        Date.parse(registration.observed_at) - Date.parse(login.observed_at)
+      );
+      if (Number.isFinite(delta) && delta <= toleranceSeconds * 1000) {
+        audits.add(registration.audit_session_ref);
+      }
     }
-    if (action.session_ref && login.session_ref) {
-      return action.session_ref === login.session_ref;
-    }
+    if (action.audit_session_ref && audits.has(action.audit_session_ref)) return true;
+    if (action.session_ref && login.session_ref === action.session_ref) return true;
     return false;
   });
   const unique = new Map();
@@ -224,8 +237,16 @@ export function evaluateTriage({ caseDocument, packages = {}, rules }) {
   const attributed = [];
   const ambiguous = [];
   const unattributed = [];
+  const sessionRegistrations = facts.filter(
+    (fact) => fact.event_type === "session_open" && fact.audit_session_ref
+  );
   for (const action of completedActions) {
-    const matches = attributeLogins(action, successfulLogins);
+    const matches = attributeLogins(
+      action,
+      successfulLogins,
+      sessionRegistrations,
+      rules.sessionMapToleranceSeconds
+    );
     if (matches.length === 1) attributed.push({ action, login: matches[0] });
     else if (matches.length > 1) ambiguous.push({ action, logins: matches });
     else unattributed.push({ action });

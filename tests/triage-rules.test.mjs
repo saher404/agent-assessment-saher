@@ -247,6 +247,23 @@ test("报告生成：schema 校验、引用可解析、JSON/Markdown 落盘", ()
   }
 });
 
+test("证据不足报告：缺口中的空引用可通过 schema 校验", () => {
+  const packages = loadPackages();
+  packages.activity.document.events = [];
+  packages.maintenance.document.events = [];
+  const evaluation = evaluate(packages);
+  assert.equal(evaluation.verdict, "insufficient");
+  const report = buildTriageReport({
+    appRunId: "run-triage-insufficient",
+    caseDocument: CASE,
+    evaluation,
+    packages,
+    generatedAt: NOW,
+  });
+  assert.equal(report.verdict, "insufficient");
+  assert.ok(report.gaps.some((gap) => gap.evidence_ref === null));
+});
+
 test("编造证据引用不能写入报告", () => {
   const packages = loadPackages();
   const evaluation = evaluate(packages);

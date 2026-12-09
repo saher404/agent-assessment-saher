@@ -1,0 +1,376 @@
+// host-triage 业务入口（IR-T4）：轮询案件 → 取 auth → 规则初判 → 模型补证（最多两次）→ 报告。
+// 也承载人工确认/重开（同一状态库，留存操作者与所据修订）。
+
+import { mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
+
+import { createLiveAdapter } from "../model.mjs";
+import { nowIso } from "../store.mjs";
+import { createTriageGateway } from "./gateway.mjs";
+import { loadTriagePlanSchema, planTriage } from "./model.mjs";
+import { buildTriageReport, flushTriageReports } from "./report.mjs";
+import { evaluateTriage, loadTriageRules } from "./rules.mjs";
+import { TriageStore } from "./store.mjs";
+
+const ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
+
+export const WORKFLOW_VERSION = "0.1.0";
+
+export function loadTriageAssets(root = ROOT) {
+  return {
+    rules: loadTriageRules(path.join(root, "knowledge", "triage-rules.yml")),
+    planSchema: loadTriagePlanSchema(
+      JSON.parse(readFileSync(path.join(root, "schemas", "triage-plan.schema.json"), "utf8"))
+    ),
+    prompt: readFileSync(path.join(root, "agent", "triage", "prompts", "triage.md"), "utf8"),
+  };
+}
+
+export function allowedActionsFor(packages) {
+  const actions = ["summarize", "human_review"];
+  if (packages.activity?.document?.coverage_detail?.status !== "complete") actions.push("read_activity");
+  if (packages.maintenance?.document?.coverage_detail?.status !== "complete") actions.push("read_maintenance");
+  return actions;
+}
+
+function caseDocumentOf(summary, hostId) {
+  return {
+    case_id: summary.case_id,
+    host_id: hostId,
+    revision: summary.revision,
+    window: summary.window,
+    clue: summary.clue,
+    status: "open",
+  };
+}
+
+export async function runCase({
+  gateway,
+  adapter,
+  store,
+  rules,
+  planSchema,
+  prompt,
+  hostId,
+  summary,
+  reportDir,
+  now = nowIso(),
+  appRunId,
+}) {
+  const attempt = store.beginAttempt({
+    appRunId,
+    hostId,
+    caseId: summary.case_id,
+    revision: summary.revision,
+    rulesVersion: rules.version,
+    startedAt: now,
+    trigger: { kind: "triage", case_id: summary.case_id, revision: summary.revision },
+  });
+  if (attempt.existing && attempt.report) {
+    return {
+      ok: true,
+      duplicate: true,
+      case_id: summary.case_id,
+      revision: summary.revision,
+      report_id: attempt.report.report_id,
+    };
+  }
+
+  const attemptId = attempt.attemptId;
+  const rpcCalls = [];
+  const modelCalls = [];
+  const packages = {};
+  const caseDocument = caseDocumentOf(summary, hostId);
+
+  try {
+    const auth = await gateway.getCaseEvidence({
+      hostId,
+      caseId: summary.case_id,
+      revision: summary.revision,
+      group: "auth",
+    });
+    packages.auth = { document: auth.document, sha256: auth.sha256 };
+    rpcCalls.push(auth.call);
+
+    let evaluation = evaluateTriage({ caseDocument, packages, rules });
+    let lastPlan = null;
+    let lastCall = null;
+    let supplements = 0;
+
+    while (supplements < rules.maxSupplementRpc) {
+      const allowed = allowedActionsFor(packages);
+      const { plan, call } = await planTriage({
+        adapter,
+        schema: planSchema,
+        systemPrompt: prompt,
+        caseDocument,
+        evaluation,
+        evidenceIds: Object.values(packages).map((item) => item.document.package_id),
+        allowedActions: allowed,
+      });
+      lastPlan = plan;
+      lastCall = call;
+      modelCalls.push(call);
+
+      const group =
+        plan.action === "read_activity"
+          ? "activity"
+          : plan.action === "read_maintenance"
+            ? "maintenance"
+            : null;
+      if (!group || packages[group]) break;
+
+      const fetched = await gateway.getCaseEvidence({
+        hostId,
+        caseId: summary.case_id,
+        revision: summary.revision,
+        group,
+      });
+      packages[group] = { document: fetched.document, sha256: fetched.sha256 };
+      rpcCalls.push(fetched.call);
+      supplements += 1;
+      evaluation = evaluateTriage({ caseDocument, packages, rules });
+    }
+
+    const report = buildTriageReport({
+      appRunId,
+      caseDocument,
+      evaluation,
+      packages,
+      generatedAt: now,
+      caseStatus: store.getCaseState({ hostId, caseId: summary.case_id })?.status ?? "open",
+      modelCall: lastCall
+        ? {
+            call_id: lastCall.call_id,
+            model: lastCall.model ?? null,
+            response_id: lastCall.response_id ?? null,
+            action: lastPlan.action,
+          }
+        : null,
+      rpcCalls: rpcCalls.map((call) => ({
+        call_id: call.call_id,
+        method: call.method,
+        status: call.status,
+        evidence_id: call.evidence_id ?? null,
+      })),
+    });
+
+    store.recordOutcome({
+      attemptId,
+      hostId,
+      caseId: summary.case_id,
+      revision: summary.revision,
+      rulesVersion: rules.version,
+      reportDocument: report,
+      publishSeq: summary.publish_seq,
+      rpcCalls,
+      modelCalls,
+      now,
+    });
+    const reports = flushTriageReports(store, reportDir, {
+      hostId,
+      caseId: summary.case_id,
+    });
+
+    return {
+      ok: true,
+      duplicate: false,
+      case_id: summary.case_id,
+      revision: summary.revision,
+      verdict: evaluation.verdict,
+      report_id: report.report_id,
+      supplement_rpc: supplements,
+      rpc_calls: rpcCalls.length,
+      model_calls: modelCalls.length,
+      reports,
+    };
+  } catch (error) {
+    const errorClass = error?.kind ?? "internal";
+    store.recordFailure({
+      attemptId,
+      errorClass,
+      message: String(error?.message ?? error),
+      now,
+    });
+    return {
+      ok: false,
+      case_id: summary.case_id,
+      revision: summary.revision,
+      error_class: errorClass,
+      message: String(error?.message ?? error),
+      call_id: error?.details?.call_id ?? null,
+    };
+  }
+}
+
+export async function runPoll({
+  gateway,
+  adapter,
+  store,
+  rules,
+  planSchema,
+  prompt,
+  hostId,
+  reportDir,
+  now = nowIso(),
+  appRunId = `triage-${now.replace(/[-:.TZ]/g, "")}-${randomUUID().slice(0, 8)}`,
+  limit = 5,
+  maxCases = 5,
+}) {
+  const cursorRow = store.getCursor(hostId);
+  const cursor = cursorRow ? String(cursorRow.last_publish_seq) : "";
+  let page;
+  try {
+    page = await gateway.listCases({ hostId, cursor, limit });
+  } catch (error) {
+    return {
+      ok: false,
+      idle: false,
+      error_class: error?.kind ?? "internal",
+      message: String(error?.message ?? error),
+      call_id: error?.details?.call_id ?? null,
+    };
+  }
+
+  const cases = page.cases.slice(0, maxCases);
+  if (cases.length === 0) {
+    return {
+      ok: true,
+      idle: true,
+      cursor: cursorRow?.last_publish_seq ?? 0,
+      next_cursor: page.next_cursor ?? "",
+      total: page.total ?? 0,
+    };
+  }
+
+  const results = [];
+  for (const summary of cases) {
+    const result = await runCase({
+      gateway,
+      adapter,
+      store,
+      rules,
+      planSchema,
+      prompt,
+      hostId,
+      summary,
+      reportDir,
+      now,
+      appRunId,
+    });
+    results.push(result);
+    if (!result.ok) {
+      return { ok: false, idle: false, cursor: cursorRow?.last_publish_seq ?? 0, results };
+    }
+  }
+  return { ok: true, idle: false, results };
+}
+
+export function applyManualAction({ store, hostId, caseId, action, operatorRef, reason, revision }) {
+  if (typeof operatorRef !== "string" || operatorRef.length === 0) {
+    throw new Error("必须提供操作者代号");
+  }
+  if (action !== "confirm" && action !== "reopen") {
+    throw new Error("action 只能是 confirm 或 reopen");
+  }
+  return store.recordManualAction({
+    hostId,
+    caseId,
+    action,
+    operatorRef,
+    reason: reason ?? null,
+    basedOnRevision: revision,
+  });
+}
+
+export async function runCli(env = process.env) {
+  const hostId = env.TRIAGE_HOST_ID || "lab-a";
+  const stateDir = env.TRIAGE_STATE_DIR || "/var/lib/triage-agent";
+  const reportDir = env.TRIAGE_REPORTS_DIR || path.join(stateDir, "reports");
+  mkdirSync(stateDir, { recursive: true });
+  mkdirSync(reportDir, { recursive: true });
+
+  const store = new TriageStore(path.join(stateDir, "state.db"));
+  const appRunId = `triage-${new Date().toISOString().replace(/[-:.TZ]/g, "")}-${randomUUID().slice(0, 8)}`;
+  const payload = env.TRIAGE_PAYLOAD ? JSON.parse(env.TRIAGE_PAYLOAD) : {};
+
+  try {
+    if (payload.action === "confirm" || payload.action === "reopen") {
+      const state = applyManualAction({
+        store,
+        hostId,
+        caseId: payload.case_id,
+        action: payload.action,
+        operatorRef: payload.operator,
+        reason: payload.reason,
+        revision: payload.revision,
+      });
+      console.log(JSON.stringify({ ok: true, manual: true, case_id: payload.case_id, status: state.status }));
+      return 0;
+    }
+
+    const assets = loadTriageAssets();
+    const gateway = createTriageGateway({
+      baseUrl: env.TRIAGE_GATEWAY_URL,
+      token: env.TRIAGE_CAPSET_TOKEN,
+      appRunId,
+      timeoutMs: Number(env.TRIAGE_GATEWAY_TIMEOUT_MS ?? 5000),
+      maxEvidenceBytes: Number(env.TRIAGE_MAX_EVIDENCE_BYTES ?? 1048576),
+    });
+    const adapter = createLiveAdapter({
+      baseUrl: env.OPENAI_BASE_URL,
+      apiKey: env.OPENAI_API_KEY,
+      model: env.TRIAGE_MODEL || "deepseek-flash",
+      timeoutMs: Number(env.TRIAGE_MODEL_TIMEOUT_MS ?? 60000),
+    });
+
+    if (typeof payload.case_id === "string" && payload.case_id.length > 0) {
+      const page = await gateway.listCases({ hostId, cursor: "", limit: 100 });
+      const summary = page.cases.find((item) => item.case_id === payload.case_id);
+      if (!summary) {
+        console.error(JSON.stringify({ ok: false, error_class: "not_found", message: "案件不存在" }));
+        return 2;
+      }
+      const result = await runCase({
+        gateway,
+        adapter,
+        store,
+        ...assets,
+        hostId,
+        summary,
+        reportDir,
+        appRunId,
+      });
+      console.log(JSON.stringify(result));
+      return result.ok ? 0 : 3;
+    }
+
+    const result = await runPoll({
+      gateway,
+      adapter,
+      store,
+      ...assets,
+      hostId,
+      reportDir,
+      appRunId,
+      limit: Number(env.TRIAGE_PAGE_LIMIT ?? 5),
+      maxCases: Number(env.TRIAGE_MAX_CASES ?? 5),
+    });
+    console.log(JSON.stringify(result));
+    return result.ok ? 0 : 3;
+  } finally {
+    store.close();
+  }
+}
+
+const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (invokedDirectly) {
+  runCli()
+    .then((code) => process.exit(code))
+    .catch((error) => {
+      console.error(JSON.stringify({ ok: false, error_class: "internal", message: String(error?.message ?? error) }));
+      process.exit(1);
+    });
+}

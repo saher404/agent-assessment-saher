@@ -1,0 +1,479 @@
+{
+  "triage_schema_version": 1,
+  "report_id": "tr-IR-DRILL-20261209-06-1-triage-rules-v1",
+  "app_run_id": "triage-20261209161050582-a088e61d",
+  "case_id": "IR-DRILL-20261209-06",
+  "host_id": "lab-a",
+  "revision": 1,
+  "rules_version": "triage-rules-v1",
+  "verdict": "explained",
+  "rule_id": "IR01",
+  "case_status": "open",
+  "generated_at": "2026-12-09T16:10:50Z",
+  "summary": "案件 IR-DRILL-20261209-06 修订 1：可信登录、同会话已完成动作与独立授权在账户、动作类别与时间上吻合，仅解释本案时间窗内的行为。",
+  "timeline": [
+    {
+      "observed_at": "2026-12-09T15:58:00Z",
+      "source": "maintenance",
+      "event_type": "maintenance_authorization",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": "id",
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-maintenance",
+        "package_id": "ev-IR-DRILL-20261209-06-1-maintenance",
+        "sha256": "d08b55021fb7b0918c9a251ee390d020842b9009de22d96bf1a600bcdd7f953c",
+        "group": "maintenance",
+        "pointer": "/events/0"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "auth_log",
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/5"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-77680",
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/6"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": "sshd-77746",
+      "audit_session_ref": "audit-259",
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/4"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "session_close",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-77680",
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/3"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "session_close",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": "sshd-77746",
+      "audit_session_ref": "audit-259",
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/1"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-77684",
+      "audit_session_ref": "audit-260",
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/8"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "privilege_action",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "audit-259",
+      "audit_session_ref": "audit-259",
+      "command_class": "id",
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/0"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "ssh_login",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-77680",
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-auth",
+        "package_id": "ev-IR-DRILL-20261209-06-1-auth",
+        "sha256": "af082a210eb6c0573da8be7170ea5e236784b0abc43c1478932aef4b354dd719",
+        "group": "auth",
+        "pointer": "/events/0"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "journal",
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "logind-259",
+      "audit_session_ref": "audit-259",
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/7"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "auth_log",
+      "event_type": "session_open",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/9"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:05Z",
+      "source": "auth_log",
+      "event_type": "session_close",
+      "result": "success",
+      "account_ref": "root",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/2"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:15Z",
+      "source": "journal",
+      "event_type": "session_close",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": "sshd-77685",
+      "audit_session_ref": "audit-260",
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/10"
+      }
+    },
+    {
+      "observed_at": "2026-12-09T15:58:15Z",
+      "source": "auth_log",
+      "event_type": "session_close",
+      "result": "success",
+      "account_ref": "triage-demo",
+      "session_ref": null,
+      "audit_session_ref": null,
+      "command_class": null,
+      "evidence_ref": {
+        "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+        "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+        "group": "activity",
+        "pointer": "/events/11"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "rule_id": "IR01",
+      "outcome": "satisfied",
+      "reason": "可信登录、同会话动作与独立授权在账户、动作类别、时间上吻合",
+      "evidence_refs": [
+        {
+          "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+          "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+          "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+          "group": "activity",
+          "pointer": "/events/0"
+        },
+        {
+          "evidence_id": "ev-IR-DRILL-20261209-06-1-auth",
+          "package_id": "ev-IR-DRILL-20261209-06-1-auth",
+          "sha256": "af082a210eb6c0573da8be7170ea5e236784b0abc43c1478932aef4b354dd719",
+          "group": "auth",
+          "pointer": "/events/0"
+        },
+        {
+          "evidence_id": "ev-IR-DRILL-20261209-06-1-maintenance",
+          "package_id": "ev-IR-DRILL-20261209-06-1-maintenance",
+          "sha256": "d08b55021fb7b0918c9a251ee390d020842b9009de22d96bf1a600bcdd7f953c",
+          "group": "maintenance",
+          "pointer": "/events/0"
+        }
+      ]
+    },
+    {
+      "rule_id": "IR02",
+      "outcome": "not_satisfied",
+      "reason": "不满足高度可疑条件",
+      "evidence_refs": []
+    },
+    {
+      "rule_id": "IR03",
+      "outcome": "not_satisfied",
+      "reason": "缺少独立核实材料，不得升级为已确认",
+      "evidence_refs": []
+    },
+    {
+      "rule_id": "IR04",
+      "outcome": "not_satisfied",
+      "reason": "证据链不满足不足条件",
+      "evidence_refs": []
+    }
+  ],
+  "evidence_packages": [
+    {
+      "group": "auth",
+      "package_id": "ev-IR-DRILL-20261209-06-1-auth",
+      "sha256": "af082a210eb6c0573da8be7170ea5e236784b0abc43c1478932aef4b354dd719",
+      "coverage": "complete",
+      "clock": "trusted"
+    },
+    {
+      "group": "activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "coverage": "complete",
+      "clock": "trusted"
+    },
+    {
+      "group": "maintenance",
+      "package_id": "ev-IR-DRILL-20261209-06-1-maintenance",
+      "sha256": "d08b55021fb7b0918c9a251ee390d020842b9009de22d96bf1a600bcdd7f953c",
+      "coverage": "complete",
+      "clock": "trusted"
+    }
+  ],
+  "evidence_refs": [
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/0"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/1"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/10"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/11"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/2"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/3"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/4"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/5"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/6"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/7"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/8"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "package_id": "ev-IR-DRILL-20261209-06-1-activity",
+      "sha256": "74d97765679a9467d5b625309977b46e25e4d9eac9b1a98983ffa89a91f3e070",
+      "group": "activity",
+      "pointer": "/events/9"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-auth",
+      "package_id": "ev-IR-DRILL-20261209-06-1-auth",
+      "sha256": "af082a210eb6c0573da8be7170ea5e236784b0abc43c1478932aef4b354dd719",
+      "group": "auth",
+      "pointer": "/events/0"
+    },
+    {
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-maintenance",
+      "package_id": "ev-IR-DRILL-20261209-06-1-maintenance",
+      "sha256": "d08b55021fb7b0918c9a251ee390d020842b9009de22d96bf1a600bcdd7f953c",
+      "group": "maintenance",
+      "pointer": "/events/0"
+    }
+  ],
+  "login_count": 1,
+  "failed_login_count": 0,
+  "action_count": 1,
+  "covered_action_count": 1,
+  "uncovered_action_count": 0,
+  "denied_action_count": 0,
+  "grant_count": 1,
+  "denial_count": 0,
+  "coverage": {
+    "auth": "complete",
+    "activity": "complete",
+    "maintenance": "complete"
+  },
+  "clock": {
+    "auth": "trusted",
+    "activity": "trusted",
+    "maintenance": "trusted"
+  },
+  "impact_scope": [],
+  "gaps": [],
+  "counter_evidence": [],
+  "required_confirmations": [
+    "确认授权工单覆盖本案时间窗"
+  ],
+  "next_actions": [
+    "核对授权工单与实际执行记录一致；本案结论仅覆盖案件时间窗内的行为",
+    "出现新的登录或特权动作时重新研判"
+  ],
+  "model_call": {
+    "call_id": "model-c05bc247-3343-4b4f-95ce-7f32dda630e2",
+    "model": "deepseek-flash",
+    "response_id": "8716ee46-ef0b-47a1-9947-2b3b8c0ad9d3",
+    "action": "read_maintenance"
+  },
+  "rpc_calls": [
+    {
+      "call_id": "call-b6ab9137-9c14-490b-8be1-3782ef4a1d80",
+      "method": "triage.v1.TriageService/GetCaseEvidence",
+      "status": 200,
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-auth"
+    },
+    {
+      "call_id": "call-ecf0fe24-54f8-4062-b10b-c4ee7c1ddedd",
+      "method": "triage.v1.TriageService/GetCaseEvidence",
+      "status": 200,
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-activity"
+    },
+    {
+      "call_id": "call-7064e979-9b2e-4737-9439-1ff7b28ea22d",
+      "method": "triage.v1.TriageService/GetCaseEvidence",
+      "status": 200,
+      "evidence_id": "ev-IR-DRILL-20261209-06-1-maintenance"
+    }
+  ]
+}

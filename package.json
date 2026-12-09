@@ -17,11 +17,12 @@
     "test:workflow": "node --test tests/workflow.test.mjs",
     "test:evaluation": "node --test tests/evaluation.test.mjs",
     "test:collector": "python -m unittest discover -s tests",
-    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs tests/state.test.mjs tests/model.test.mjs tests/workflow.test.mjs tests/evaluation.test.mjs tests/triage-gateway.test.mjs tests/triage-rules.test.mjs tests/triage-state.test.mjs",
+    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs tests/state.test.mjs tests/model.test.mjs tests/workflow.test.mjs tests/evaluation.test.mjs tests/triage-gateway.test.mjs tests/triage-rules.test.mjs tests/triage-state.test.mjs tests/triage-workflow.test.mjs",
     "evaluate": "node evaluation/run.mjs",
     "test": "npm run test:node",
     "test:triage-rules": "node --test tests/triage-rules.test.mjs",
-    "test:triage-state": "node --test tests/triage-state.test.mjs"
+    "test:triage-state": "node --test tests/triage-state.test.mjs",
+    "test:triage-workflow": "node --test tests/triage-workflow.test.mjs"
   },
   "dependencies": {
     "yaml": "^2.9.1"

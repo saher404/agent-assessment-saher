@@ -28,6 +28,8 @@ CLOSED_USER_RE = re.compile(r"Connection closed by (?:invalid|authenticating) us
 SESSION_RE = re.compile(r"session\s+(opened|closed)\s+for\s+user\s+(\S+)")
 SUDO_RE = re.compile(r"COMMAND=(.+)$")
 SUDO_USER_RE = re.compile(r"sudo:\s+(\S+)\s*:")
+SUDO_SUBJECT_RE = re.compile(r"^(\S+)\s*:")
+LOGIND_RE = re.compile(r"New session (\d+) of user (\S+)\.")
 SUDO_FAIL_RE = re.compile(r"sudo:\s+pam_unix\(sudo:auth\):\s+authentication failure")
 
 AUTH_LOG_LINE_RE = re.compile(
@@ -57,6 +59,17 @@ def sha8(text: str) -> str:
 
 def redact_ip(address: str) -> str:
     return f"src-{sha8(address)}"
+
+
+def normalize_account(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    return value.split("(", 1)[0]
+
+
+def sudo_account_of(message: str) -> Optional[str]:
+    match = SUDO_USER_RE.search(message) or SUDO_SUBJECT_RE.match(message.strip())
+    return normalize_account(match.group(1) if match else None)
 
 
 def command_class(command: str) -> str:
@@ -165,6 +178,24 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
         )
         return events
 
+    logind = LOGIND_RE.search(message)
+    if logind:
+        # systemd-logind 的会话注册：把登录和 sudo 的 audit session 接上。
+        events.append(
+            _event(
+                host_id=host_id,
+                observed_at=observed_at,
+                source="journal",
+                group="activity",
+                event_type="session_open",
+                result="success",
+                account=logind.group(2),
+                session=f"logind-{logind.group(1)}",
+                audit_session=f"audit-{logind.group(1)}",
+            )
+        )
+        return events
+
     match = SESSION_RE.search(message)
     if match:
         events.append(
@@ -175,17 +206,16 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                 group="activity",
                 event_type="session_open" if match.group(1) == "opened" else "session_close",
                 result="success",
-                account=match.group(2),
+                account=normalize_account(match.group(2)),
                 session=session,
                 audit_session=audit_ref,
             )
         )
         return events
 
-    if "sudo" in message:
+    if "sudo" in message or str(record.get("SYSLOG_IDENTIFIER") or record.get("_COMM") or "") == "sudo":
         sudo_session = f"audit-{audit_session}" if audit_session else None
-        sudo_user = SUDO_USER_RE.search(message)
-        sudo_account = sudo_user.group(1) if sudo_user else None
+        sudo_account = sudo_account_of(message)
         command = SUDO_RE.search(message)
         if command:
             events.append(
@@ -315,15 +345,15 @@ def parse_auth_log_line(
                 group="activity",
                 event_type="session_open" if session_match.group(1) == "opened" else "session_close",
                 result="success",
-                account=session_match.group(2),
+                account=normalize_account(session_match.group(2)),
                 session=session,
             )
         )
         return events
 
-    if "sudo" in message:
-        sudo_user = SUDO_USER_RE.search(message)
-        sudo_account = sudo_user.group(1) if sudo_user else None
+    program = str(match.group("program") or "")
+    if program == "sudo" or "sudo" in message:
+        sudo_account = sudo_account_of(message)
         command = SUDO_RE.search(message)
         if command:
             events.append(

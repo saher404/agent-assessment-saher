@@ -42,6 +42,8 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       # T07：scheduler 脚本从这里取 capset token 下发给 Guest（不写入生成的项目文件）。
       BASELINE_CAPSET_TOKEN: ${BASELINE_CAPSET_TOKEN:-}
+      # IR-T4：host-triage 角色只拿自己的 capset token。
+      TRIAGE_CAPSET_TOKEN: ${TRIAGE_CAPSET_TOKEN:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /etc/localtime:/etc/localtime:ro

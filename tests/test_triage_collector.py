@@ -153,7 +153,7 @@ class TriageCollectorTests(unittest.TestCase):
             sources = json.loads((Path(variant) / "sources.json").read_text(encoding="utf-8"))
             sources["journal"]["records"].append(
                 {
-                    "observed_at": "2026-12-09T01:12:00Z",
+                    "observed_at": "2026-12-09T01:10:30Z",
                     "MESSAGE": "Accepted publickey for root from 203.0.113.11 port 5555 ssh2",
                     "_PID": "600",
                     "_COMM": "sshd",
@@ -163,10 +163,23 @@ class TriageCollectorTests(unittest.TestCase):
             code, result = collect(root, variant)
             self.assertEqual(code, 0, result)
             auth = read_package(root, "IR-LAB-AUTH-0001", 1, "auth")
+            # 窗口内仍有事件时，边界外的一条不算整体时钟偏移。
+            self.assertEqual(auth["clock"]["status"], "trusted")
+            self.assertEqual(auth["event_count"], 1)
+
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as variant:
+            shutil.copytree(FIXTURES / "authorized-maintenance", variant, dirs_exist_ok=True)
+            sources = json.loads((Path(variant) / "sources.json").read_text(encoding="utf-8"))
+            for record in sources["journal"]["records"]:
+                record["observed_at"] = record["observed_at"].replace("2026-12-09T01:", "2026-12-09T02:")
+            for index, line in enumerate(sources["auth_log"]["lines"]):
+                sources["auth_log"]["lines"][index] = line.replace(" 01:", " 02:")
+            (Path(variant) / "sources.json").write_text(json.dumps(sources), encoding="utf-8")
+            code, result = collect(root, variant)
+            self.assertEqual(code, 0, result)
+            auth = read_package(root, "IR-LAB-AUTH-0001", 1, "auth")
             self.assertEqual(auth["clock"]["status"], "skewed")
             self.assertGreater(auth["clock"]["max_skew_seconds"], 0)
-            # 窗口外的事件不进入 events，但时钟状态显式暴露。
-            self.assertEqual(auth["event_count"], 1)
 
     def test_tamper_detected(self):
         with tempfile.TemporaryDirectory() as root:

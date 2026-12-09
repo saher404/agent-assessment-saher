@@ -14,7 +14,7 @@ import os
 import random
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import schema as schema_module
@@ -115,12 +115,15 @@ def _dedupe(events: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
     merged: Dict[Tuple[Any, ...], Dict[str, Any]] = {}
     duplicates = 0
     for event in events:
+        # journald 的 sudo 带 audit session，auth.log 的转发没有；同一事件按其余字段合并。
+        session = event.get("session_ref")
+        session_key = "" if not session or str(session).startswith("audit-") else session
         key = (
             event["event_type"],
             event["result"],
             event["observed_at"],
             event.get("account_ref"),
-            event.get("session_ref"),
+            session_key,
             event.get("command_class"),
         )
         if key in merged:
@@ -167,7 +170,14 @@ def _group_events(
                 if event:
                     parsed.append(event)
         in_group = [event for event in parsed if event["group"] == group]
-        parsed_all.extend(in_group)
+        # 时钟偏差检测保留窗口±1h 的记录；是否有本案事件由窗口内事件决定。
+        start_bound = parse_utc(window["start"]) - timedelta(seconds=3600)
+        end_bound = parse_utc(window["end"]) + timedelta(seconds=3600)
+        parsed_all.extend(
+            event
+            for event in in_group
+            if start_bound <= parse_utc(event["observed_at"]) <= end_bound
+        )
         if group == "maintenance":
             # 维护授权按「覆盖案件窗口」纳入，而不是要求 granted_from 落在窗口内。
             def _overlaps(event: Dict[str, Any]) -> bool:
@@ -228,11 +238,17 @@ def _coverage(group: str, source_meta: List[Dict[str, Any]]) -> str:
 def _clock(events: List[Dict[str, Any]], window: Dict[str, str]) -> Dict[str, Any]:
     if not events:
         return {"status": "unknown", "max_skew_seconds": None}
-    latest = max(event["observed_at"] for event in events)
-    skew = (parse_utc(latest) - parse_utc(window["end"])).total_seconds()
-    if skew > CLOCK_TOLERANCE_SECONDS:
-        return {"status": "skewed", "max_skew_seconds": int(skew)}
-    return {"status": "trusted", "max_skew_seconds": max(0, int(skew))}
+    start = parse_utc(window["start"])
+    end = parse_utc(window["end"])
+    in_window = [event for event in events if start <= parse_utc(event["observed_at"]) <= end]
+    if in_window:
+        return {"status": "trusted", "max_skew_seconds": 0}
+    # 所有记录都落在窗口外：整体偏移，视为时钟不可信。
+    moments = [parse_utc(event["observed_at"]) for event in events]
+    latest = max(moments)
+    earliest = min(moments)
+    skew = int((latest - end).total_seconds()) if latest > end else int((start - earliest).total_seconds())
+    return {"status": "skewed", "max_skew_seconds": abs(skew)}
 
 
 def build_package(
@@ -251,6 +267,9 @@ def build_package(
         item["deduped"] = duplicates if len(source_meta) > 1 else 0
     coverage = _coverage(group, source_meta)
     clock = _clock(parsed_all, window)
+    if group == "maintenance" and parsed_all:
+        # 授权记录的时间窗覆盖案件窗口即可，其 granted_from 早于窗口不算时钟偏差。
+        clock = {"status": "trusted", "max_skew_seconds": 0}
     package_id = f"ev-{case_id}-{revision}-{group}"
     for event in deduped:
         event.pop("group", None)
