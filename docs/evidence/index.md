@@ -32,3 +32,4 @@
 | T02 采集器 | 三种契约用例、并发序号、失败与时钟语义通过；云上 7 批真实快照与 `--verify` 全通过 | [t02-collector.md](t02-collector.md) |
 | T01 纵向链路 | 一条 run 串起 sandbox、cell、app run ID 与真实模型调用 | [t01-vertical.md](t01-vertical.md) |
 | T03 OctoBus 证据服务 | 两方法、capset 精确授权、幂等 bootstrap、真实 Guest 鉴权矩阵 | [t03-gateway.md](t03-gateway.md) |
+| T04 基线判据 | 21 断言通过；REAL-01 四份真实快照回放符合预期，sha256 与验收手册一致 | [t04-rules.md](t04-rules.md) |

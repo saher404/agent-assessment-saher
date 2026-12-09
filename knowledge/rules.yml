@@ -1,0 +1,59 @@
+# 基线判据定义（T04）。
+#
+# 执行器在 agent/rules.mjs 的固定注册表中；未知规则 ID、未注册执行器、
+# 未实现的关键字都会让加载失败（fail-closed），不允许"静默跳过"。
+# params 是规则参数；evidence 列出该规则应引用的快照字段路径（文档用）。
+rules_version: rules-v1
+rules:
+  - id: R01
+    version: 1
+    kind: violation
+    description: 当前、可信、网络已支持的目标实例上观察到明确越界的实际绑定
+    applies_to:
+      - no_host_publish
+      - ipv4_loopback_only
+    executor: binding_out_of_policy
+    evidence:
+      - /targets/{target}/instances/{instance}/bindings/{binding}
+      - /targets/{target}/coverage
+    enabled: true
+  - id: R02
+    version: 1
+    kind: review
+    description: 身份、地址族、网络类型、采样时效或期望副本覆盖不足，且没有可归属的明确违规
+    applies_to:
+      - no_host_publish
+      - ipv4_loopback_only
+    executor: insufficient_coverage
+    params:
+      max_snapshot_age_seconds: 720
+      clock_tolerance_seconds: 60
+    evidence:
+      - /captured_at
+      - /targets/{target}/coverage
+      - /targets/{target}/coverage_reasons
+    enabled: true
+  - id: R03
+    version: 1
+    kind: compliance
+    description: 同一纳管项运行、全部期望副本覆盖、相关绑定满足策略、两种地址族均已观察或已验证禁用
+    applies_to:
+      - no_host_publish
+      - ipv4_loopback_only
+    executor: compliance_confirmed
+    evidence:
+      - /targets/{target}/coverage
+      - /targets/{target}/instances
+    enabled: true
+  - id: R04
+    version: 1
+    kind: close
+    description: 已有打开的发现，收到同一资产与检查项的较新、策略可比且 R03 通过的快照
+    applies_to:
+      - no_host_publish
+      - ipv4_loopback_only
+    executor: remediation_closed
+    evidence:
+      - /targets/{target}/coverage
+      - /targets/{target}/instances
+    enabled: true

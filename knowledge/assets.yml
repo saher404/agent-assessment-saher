@@ -8,6 +8,8 @@ hosts:
       - project: demo
         service: console
         check_id: demo-console-host-publish
+        # 批准策略：允许零条发布或仅回环发布，且禁止 IPv6 发布。
+        policy: ipv4_loopback_only
         expected_replicas: 1
         container_ports:
           - port: 8080
@@ -16,6 +18,7 @@ hosts:
       - project: demo-b
         service: console
         check_id: demo-b-console-host-publish
+        policy: ipv4_loopback_only
         expected_replicas: 1
         container_ports:
           - port: 8080
