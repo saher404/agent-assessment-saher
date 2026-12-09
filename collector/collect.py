@@ -39,14 +39,6 @@ EXIT_INPUT = 2
 EXIT_UNAVAILABLE = 3
 EXIT_INTEGRITY = 4
 
-_NETWORK_MAP = {
-    "bridge": "bridge_nat",
-    "default": "bridge_nat",
-    "": "bridge_nat",
-    "host": "host",
-    "none": "none",
-}
-
 
 class InputError(ValueError):
     """配置或输入不合法。"""
@@ -137,12 +129,19 @@ def _labels_ok(view: ContainerView, project: str, service: str) -> Optional[str]
     return None
 
 
-def _network_mode(view: ContainerView) -> str:
+def _network_mode(view: ContainerView, source: Any) -> str:
     raw = (view.network_mode or "").strip().lower()
-    if raw in _NETWORK_MAP:
-        return _NETWORK_MAP[raw]
+    if raw in ("host", "none"):
+        return raw
     if raw.startswith("container:"):
         return "container"
+    if raw in ("bridge", "default", ""):
+        return "bridge_nat"
+    # Compose 用户自定义网络下 NetworkMode 是网络名（如 demo_default），
+    # 是否 bridge/NAT 要看网络驱动；驱动未知时按 other 转人工。
+    drivers = [source.network_driver(name) for name in view.networks]
+    if drivers and all(driver == "bridge" for driver in drivers):
+        return "bridge_nat"
     return "other"
 
 
@@ -226,7 +225,7 @@ def collect_target(source: Any, target: Dict[str, Any]) -> Dict[str, Any]:
     unsupported_network = False
     binding_failure = False
     for index, view in enumerate(running, start=1):
-        mode = _network_mode(view)
+        mode = _network_mode(view, source)
         if mode != "bridge_nat":
             unsupported_network = True
         bindings, failure = _parse_bindings(view)

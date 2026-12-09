@@ -5,8 +5,9 @@ name: demo-b
 services:
   console:
     image: baseline-guest:t01
-    command:
+    entrypoint:
       - node
+    command:
       - -e
       - "require('http').createServer((req,res)=>res.end('demo-b ok\\n')).listen(8080)"
     ports:

@@ -130,6 +130,30 @@ class CoverageTests(unittest.TestCase):
             self.assertEqual(demo["coverage_reasons"]["ipv4"], "network_unsupported")
             self.assertEqual(demo["coverage"]["ipv4"], "unknown")
 
+    def test_compose_user_network_counts_as_bridge_nat(self):
+        with tempfile.TemporaryDirectory() as root:
+            code, output = run_cli(base_arguments(root, "user-network"))
+            self.assertEqual(code, 0, output)
+            self.assertEqual(output["collection_status"], "complete")
+            snapshot, _, _ = read_snapshot(root)
+            demo = target_by_project(snapshot, "demo")
+            self.assertEqual(demo["instances"][0]["network_mode"], "bridge_nat")
+            self.assertEqual(demo["coverage"]["ipv6"], "disabled_verified")
+            self.assertEqual(
+                demo["instances"][0]["bindings"],
+                [{"container_port": 8080, "protocol": "tcp", "host_ip": "0.0.0.0", "host_port": 18080}],
+            )
+
+    def test_non_bridge_driver_marks_unsupported(self):
+        with tempfile.TemporaryDirectory() as root:
+            code, output = run_cli(base_arguments(root, "macvlan-network"))
+            self.assertEqual(code, 0)
+            self.assertEqual(output["collection_status"], "partial")
+            snapshot, _, _ = read_snapshot(root)
+            demo = target_by_project(snapshot, "demo")
+            self.assertEqual(demo["instances"][0]["network_mode"], "other")
+            self.assertEqual(demo["coverage_reasons"]["ipv4"], "network_unsupported")
+
     def test_clock_backwards_downgrades_status(self):
         with tempfile.TemporaryDirectory() as root:
             run_cli(base_arguments(root, "complete-zero-mapping", now="2026-12-09T12:00:00Z"))

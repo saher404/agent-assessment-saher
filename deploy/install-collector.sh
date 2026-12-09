@@ -37,4 +37,4 @@ systemctl is-enabled baseline-collector.timer
 systemctl list-timers baseline-collector.timer --no-pager
 echo "== 手动跑一批（诊断）=="
 sudo -u baseline env BASELINE_SNAPSHOT_ROOT="$STATE" \
-  /usr/bin/python3 -m collector.collect --once
+  bash -c "cd $DEST && /usr/bin/python3 -m collector.collect --once"

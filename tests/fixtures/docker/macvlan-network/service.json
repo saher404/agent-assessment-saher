@@ -1,0 +1,38 @@
+{
+  "daemon": "ok",
+  "networks": {
+    "demo_default": { "enable_ipv6": false, "driver": "macvlan" },
+    "demo-b_default": { "enable_ipv6": false, "driver": "bridge" }
+  },
+  "daemon_json": { "ipv6": false },
+  "containers": [
+    {
+      "ref": "c-demo-console-1",
+      "labels": {
+        "com.docker.compose.project": "demo",
+        "com.docker.compose.service": "console",
+        "com.docker.compose.oneoff": "False"
+      },
+      "state": "running",
+      "network_mode": "demo_default",
+      "ports": {},
+      "exposed": { "8080/tcp": {} },
+      "networks": ["demo_default"],
+      "created": "2026-12-09T01:00:00Z"
+    },
+    {
+      "ref": "c-demo-b-console-1",
+      "labels": {
+        "com.docker.compose.project": "demo-b",
+        "com.docker.compose.service": "console",
+        "com.docker.compose.oneoff": "False"
+      },
+      "state": "running",
+      "network_mode": "demo-b_default",
+      "ports": {},
+      "exposed": { "8080/tcp": {} },
+      "networks": ["demo-b_default"],
+      "created": "2026-12-09T01:01:00Z"
+    }
+  ]
+}

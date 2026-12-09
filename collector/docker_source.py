@@ -37,6 +37,7 @@ class DockerCliSource:
     def __init__(self, docker_bin: Optional[str] = None, timeout: int = 20):
         self.docker_bin = docker_bin or shutil.which("docker") or "docker"
         self.timeout = timeout
+        self._network_cache: Dict[str, dict] = {}
 
     def _run(self, args: List[str]) -> str:
         try:
@@ -79,14 +80,27 @@ class DockerCliSource:
             views.append(_project_inspect(ref, document))
         return views
 
-    def network_enable_ipv6(self, network: str) -> Optional[bool]:
+    def _network_document(self, network: str) -> dict:
+        if network in self._network_cache:
+            return self._network_cache[network]
+        document: dict = {}
         try:
-            raw = self._run(["network", "inspect", network, "--format", "{{json .}}"])
-            document = json.loads(raw)
+            raw = self._run(["network", "inspect", "--format", "{{json .}}", network])
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                document = parsed
         except (SourceUnavailable, json.JSONDecodeError):
-            return None
-        value = document.get("EnableIPv6")
+            document = {}
+        self._network_cache[network] = document
+        return document
+
+    def network_enable_ipv6(self, network: str) -> Optional[bool]:
+        value = self._network_document(network).get("EnableIPv6")
         return value if isinstance(value, bool) else None
+
+    def network_driver(self, network: str) -> Optional[str]:
+        value = self._network_document(network).get("Driver")
+        return value if isinstance(value, str) and value else None
 
     def daemon_json_ipv6(self) -> Optional[bool]:
         path = "/etc/docker/daemon.json"
@@ -137,6 +151,11 @@ class FixtureSource:
         entry = (self.fixture.get("networks") or {}).get(network) or {}
         value = entry.get("enable_ipv6")
         return value if isinstance(value, bool) else None
+
+    def network_driver(self, network: str) -> Optional[str]:
+        entry = (self.fixture.get("networks") or {}).get(network) or {}
+        value = entry.get("driver")
+        return value if isinstance(value, str) and value else "bridge"
 
     def daemon_json_ipv6(self) -> Optional[bool]:
         document = self.fixture.get("daemon_json") or {}
