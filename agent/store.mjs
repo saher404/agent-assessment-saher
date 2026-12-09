@@ -185,7 +185,8 @@ export class Store {
   }
 
   // 入参 evaluation 形如 rules.evaluate() 的返回值，外加 snapshot 元数据。
-  applyEvaluation({ attemptId, evaluation, now = nowIso() }) {
+  // rpcCalls / modelCalls 与业务写入同事务提交，报告可追溯且崩溃后一致。
+  applyEvaluation({ attemptId, evaluation, now = nowIso(), rpcCalls = [], modelCalls = [] }) {
     const snapshot = evaluation.snapshot;
     if (!snapshot || !snapshot.snapshot_id) throw new Error("evaluation.snapshot 缺少 snapshot_id");
     const results = [];
@@ -251,6 +252,45 @@ export class Store {
         results.push({ asset_key: check.asset_key, transition, finding_id: findingId, stale });
       }
 
+      for (const call of rpcCalls) {
+        this.db
+          .prepare(
+            `INSERT OR REPLACE INTO rpc_calls
+               (call_id, attempt_id, method, status, evidence_id, duration_ms, user_agent, error_class, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            call.call_id,
+            attemptId,
+            call.method,
+            call.status ?? null,
+            call.evidence_id ?? null,
+            call.duration_ms ?? null,
+            call.user_agent ?? null,
+            call.error_class ?? null,
+            now
+          );
+      }
+      for (const call of modelCalls) {
+        this.db
+          .prepare(
+            `INSERT OR REPLACE INTO model_calls
+               (call_id, attempt_id, model, response_id, outcome, error_class, usage_json, started_at, finished_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            call.call_id,
+            attemptId,
+            call.model ?? null,
+            call.response_id ?? null,
+            call.outcome ?? "ok",
+            call.error_class ?? null,
+            call.usage === undefined || call.usage === null ? null : JSON.stringify(call.usage),
+            call.started_at ?? null,
+            call.finished_at ?? null
+          );
+      }
+
       for (const format of ["json", "md"]) {
         this.db
           .prepare(
@@ -267,6 +307,55 @@ export class Store {
   }
 
   // ---------------------------------------------------------------- 查询
+
+  // 不完整运行（网关/模型失败）只记录诊断信息，不触碰发现与水位。
+  recordDiagnostics({ attemptId, rpcCalls = [], modelCalls = [] }) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const call of rpcCalls) {
+        this.db
+          .prepare(
+            `INSERT OR REPLACE INTO rpc_calls
+               (call_id, attempt_id, method, status, evidence_id, duration_ms, user_agent, error_class, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            call.call_id,
+            attemptId,
+            call.method,
+            call.status ?? null,
+            call.evidence_id ?? null,
+            call.duration_ms ?? null,
+            call.user_agent ?? null,
+            call.error_class ?? null,
+            nowIso()
+          );
+      }
+      for (const call of modelCalls) {
+        this.db
+          .prepare(
+            `INSERT OR REPLACE INTO model_calls
+               (call_id, attempt_id, model, response_id, outcome, error_class, usage_json, started_at, finished_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            call.call_id,
+            attemptId,
+            call.model ?? null,
+            call.response_id ?? null,
+            call.outcome ?? "ok",
+            call.error_class ?? null,
+            call.usage === undefined || call.usage === null ? null : JSON.stringify(call.usage),
+            call.started_at ?? null,
+            call.finished_at ?? null
+          );
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 
   priorByAsset() {
     const rows = this.db
@@ -304,6 +393,18 @@ export class Store {
   listObservations(attemptId) {
     return this.db
       .prepare("SELECT * FROM observations WHERE attempt_id = ? ORDER BY observation_id")
+      .all(attemptId);
+  }
+
+  listRpcCalls(attemptId) {
+    return this.db
+      .prepare("SELECT * FROM rpc_calls WHERE attempt_id = ? ORDER BY created_at, call_id")
+      .all(attemptId);
+  }
+
+  listModelCalls(attemptId) {
+    return this.db
+      .prepare("SELECT * FROM model_calls WHERE attempt_id = ? ORDER BY call_id")
       .all(attemptId);
   }
 

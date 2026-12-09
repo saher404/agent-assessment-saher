@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "app_run_id": "baseline-20261209092514281-c81c30be",
+  "attempt_id": "13ec32ab-e1a0-4fa4-9c41-8a0d36e6b4f5",
+  "started_at": "2026-12-09T09:25:14Z",
+  "finished_at": "2026-12-09T09:25:14Z",
+  "run_status": "success",
+  "error_class": null,
+  "trigger_context": {
+    "kind": "manual",
+    "snapshot_selector": {
+      "snapshotId": "lab-a-000006"
+    }
+  },
+  "snapshot_id": "lab-a-000006",
+  "snapshot_sha256": "c3453c1cb836310fb5a830e0c6c00236d9d12a3398442fa16ecd6a5e133b5105",
+  "policy_version": "policy-v1",
+  "rules_version": "rules-v1",
+  "findings": [
+    {
+      "asset_key": "lab-a/demo/console/demo-console-host-publish/8080/tcp",
+      "check_id": "demo-console-host-publish",
+      "verdict": "PASS",
+      "lifecycle": "closed",
+      "applied": true,
+      "finding_id": "f-7897e8c2b0a01dba",
+      "rule_ids": [
+        "R03",
+        "R04"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "lab-a-000006",
+          "pointer": "/targets/0"
+        },
+        {
+          "evidence_id": "lab-a-000006",
+          "pointer": "/targets/0/coverage"
+        },
+        {
+          "evidence_id": "lab-a-000006",
+          "pointer": "/targets/0/instances/0/bindings/0"
+        }
+      ],
+      "observed": {
+        "bindings": [
+          {
+            "container_port": 8080,
+            "host_ip": "127.0.0.1",
+            "host_port": 18080,
+            "protocol": "tcp"
+          }
+        ],
+        "coverage": {
+          "identity": "known",
+          "ipv4": "observed",
+          "ipv6": "disabled_verified",
+          "replicas": "complete"
+        },
+        "expected_replicas": 1
+      },
+      "expected": {
+        "policy": "ipv4_loopback_only",
+        "expected_replicas": 1,
+        "container_port": 8080,
+        "protocol": "tcp"
+      },
+      "missing": [],
+      "next_action": "none",
+      "snapshot_id": "lab-a-000006",
+      "seq": 6,
+      "observed_at": "2026-12-09T09:25:14Z"
+    },
+    {
+      "asset_key": "lab-a/demo-b/console/demo-b-console-host-publish/8080/tcp",
+      "check_id": "demo-b-console-host-publish",
+      "verdict": "PASS",
+      "lifecycle": "none",
+      "applied": true,
+      "finding_id": null,
+      "rule_ids": [
+        "R03"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "lab-a-000006",
+          "pointer": "/targets/1"
+        },
+        {
+          "evidence_id": "lab-a-000006",
+          "pointer": "/targets/1/coverage"
+        },
+        {
+          "evidence_id": "lab-a-000006",
+          "pointer": "/targets/1/instances/0/bindings/0"
+        }
+      ],
+      "observed": {
+        "bindings": [
+          {
+            "container_port": 8080,
+            "host_ip": "127.0.0.1",
+            "host_port": 18081,
+            "protocol": "tcp"
+          }
+        ],
+        "coverage": {
+          "identity": "known",
+          "ipv4": "observed",
+          "ipv6": "disabled_verified",
+          "replicas": "complete"
+        },
+        "expected_replicas": 1
+      },
+      "expected": {
+        "policy": "ipv4_loopback_only",
+        "expected_replicas": 1,
+        "container_port": 8080,
+        "protocol": "tcp"
+      },
+      "missing": [],
+      "next_action": "none",
+      "snapshot_id": "lab-a-000006",
+      "seq": 6,
+      "observed_at": "2026-12-09T09:25:14Z"
+    }
+  ],
+  "rpc_calls": [
+    {
+      "call_id": "call-c7e39b4e-77b4-4e36-a064-a5985f4ee40d",
+      "method": "baseline.v1.EvidenceService/GetSnapshot",
+      "status": 200,
+      "evidence_id": "lab-a-000006",
+      "duration_ms": 64,
+      "user_agent": "baseline-agent/0.2.0 baseline-20261209092514281-c81c30be call-c7e39b4e-77b4-4e36-a064-a5985f4ee40d",
+      "error_class": null
+    }
+  ],
+  "model_call": {
+    "call_id": "model-41e0d058-f5fe-4a1d-9be8-752bcd448f40",
+    "model": "deepseek-flash",
+    "response_id": "15dba19f-7f11-40b3-8a37-7aa446e2214a",
+    "outcome": "ok",
+    "error_class": null,
+    "usage": {
+      "input_tokens": 914,
+      "output_tokens": 181,
+      "total_tokens": 1095,
+      "input_tokens_details": {
+        "cached_tokens": 768
+      },
+      "output_tokens_details": {
+        "reasoning_tokens": 92
+      }
+    },
+    "started_at": "2026-12-09T09:25:14.355Z",
+    "finished_at": "2026-12-09T09:25:15.714Z"
+  },
+  "model_calls": [
+    {
+      "call_id": "model-41e0d058-f5fe-4a1d-9be8-752bcd448f40",
+      "model": "deepseek-flash",
+      "response_id": "15dba19f-7f11-40b3-8a37-7aa446e2214a",
+      "outcome": "ok",
+      "error_class": null,
+      "usage": {
+        "input_tokens": 914,
+        "output_tokens": 181,
+        "total_tokens": 1095,
+        "input_tokens_details": {
+          "cached_tokens": 768
+        },
+        "output_tokens_details": {
+          "reasoning_tokens": 92
+        }
+      },
+      "started_at": "2026-12-09T09:25:14.355Z",
+      "finished_at": "2026-12-09T09:25:15.714Z"
+    }
+  ]
+}

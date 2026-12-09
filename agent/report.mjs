@@ -37,6 +37,26 @@ export function buildReport(store, attemptId) {
     };
   });
 
+  const rpcCalls = store.listRpcCalls(attemptId).map((row) => ({
+    call_id: row.call_id,
+    method: row.method,
+    status: row.status,
+    evidence_id: row.evidence_id,
+    duration_ms: row.duration_ms,
+    user_agent: row.user_agent,
+    error_class: row.error_class,
+  }));
+  const modelCalls = store.listModelCalls(attemptId).map((row) => ({
+    call_id: row.call_id,
+    model: row.model,
+    response_id: row.response_id,
+    outcome: row.outcome,
+    error_class: row.error_class,
+    usage: parseOr(row.usage_json, null),
+    started_at: row.started_at,
+    finished_at: row.finished_at,
+  }));
+
   return {
     schema_version: 1,
     app_run_id: attempt.app_run_id,
@@ -51,8 +71,9 @@ export function buildReport(store, attemptId) {
     policy_version: attempt.policy_version,
     rules_version: attempt.rules_version,
     findings,
-    rpc_calls: [],
-    model_call: null,
+    rpc_calls: rpcCalls,
+    model_call: modelCalls[0] ?? null,
+    model_calls: modelCalls,
   };
 }
 
@@ -88,6 +109,25 @@ export function renderMarkdown(report) {
       .map((ref) => `\`${ref.evidence_id}#${ref.pointer}\``)
       .join("、");
     lines.push(`- \`${item.asset_key}\`：${refs || "无"}`);
+  }
+  lines.push("");
+  lines.push("## 网关与模型调用");
+  lines.push("");
+  if (report.rpc_calls.length === 0) {
+    lines.push("- 网关调用：无");
+  } else {
+    for (const call of report.rpc_calls) {
+      lines.push(
+        `- RPC \`${call.call_id}\` ${call.method} → ${call.status ?? "-"}（evidence \`${call.evidence_id ?? "-"}\`）`
+      );
+    }
+  }
+  if (report.model_call) {
+    lines.push(
+      `- 模型 \`${report.model_call.model ?? "-"}\`，本地调用 \`${report.model_call.call_id}\`，供应商响应 ID \`${report.model_call.response_id || "-"}\``
+    );
+  } else {
+    lines.push("- 模型调用：无");
   }
   lines.push("");
   return `${lines.join("\n")}\n`;

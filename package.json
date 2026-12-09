@@ -2,7 +2,7 @@
   "name": "baseline-agent",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "容器端口发布基线巡检 + 主机应急排查 Agent",
   "engines": {
     "node": ">=22.13"
@@ -13,7 +13,11 @@
     "test:gateway": "node --test tests/gateway.test.mjs",
     "test:rules": "node --test tests/rules.test.mjs",
     "test:state": "node --test tests/state.test.mjs",
-    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs tests/state.test.mjs"
+    "test:model": "node --test tests/model.test.mjs",
+    "test:workflow": "node --test tests/workflow.test.mjs",
+    "test:collector": "python -m unittest discover -s tests",
+    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs tests/state.test.mjs tests/model.test.mjs tests/workflow.test.mjs",
+    "test": "npm run test:node"
   },
   "dependencies": {
     "yaml": "^2.9.1"

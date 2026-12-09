@@ -30,7 +30,7 @@ name: baseline-agent
 agents:
   baseline-scanner:
     provider: codex
-    image: baseline-guest:t01
+    image: baseline-guest:t07
     scheduler:
       script: |
 ${body}

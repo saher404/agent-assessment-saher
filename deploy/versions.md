@@ -127,7 +127,19 @@
 
 幂等：`deploy/bootstrap-octobus.sh` 连续两次退出码均为 0，`service/instance/capset` 计数保持 1/1/1，不重复下发 token。
 
-## 9. 待验（尚无实测依据）
+## 9. 工作流运行（T06/T07，2026-12-09 17:30）
+
+| 项 | 实测值 |
+|---|---|
+| Guest 镜像 | `baseline-guest:t07`（官方 guest digest + `agent/`、`knowledge/`、`schemas/`、`node_modules/yaml`） |
+| 状态卷 | 宿主 `deploy/data/baseline-agent` ↔ sandbox `/var/lib/baseline-agent`（`scheduler.exec` 的 `volumes`，源路径必须是 daemon 容器内可见路径） |
+| 状态库 | `state.db`（SQLite，含 attempts/observations/findings/watermarks/rpc_calls/model_calls） |
+| 报告 | `reports/<app_run_id>.{json,md}`；关闭批样本见 `docs/evidence/t07-close-report.*` |
+| 凭据下发 | 调度运行时无 `process.env`；capset token 由 `scheduler.state` 播种一次，随后经 `sandboxEnv` 以 secret 传入 Guest，不进入生成的项目文件 |
+| 审计关联 | access.log `user_agent = baseline-agent/0.2.0 <app_run_id> <call_id>` |
+| 回放时钟 | 指定 `snapshot_id` 时判定用 `captured_at`，落库时间戳用真实时钟 |
+
+## 10. 待验（尚无实测依据）
 
 | 项目 | 依据 | 当前状态 |
 |---|---|---|

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:baseline:schema:model-plan:v1",
+  "title": "补证规划模型输出 v1",
+  "description": "模型只能从允许动作中选择，并且只能引用已提供的证据 ID。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "reason", "evidence_ids", "missing"],
+  "properties": {
+    "action": {
+      "enum": ["summarize", "read_previous", "read_change", "human_review"]
+    },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "evidence_ids": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 8
+    },
+    "missing": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 8
+    }
+  }
+}

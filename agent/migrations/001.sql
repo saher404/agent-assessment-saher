@@ -83,3 +83,31 @@ CREATE TABLE IF NOT EXISTS report_jobs (
 CREATE INDEX IF NOT EXISTS ix_observations_attempt ON observations(attempt_id);
 CREATE INDEX IF NOT EXISTS ix_findings_asset ON findings(asset_key);
 CREATE INDEX IF NOT EXISTS ix_report_jobs_status ON report_jobs(status);
+
+-- T07：网关与模型调用的关联记录（与业务事务同批提交，报告可追溯）。
+CREATE TABLE IF NOT EXISTS rpc_calls (
+  call_id TEXT PRIMARY KEY,
+  attempt_id TEXT NOT NULL REFERENCES attempts(attempt_id),
+  method TEXT NOT NULL,
+  status INTEGER,
+  evidence_id TEXT,
+  duration_ms INTEGER,
+  user_agent TEXT,
+  error_class TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS model_calls (
+  call_id TEXT PRIMARY KEY,
+  attempt_id TEXT NOT NULL REFERENCES attempts(attempt_id),
+  model TEXT,
+  response_id TEXT,
+  outcome TEXT NOT NULL,             -- ok | error
+  error_class TEXT,
+  usage_json TEXT,
+  started_at TEXT,
+  finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS ix_rpc_calls_attempt ON rpc_calls(attempt_id);
+CREATE INDEX IF NOT EXISTS ix_model_calls_attempt ON model_calls(attempt_id);

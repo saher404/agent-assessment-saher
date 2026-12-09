@@ -38,6 +38,8 @@ services:
       LLM_API_PROTOCOL: ${LLM_API_PROTOCOL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      # T07：scheduler 脚本从这里取 capset token 下发给 Guest（不写入生成的项目文件）。
+      BASELINE_CAPSET_TOKEN: ${BASELINE_CAPSET_TOKEN:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /etc/localtime:/etc/localtime:ro

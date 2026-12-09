@@ -34,3 +34,5 @@
 | T03 OctoBus 证据服务 | 两方法、capset 精确授权、幂等 bootstrap、真实 Guest 鉴权矩阵 | [t03-gateway.md](t03-gateway.md) |
 | T04 基线判据 | 21 断言通过；REAL-01 四份真实快照回放符合预期，sha256 与验收手册一致 | [t04-rules.md](t04-rules.md) |
 | T05 状态机 | 12 场景通过；真实快照驱动开单→保留→关闭，并发与崩溃恢复可查 | [t05-state.md](t05-state.md) |
+| T06 模型适配 | 11 用例通过；真实/回放双适配器，动作与证据引用强校验 | [t06-model.md](t06-model.md) |
+| T07 定时闭环 | 云端真实运行：OctoBus 取数 + DeepSeek 规划 + 补证 + 事务 + 报告；三批开闭可查 | [t07-workflow.md](t07-workflow.md)、[t07-close-report.json](t07-close-report.json) |
