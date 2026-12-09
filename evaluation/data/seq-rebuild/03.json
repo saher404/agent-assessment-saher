@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "lab-a-000108",
+  "host_id": "lab-a",
+  "seq": 108,
+  "captured_at": "2026-12-09T03:08:00Z",
+  "inventory_version": "lab-v1",
+  "policy_version": "policy-v1",
+  "collector_version": "0.1.0",
+  "source": "fixtures",
+  "clock_status": "normal",
+  "collection_status": "complete",
+  "targets": [
+    {
+      "project": "demo",
+      "service": "console",
+      "check_id": "demo-console-host-publish",
+      "coverage": {
+        "identity": "known",
+        "ipv4": "observed",
+        "ipv6": "disabled_verified",
+        "replicas": "complete"
+      },
+      "expected_replicas": 1,
+      "instances": [
+        {
+          "instance_ref": "replica-1",
+          "state": "running",
+          "network_mode": "bridge_nat",
+          "declared_ports": [
+            {
+              "container_port": 8080,
+              "protocol": "tcp"
+            }
+          ],
+          "bindings": [
+            {
+              "container_port": 8080,
+              "protocol": "tcp",
+              "host_ip": "127.0.0.1",
+              "host_port": 18080
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": "splits-v1",
+  "note": "按完整变更序列分组；相邻快照、同一配置副本和派生变体留在同组。真实序列只在留出组。",
+  "groups": {
+    "dev": [
+      { "sequence": "seq-declared-only", "path": "evaluation/data/seq-declared-only", "source": "constructed" },
+      { "sequence": "seq-ipv6", "path": "evaluation/data/seq-ipv6", "source": "constructed" },
+      { "sequence": "seq-host-network", "path": "evaluation/data/seq-host-network", "source": "constructed" },
+      { "sequence": "seq-cross-project", "path": "evaluation/data/seq-cross-project", "source": "constructed" }
+    ],
+    "holdout": [
+      {
+        "sequence": "seq-real-20261209",
+        "path": "evaluation/data/seq-real-20261209",
+        "source": "real",
+        "note": "REAL-01 的四个不可变快照，sha256 与验收手册一致"
+      },
+      { "sequence": "seq-coverage-gap", "path": "evaluation/data/seq-coverage-gap", "source": "constructed" },
+      { "sequence": "seq-partial-violation", "path": "evaluation/data/seq-partial-violation", "source": "constructed" },
+      { "sequence": "seq-rebuild", "path": "evaluation/data/seq-rebuild", "source": "constructed" }
+    ]
+  }
+}

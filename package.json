@@ -15,8 +15,10 @@
     "test:state": "node --test tests/state.test.mjs",
     "test:model": "node --test tests/model.test.mjs",
     "test:workflow": "node --test tests/workflow.test.mjs",
+    "test:evaluation": "node --test tests/evaluation.test.mjs",
     "test:collector": "python -m unittest discover -s tests",
-    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs tests/state.test.mjs tests/model.test.mjs tests/workflow.test.mjs",
+    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs tests/state.test.mjs tests/model.test.mjs tests/workflow.test.mjs tests/evaluation.test.mjs",
+    "evaluate": "node evaluation/run.mjs",
     "test": "npm run test:node"
   },
   "dependencies": {

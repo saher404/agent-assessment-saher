@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "lab-a-000107",
+  "host_id": "lab-a",
+  "seq": 107,
+  "captured_at": "2026-12-09T03:07:00Z",
+  "inventory_version": "lab-v1",
+  "policy_version": "policy-v1",
+  "collector_version": "0.1.0",
+  "source": "fixtures",
+  "clock_status": "normal",
+  "collection_status": "partial",
+  "targets": [
+    {
+      "project": "demo",
+      "service": "console",
+      "check_id": "demo-console-host-publish",
+      "coverage": {
+        "identity": "known",
+        "ipv4": "unknown",
+        "ipv6": "unknown",
+        "replicas": "partial"
+      },
+      "expected_replicas": 1,
+      "instances": [],
+      "coverage_reasons": {
+        "replicas": "not_running",
+        "ipv4": "replicas_missing",
+        "ipv6": "replicas_missing"
+      }
+    }
+  ]
+}

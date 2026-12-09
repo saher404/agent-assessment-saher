@@ -1,0 +1,34 @@
+{
+  "version": "truth-v1",
+  "note": "人工真值在运行评测前记录。键为 snapshot_id，值为 资产(project/service) 的期望判定与生命周期。",
+  "samples": {
+    "lab-a-000004": {
+      "demo/console": { "verdict": "VIOLATION", "lifecycle": "opened" },
+      "demo-b/console": { "verdict": "PASS", "lifecycle": "none" }
+    },
+    "lab-a-000005": {
+      "demo/console": { "verdict": "REVIEW", "lifecycle": "kept" },
+      "demo-b/console": { "verdict": "PASS", "lifecycle": "none" }
+    },
+    "lab-a-000006": {
+      "demo/console": { "verdict": "PASS", "lifecycle": "closed" },
+      "demo-b/console": { "verdict": "PASS", "lifecycle": "none" }
+    },
+    "lab-a-000007": {
+      "demo/console": { "verdict": "PASS", "lifecycle": "none" },
+      "demo-b/console": { "verdict": "PASS", "lifecycle": "none" }
+    },
+    "lab-a-000100": { "demo/console": { "verdict": "PASS", "lifecycle": "none" } },
+    "lab-a-000101": { "demo/console": { "verdict": "VIOLATION", "lifecycle": "opened" } },
+    "lab-a-000102": { "demo/console": { "verdict": "REVIEW", "lifecycle": "none" } },
+    "lab-a-000103": { "demo/console": { "verdict": "REVIEW", "lifecycle": "none" } },
+    "lab-a-000104": {
+      "demo/console": { "verdict": "VIOLATION", "lifecycle": "opened" },
+      "demo-b/console": { "verdict": "PASS", "lifecycle": "none" }
+    },
+    "lab-a-000105": { "demo/console": { "verdict": "VIOLATION", "lifecycle": "opened" } },
+    "lab-a-000106": { "demo/console": { "verdict": "VIOLATION", "lifecycle": "opened" } },
+    "lab-a-000107": { "demo/console": { "verdict": "REVIEW", "lifecycle": "kept" } },
+    "lab-a-000108": { "demo/console": { "verdict": "PASS", "lifecycle": "closed" } }
+  }
+}

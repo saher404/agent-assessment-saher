@@ -36,3 +36,4 @@
 | T05 状态机 | 12 场景通过；真实快照驱动开单→保留→关闭，并发与崩溃恢复可查 | [t05-state.md](t05-state.md) |
 | T06 模型适配 | 11 用例通过；真实/回放双适配器，动作与证据引用强校验 | [t06-model.md](t06-model.md) |
 | T07 定时闭环 | 云端真实运行：OctoBus 取数 + DeepSeek 规划 + 补证 + 事务 + 报告；三批开闭可查 | [t07-workflow.md](t07-workflow.md)、[t07-close-report.json](t07-close-report.json) |
+| T08 评测（基线） | 留出组 13 样本：full 13/13；三组消融可见误判与错误关闭；REAL-01 云端四批 PASS | [evaluation.md](evaluation.md) |
