@@ -1,2 +1,221 @@
-# agent-assessment-saher
-用于Agent工程师实操考核
+# 安全运营 Agent · 基线巡检与主机应急排查
+
+面向安全运营值班的 Agent：一边盯住容器管理端口的对外发布偏差与整改进度，一边围绕一条主机登录线索
+登记案件、采集证据并给出可核实的研判与处置建议。
+
+仓库当前处于开发中：**基线闭环已端到端跑通**；**主机应急已完成证据采集（IR-T1）与只读服务发布（IR-T2）**，
+研判/报告（IR-T3）与第二个执行角色（IR-T4）尚未实现。
+
+## 功能概览
+
+### 1. 容器端口发布基线巡检
+
+- 定时（默认每 15 分钟）通过 OctoBus 只读网关获取最新快照，比较资产策略（`knowledge/assets.yml`）；
+- 规则 `R01–R04`（`knowledge/rules.yml`）覆盖：非回环发布、地址族/副本覆盖不足、快照时效与适用性、
+  关闭资格；同一快照重复处理不会重复开单；
+- 发现生命周期 `opened → kept → closed / duplicate` 落 SQLite，关闭证据记录整改前后快照与规则版本；
+- 模型（DeepSeek，经 daemon 的 Responses facade）只在允许动作里选择，最多追加一次只读补证；
+  输出经过 JSON 契约与证据引用校验，编造证据直接判为不完整运行；
+- 每轮生成 JSON + Markdown 报告，含 `app_run_id`、网关 `call_id`、模型响应 ID 与证据指针；
+- 真实案例回归（REAL-01）：`lab-a-000004 → 000005 → 000006 → 000007` 得到
+  `开单 → 保持 → 关闭 → 无变化`。
+
+### 2. 主机应急排查
+
+- **案件登记**：按白名单主机（`knowledge/triage-hosts.yml`）与 UTC 时间窗登记案件，revision 递增、旧修订保留；
+- **证据采集**（IR-T1）：三组证据 `auth`（SSH 登录成败）、`activity`（会话/特权动作）、
+  `maintenance`（维护授权）；journald 与 `auth.log` 同一事件去重并保留双来源；
+  缺失/轮转/时钟偏差/未配置工单分别编码；完整 IP 变代号、命令行只留命令类、无关账户丢弃；
+- **只读服务**（IR-T2）：`triage.v1.TriageService/ListCases` 与 `GetCaseEvidence`，
+  固定 revision 与证据组，摘要与案件修订比对；`triage-reader` 与 `triage-acceptance` 两套 capset 隔离；
+- 尚未实现：会话关联与 `IR01–IR04` 研判规则、报告状态机、人工确认/重开（IR-T3），
+  以及 `host-triage` 定时执行角色（IR-T4）。
+
+## 架构
+
+```
+宿主机                                    容器/网络
+┌──────────────────────────┐
+│ baseline-collector.timer │──► /var/lib/baseline-collector ──┐
+│ host-triage 采集（手动/  │──► /var/lib/host-triage ─────┐    │
+│   后续接入调度）          │                              │    │
+└──────────────────────────┘                              ▼    ▼
+                                              ┌─────────────────────────┐
+                                              │ OctoBus（只读 Connect）  │
+                                              │ baseline-evidence       │
+                                              │ host-evidence           │
+                                              └───────────┬─────────────┘
+                                                          │ capset token
+                          ┌───────────────────────────────┴───────────────┐
+                          │ agent-compose daemon                          │
+                          │  scheduler: baseline-scanner（每 15 分钟）     │
+                          │      └─ Guest 沙箱：node agent/main.mjs        │
+                          │           ├─ 规则/状态机（SQLite 持久卷）       │
+                          │           ├─ 模型规划（仅允许动作）             │
+                          │           └─ 报告（JSON/Markdown）             │
+                          └───────────────────────────────────────────────┘
+```
+
+- **Guest 只读证据**：业务代码不能接触宿主机 Docker socket、SSH 目录或原始证据卷；
+- **状态在 Guest 的持久卷**：`deploy/data/baseline-agent/state.db`，重启/补跑不覆盖新观察；
+- **凭据在部署侧**：模型密钥与 capset token 只存在宿主 `.env` / daemon 环境，不下发到生成文件。
+
+## 仓库结构
+
+| 路径 | 说明 |
+|---|---|
+| `collector/` | 宿主机 Python 采集器：基线快照（`collect.py`）与应急案件（`triage_case.py`/`triage_sources.py`） |
+| `agent/` | Guest 内 Node ESM：调度脚本、网关客户端、规则、状态、模型适配器、报告 |
+| `services/baseline-evidence/`、`services/host-evidence/` | OctoBus 只读服务包（proto + 纯逻辑 + 入口） |
+| `knowledge/` | 资产策略、基线规则、应急主机白名单 |
+| `schemas/` | 快照、变更记录、模型计划、应急案件/证据契约 |
+| `evaluation/` | T08 评测：真实/构造样本、人工真值、消融变体 |
+| `tests/` | Node 与 Python 回归；`samples/triage/` 为可入库构造样本 |
+| `deploy/` | compose、Guest 镜像、bootstrap 脚本、探针、版本记录 |
+| `docs/` | 契约、验收手册、进度表、证据归档 |
+| `agent-compose.yml` | **生成产物**：由 `agent/scheduler.js` 生成，勿手改 |
+
+## 快速开始（本地）
+
+要求：Node.js ≥ 22.13（需要 `node:sqlite`）、Python 3.10+。Windows 上请用 `python`，不要用 `python3`。
+
+```bash
+# Node 回归（网关、规则、状态、模型、工作流、评测、应急服务）
+npm test
+
+# Python 回归（采集器、应急采集）
+python -m unittest discover -s tests
+
+# 评测：留出组 + 四个对照配置
+npm run evaluate -- --split holdout --variant all
+
+# 生成/校验 agent-compose.yml（修改 agent/scheduler.js 后必须执行）
+npm run build:project
+npm run check:project
+```
+
+评测输出为每个变体的样本数、判定一致、误报/漏报、待复核、漏开单/漏关闭/错误关闭，并对每个样本记录
+期望、实际、规则与状态差异；相同固定输入两次运行结果一致。
+
+## 云端部署（杭州实例）
+
+前提：Docker + Compose 可用，`.env` 已配置（至少 `AGENT_COMPOSE_AUTH_TOKEN`、OctoBus 管理员 token、
+基线/应急各 capset token、`LLM_*`）。密钥只放 `.env`，不要提交。
+
+```bash
+# 1) 基础设施
+docker compose --env-file .env -f deploy/compose.yml up -d
+
+# 2) 导入只读服务、建立实例与 capset（均幂等）
+bash deploy/bootstrap-octobus.sh
+bash deploy/bootstrap-host-triage.sh
+
+# 3) 生成项目并让 daemon 应用调度
+docker exec -w /data/work agent-compose agent-compose config --quiet
+docker exec -w /data/work agent-compose agent-compose up
+
+# 4) 构建业务 Guest 镜像（代码/规则/schema 变更后）
+docker build -f deploy/Guest.Dockerfile -t baseline-guest:t07 .
+```
+
+基线采集器安装与定时器见 [`deploy/README.md`](deploy/README.md)；版本与实测参数见
+[`deploy/versions.md`](deploy/versions.md)。
+
+## 使用
+
+### 触发一次基线分析
+
+```bash
+# 最新快照
+docker exec -w /data/work agent-compose agent-compose scheduler trigger baseline-scanner baseline-scan
+
+# 指定快照回放（回放时钟取该快照采集时刻）
+docker exec -w /data/work agent-compose agent-compose scheduler run baseline-scanner \
+  --payload '{"snapshot_id":"lab-a-000004"}'
+```
+
+结果：`deploy/data/baseline-agent/reports/<app_run_id>.{json,md}`；状态库 `state.db` 内含
+`attempts/observations/findings/rpc_calls/model_calls` 等表。
+
+### 采集一个应急案件
+
+```bash
+python -m collector.triage_case --collect \
+  --case-file /tmp/case.json \
+  --root /var/lib/host-triage \
+  --schemas schemas \
+  --maintenance-file /root/triage/maintenance.json \
+  --allowed-hosts knowledge/triage-hosts.yml
+
+# 校验已发布证据摘要（manifest 逐项重算，篡改返回退出码 4）
+python -m collector.triage_case --verify --root /var/lib/host-triage
+```
+
+案件定义示例：
+
+```json
+{
+  "case_id": "IR-LAB-AUTH-0001",
+  "host_id": "lab-a",
+  "window": { "start": "2026-12-09T01:00:00Z", "end": "2026-12-09T01:10:00Z" },
+  "clue": { "type": "ssh_login", "summary": "演练账户维护登录", "source": "operator" },
+  "allowed_accounts": ["root", "triage-demo", "tech-a"]
+}
+```
+
+### 从 Guest 读取应急案件（IR-T2）
+
+```bash
+# 服务方法面
+docker exec octobus octobus catalog triage-reader --all --json
+
+# Guest 侧真实调用（双 token 交叉拒绝 + 真实案件证据）
+docker run --rm --entrypoint node --network baseline-infra_baseline-net \
+  -v "$PWD/deploy/probe-triage.mjs:/probe.mjs:ro" \
+  -e TRIAGE_URL=http://octobus:9000 -e TRIAGE_HOST=lab-a \
+  -e TRIAGE_CASE=IR-DRILL-20261209-01 -e TRIAGE_REVISION=4 -e TRIAGE_GROUP=auth \
+  -e BASELINE_CAPSET_TOKEN -e TRIAGE_CAPSET_TOKEN -e TRIAGE_ACCEPTANCE_TOKEN \
+  baseline-guest:t07 /probe.mjs
+```
+
+`ListCases` 用 `publish_seq` 游标递增拉取；`GetCaseEvidence` 必须带正整数 `revision` 与
+`auth|activity|maintenance` 之一。返回的 base64 证据包带 `sha256`，客户端应重算比对。
+
+## 配置
+
+`.env`（不提交）中的变量：
+
+| 变量 | 用途 |
+|---|---|
+| `AGENT_COMPOSE_AUTH_TOKEN` | daemon 控制面鉴权 |
+| `OCTOBUS_BOOTSTRAP_ADMIN_TOKEN` | OctoBus 管理操作 |
+| `BASELINE_CAPSET_TOKEN` / `TRIAGE_CAPSET_TOKEN` | 两个执行角色各自只读 capset token |
+| `BASELINE_ACCEPTANCE_TOKEN` / `TRIAGE_ACCEPTANCE_TOKEN` | 验收 capset（子集方法） |
+| `LLM_API_ENDPOINT` / `LLM_API_PROTOCOL` / `LLM_API_KEY` / `LLM_MODEL` | daemon 模型桥接 |
+| `BASELINE_EVIDENCE_DIR` / `HOST_TRIAGE_DIR` | 两类证据的宿主目录 |
+| `BASELINE_WORK_DIR` / `AGENT_COMPOSE_DATA_DIR` | 项目工作区与 daemon 数据目录 |
+
+业务参数（资产策略、规则、主机白名单）进版本控制；凭据、真实数据卷、未脱敏快照留在仓库外。
+
+## 当前状态与下一步
+
+| 范围 | 状态 |
+|---|---|
+| 基线 T00–T07 | 已验证（采集、网关、规则、状态、模型、端到端闭环） |
+| 基线 T08 | 基线部分已验证（评测与 REAL-01 PASS；应急评测待 IR-T4） |
+| 应急 IR-T1 | 已验证：登记/采集/脱敏/版本/摘要 |
+| 应急 IR-T2 | 已验证：只读服务、双 capset 隔离、真实调用与审计关联 |
+| 应急 IR-T3 | 待做：会话关联、`IR01–IR04`、报告/人工确认/重开 |
+| 应急 IR-T4 | 待做：`host-triage` 定时角色、双工作流演练、REAL-02 |
+| T09/T10 | 待做：重启/故障恢复、权限与交接 |
+
+逐项证据与命令见 [`docs/progress.md`](docs/progress.md)、[`docs/evidence/index.md`](docs/evidence/index.md)；
+契约见 [`docs/contracts.md`](docs/contracts.md) 与 [`docs/host-triage.md`](docs/host-triage.md)。
+
+## 边界与限制
+
+- 基线采样覆盖自管 Compose 资产；应急采集限定已授权主机、案件时间窗与指定证据组；
+- Agent 只给研判与建议，处置/结案/重开需要值班人员确认；
+- 所有结论带规则 ID、版本与可解析证据引用；模型建议不是最终判定；
+- 真实样本与未脱敏日志留在受控主机，仓库只保留构造样本与脱敏证据；
+- 仓库只在本地提交，是否推送由操作者决定。
