@@ -388,7 +388,7 @@ function evaluateCheck(context) {
 
 // ---------------------------------------------------------------- 入口
 
-export function evaluate({ snapshot, inventory, rules, now, prior = null }) {
+export function evaluate({ snapshot, inventory, rules, now, prior = null, priorByAsset = null }) {
   assertSnapshot(snapshot);
   const nowMs = assertUtc(now ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), "now");
 
@@ -421,14 +421,12 @@ export function evaluate({ snapshot, inventory, rules, now, prior = null }) {
       return;
     }
     for (const port of policyTarget.container_ports) {
-      const assetKey = [
-        snapshot.host_id,
-        target.project,
-        target.service,
-        target.check_id,
-        String(port.port),
-        port.protocol,
-      ].join("/");
+      const assetKey = assetKeyOf(snapshot.host_id, target, port);
+      const priorForAsset = priorByAsset
+        ? priorByAsset[assetKey] ?? null
+        : prior && (!prior.asset_key || prior.asset_key === assetKey)
+          ? prior
+          : null;
       const result = evaluateCheck({
         snapshot,
         inventory,
@@ -438,7 +436,7 @@ export function evaluate({ snapshot, inventory, rules, now, prior = null }) {
         port,
         rules,
         nowMs,
-        prior,
+        prior: priorForAsset,
         assetKey,
       });
       checks.push({
@@ -487,6 +485,11 @@ export function evaluate({ snapshot, inventory, rules, now, prior = null }) {
     evaluated_at: new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, "Z"),
     checks,
   };
+}
+
+// 稳定资产键：host/project/service/check_id/container_port/protocol。
+export function assetKeyOf(hostId, target, port) {
+  return [hostId, target.project, target.service, target.check_id, String(port.port), port.protocol].join("/");
 }
 
 // 供报告与测试使用：按 JSON Pointer 从快照取原始值。

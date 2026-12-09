@@ -12,7 +12,8 @@
     "check:project": "node tools/build-project.mjs --check",
     "test:gateway": "node --test tests/gateway.test.mjs",
     "test:rules": "node --test tests/rules.test.mjs",
-    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs"
+    "test:state": "node --test tests/state.test.mjs",
+    "test:node": "node --test tests/gateway.test.mjs tests/rules.test.mjs tests/state.test.mjs"
   },
   "dependencies": {
     "yaml": "^2.9.1"
