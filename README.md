@@ -28,8 +28,11 @@
   缺失/轮转/时钟偏差/未配置工单分别编码；完整 IP 变代号、命令行只留命令类、无关账户丢弃；
 - **只读服务**（IR-T2）：`triage.v1.TriageService/ListCases` 与 `GetCaseEvidence`，
   固定 revision 与证据组，摘要与案件修订比对；`triage-reader` 与 `triage-acceptance` 两套 capset 隔离；
-- 尚未实现：会话关联与 `IR01–IR04` 研判规则、报告状态机、人工确认/重开（IR-T3），
-  以及 `host-triage` 定时执行角色（IR-T4）。
+- **研判与报告**（IR-T3）：按 `IR01–IR04` 从登录、会话与授权还原时间线，输出
+  `explained / suspected / confirmed / insufficient` 四类结论；报告列出依据、缺口、反证、影响范围、
+  人工确认项与下一步处置建议。模型只能在允许动作和已知证据包中选择补证，事实与引用由代码校验；
+  报告按 `(host, case, revision, rules_version)` 去重，人工确认/重开单独留痕，旧版报告可复查；
+- 尚未实现：`host-triage` 定时执行角色与双工作流演练（IR-T4）。
 
 ## 架构
 
@@ -205,7 +208,7 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 | 基线 T08 | 基线部分已验证（评测与 REAL-01 PASS；应急评测待 IR-T4） |
 | 应急 IR-T1 | 已验证：登记/采集/脱敏/版本/摘要 |
 | 应急 IR-T2 | 已验证：只读服务、双 capset 隔离、真实调用与审计关联 |
-| 应急 IR-T3 | 待做：会话关联、`IR01–IR04`、报告/人工确认/重开 |
+| 应急 IR-T3 | 已验证：会话关联、`IR01–IR04`、报告与人工确认/重开 |
 | 应急 IR-T4 | 待做：`host-triage` 定时角色、双工作流演练、REAL-02 |
 | T09/T10 | 待做：重启/故障恢复、权限与交接 |
 

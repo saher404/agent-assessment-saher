@@ -44,8 +44,8 @@
     "status": "ok",
     "records": [
       {
-        "operator_ref": "tech-a",
-        "target": "demo",
+        "operator_ref": "triage-demo",
+        "target": "lab-a",
         "action_class": "systemctl",
         "ticket": "CHG-2026-1209-01",
         "granted_from": "2026-12-09T00:55:00Z",

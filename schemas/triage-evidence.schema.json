@@ -105,6 +105,7 @@
           "result": { "enum": ["success", "failure", "unknown"] },
           "account_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
           "session_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "audit_session_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
           "source_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
           "command_class": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
           "granted_to": { "oneOf": [{ "type": "string" }, { "type": "null" }] },

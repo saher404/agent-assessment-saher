@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:triage:schema:report:v1",
+  "title": "应急案件研判报告 v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "triage_schema_version",
+    "report_id",
+    "app_run_id",
+    "case_id",
+    "host_id",
+    "revision",
+    "rules_version",
+    "verdict",
+    "rule_id",
+    "case_status",
+    "generated_at",
+    "summary",
+    "timeline",
+    "checks",
+    "evidence_packages",
+    "evidence_refs",
+    "login_count",
+    "failed_login_count",
+    "action_count",
+    "covered_action_count",
+    "uncovered_action_count",
+    "denied_action_count",
+    "grant_count",
+    "denial_count",
+    "coverage",
+    "clock",
+    "impact_scope",
+    "gaps",
+    "counter_evidence",
+    "required_confirmations",
+    "next_actions",
+    "model_call",
+    "rpc_calls"
+  ],
+  "properties": {
+    "triage_schema_version": { "const": 1 },
+    "report_id": { "type": "string", "pattern": "^tr-[A-Za-z0-9-]+$" },
+    "app_run_id": { "type": "string", "minLength": 1 },
+    "case_id": { "type": "string", "pattern": "^IR-[A-Za-z0-9-]+$" },
+    "host_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "rules_version": { "type": "string", "minLength": 1 },
+    "verdict": { "enum": ["explained", "suspected", "confirmed", "insufficient"] },
+    "rule_id": { "enum": ["IR01", "IR02", "IR03", "IR04"] },
+    "case_status": { "enum": ["open", "awaiting_review", "closed"] },
+    "generated_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "summary": { "type": "string", "minLength": 1 },
+    "timeline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["observed_at", "source", "event_type", "result", "evidence_ref"],
+        "properties": {
+          "observed_at": { "type": "string" },
+          "source": { "enum": ["journal", "auth_log", "maintenance"] },
+          "event_type": {
+            "enum": ["ssh_login", "session_open", "session_close", "privilege_action", "maintenance_authorization"]
+          },
+          "result": { "enum": ["success", "failure", "unknown"] },
+          "account_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "session_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "audit_session_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "command_class": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "evidence_ref": { "$ref": "#/$defs/evidenceRef" }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_id", "outcome", "reason"],
+        "properties": {
+          "rule_id": { "enum": ["IR01", "IR02", "IR03", "IR04"] },
+          "outcome": { "enum": ["satisfied", "not_satisfied"] },
+          "reason": { "type": "string" },
+          "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } }
+        }
+      }
+    },
+    "evidence_packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["group", "package_id", "sha256", "coverage", "clock"],
+        "properties": {
+          "group": { "enum": ["auth", "activity", "maintenance"] },
+          "package_id": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "coverage": { "enum": ["complete", "partial", "unavailable", "missing"] },
+          "clock": { "enum": ["trusted", "skewed", "unknown"] }
+        }
+      }
+    },
+    "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } },
+    "login_count": { "type": "integer", "minimum": 0 },
+    "failed_login_count": { "type": "integer", "minimum": 0 },
+    "action_count": { "type": "integer", "minimum": 0 },
+    "covered_action_count": { "type": "integer", "minimum": 0 },
+    "uncovered_action_count": { "type": "integer", "minimum": 0 },
+    "denied_action_count": { "type": "integer", "minimum": 0 },
+    "grant_count": { "type": "integer", "minimum": 0 },
+    "denial_count": { "type": "integer", "minimum": 0 },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auth", "activity", "maintenance"],
+      "properties": {
+        "auth": { "enum": ["complete", "partial", "unavailable", "missing"] },
+        "activity": { "enum": ["complete", "partial", "unavailable", "missing"] },
+        "maintenance": { "enum": ["complete", "partial", "unavailable", "missing"] }
+      }
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auth", "activity", "maintenance"],
+      "properties": {
+        "auth": { "enum": ["trusted", "skewed", "unknown"] },
+        "activity": { "enum": ["trusted", "skewed", "unknown"] },
+        "maintenance": { "enum": ["trusted", "skewed", "unknown"] }
+      }
+    },
+    "impact_scope": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reason", "evidence_ref"],
+        "properties": {
+          "account_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "session_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "audit_session_ref": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "command_class": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "observed_at": { "type": "string" },
+          "login_evidence_ref": { "oneOf": [{ "$ref": "#/$defs/evidenceRef" }, { "type": "null" }] },
+          "reason": { "type": "string" },
+          "evidence_ref": { "$ref": "#/$defs/evidenceRef" }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "detail"],
+        "properties": {
+          "code": { "type": "string" },
+          "detail": { "type": "string" },
+          "group": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "evidence_ref": { "oneOf": [{ "$ref": "#/$defs/evidenceRef" }, { "type": "null" }] },
+          "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } }
+        }
+      }
+    },
+    "counter_evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "detail"],
+        "properties": {
+          "code": { "type": "string" },
+          "detail": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } }
+        }
+      }
+    },
+    "required_confirmations": { "type": "array", "items": { "type": "string" } },
+    "next_actions": { "type": "array", "items": { "type": "string" } },
+    "model_call": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["call_id", "action"],
+          "properties": {
+            "call_id": { "type": "string" },
+            "model": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+            "response_id": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+            "action": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "rpc_calls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["call_id", "method", "status"],
+        "properties": {
+          "call_id": { "type": "string" },
+          "method": { "type": "string" },
+          "status": { "type": "integer" },
+          "evidence_id": { "oneOf": [{ "type": "string" }, { "type": "null" }] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidence_id", "package_id", "sha256", "group", "pointer"],
+      "properties": {
+        "evidence_id": { "type": "string" },
+        "package_id": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "group": { "enum": ["auth", "activity", "maintenance"] },
+        "pointer": { "type": "string", "pattern": "^/events/[0-9]+$" }
+      }
+    }
+  }
+}

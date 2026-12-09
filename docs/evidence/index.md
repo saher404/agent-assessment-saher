@@ -39,3 +39,4 @@
 | T08 评测（基线） | 留出组 13 样本：full 13/13；三组消融可见误判与错误关闭；REAL-01 云端四批 PASS | [evaluation.md](evaluation.md) |
 | IR-T1 应急采集 | 10 用例通过；真实演练账户采集 rev4，三组证据 + 去重 + 脱敏 + 摘要校验 | [ir-t1-triage.md](ir-t1-triage.md)、[samples/triage/manifest.jsonl](../../samples/triage/manifest.jsonl) |
 | IR-T2 应急服务 | 12 用例通过；两套 capset 方法面隔离、双向交叉拒绝、真实案件 rev4 读取与审计关联 | [ir-t2-triage-service.md](ir-t2-triage-service.md) |
+| IR-T3 应急研判 | 11+6 用例通过；IR01–IR04 四类结论、证据引用校验、状态/人工确认/重开 | [ir-t3-triage-rules.md](ir-t3-triage-rules.md) |

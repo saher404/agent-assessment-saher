@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:triage:schema:plan:v1",
+  "title": "应急研判的模型补证计划",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "reason", "evidence_refs", "missing"],
+  "properties": {
+    "action": { "enum": ["read_activity", "read_maintenance", "summarize", "human_review"] },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "evidence_refs": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^ev-[A-Za-z0-9-]+(#/events/[0-9]+)?$" }
+    },
+    "missing": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 200 } }
+  }
+}

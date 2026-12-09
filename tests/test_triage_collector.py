@@ -213,6 +213,37 @@ class TriageCollectorTests(unittest.TestCase):
             self.assertEqual(sorted(failure["sources"]), ["auth_log", "journal"])
             self.assertNotIn("192.0.2.9", evidence_path(root, "IR-LAB-AUTH-0001", 1, "auth").read_text(encoding="utf-8"))
 
+    def test_audit_session_mapping_and_denial(self):
+        with tempfile.TemporaryDirectory() as root:
+            code, result = collect(root, FIXTURES / "authorized-maintenance")
+            self.assertEqual(code, 0, result)
+            auth = read_package(root, "IR-LAB-AUTH-0001", 1, "auth")
+            activity = read_package(root, "IR-LAB-AUTH-0001", 1, "activity")
+            self.assertEqual(auth["events"][0]["audit_session_ref"], "audit-42")
+            sudo = [event for event in activity["events"] if event["event_type"] == "privilege_action"][0]
+            self.assertEqual(sudo["audit_session_ref"], "audit-42")
+
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as variant:
+            shutil.copytree(FIXTURES / "authorized-maintenance", variant, dirs_exist_ok=True)
+            sources = json.loads((Path(variant) / "sources.json").read_text(encoding="utf-8"))
+            sources["maintenance"]["records"].append(
+                {
+                    "operator_ref": "tech-a",
+                    "target": "demo",
+                    "action_class": "systemctl",
+                    "ticket": "CHG-DENIED-0002",
+                    "granted_from": "2026-12-09T00:55:00Z",
+                    "granted_to": "2026-12-09T01:10:00Z",
+                    "decision": "denied",
+                }
+            )
+            (Path(variant) / "sources.json").write_text(json.dumps(sources), encoding="utf-8")
+            code, result = collect(root, variant)
+            self.assertEqual(code, 0, result)
+            maintenance = read_package(root, "IR-LAB-AUTH-0001", 1, "maintenance")
+            results = sorted(event["result"] for event in maintenance["events"])
+            self.assertEqual(results, ["failure", "success"])
+
     def test_labels_stay_outside_evidence(self):
         labels = json.loads((FIXTURES / "simulated-compromise" / "labels.json").read_text(encoding="utf-8"))
         self.assertEqual(labels["marker"], "simulated_compromise")

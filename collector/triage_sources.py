@@ -27,6 +27,7 @@ INVALID_USER_RE = re.compile(r"Invalid user\s+(\S*)\s+from\s+(\S+)\s+port\s+(\d+
 CLOSED_USER_RE = re.compile(r"Connection closed by (?:invalid|authenticating) user\s+(\S*)\s+(\S+)\s+port\s+(\d+)")
 SESSION_RE = re.compile(r"session\s+(opened|closed)\s+for\s+user\s+(\S+)")
 SUDO_RE = re.compile(r"COMMAND=(.+)$")
+SUDO_USER_RE = re.compile(r"sudo:\s+(\S+)\s*:")
 SUDO_FAIL_RE = re.compile(r"sudo:\s+pam_unix\(sudo:auth\):\s+authentication failure")
 
 AUTH_LOG_LINE_RE = re.compile(
@@ -75,6 +76,7 @@ def _event(
     result: str,
     account: Optional[str] = None,
     session: Optional[str] = None,
+    audit_session: Optional[str] = None,
     source_ref: Optional[str] = None,
     command: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -88,6 +90,7 @@ def _event(
         "result": result,
         "account_ref": account,
         "session_ref": session,
+        "audit_session_ref": audit_session,
         "source_ref": source_ref,
         "command_class": command,
     }
@@ -105,7 +108,8 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
     observed_at = format_utc(observed)
     pid = str(record.get("_PID") or "")
     audit_session = record.get("_AUDIT_SESSION")
-    session = f"sshd-{pid}" if pid else (f"audit-{audit_session}" if audit_session else None)
+    audit_ref = f"audit-{audit_session}" if audit_session else None
+    session = f"sshd-{pid}" if pid else audit_ref
     events: List[Dict[str, Any]] = []
 
     match = SSHD_RE.search(message)
@@ -121,6 +125,7 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                 result=result,
                 account=match.group(3) or None,
                 session=session,
+                audit_session=audit_ref,
                 source_ref=redact_ip(match.group(4)),
             )
         )
@@ -172,12 +177,15 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                 result="success",
                 account=match.group(2),
                 session=session,
+                audit_session=audit_ref,
             )
         )
         return events
 
     if "sudo" in message:
         sudo_session = f"audit-{audit_session}" if audit_session else None
+        sudo_user = SUDO_USER_RE.search(message)
+        sudo_account = sudo_user.group(1) if sudo_user else None
         command = SUDO_RE.search(message)
         if command:
             events.append(
@@ -188,7 +196,9 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                     group="activity",
                     event_type="privilege_action",
                     result="success",
+                    account=sudo_account,
                     session=sudo_session,
+                    audit_session=audit_ref,
                     command=command_class(command.group(1)),
                 )
             )
@@ -201,7 +211,9 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                     group="activity",
                     event_type="privilege_action",
                     result="failure",
+                    account=sudo_account,
                     session=sudo_session,
+                    audit_session=audit_ref,
                 )
             )
     return events
@@ -310,6 +322,8 @@ def parse_auth_log_line(
         return events
 
     if "sudo" in message:
+        sudo_user = SUDO_USER_RE.search(message)
+        sudo_account = sudo_user.group(1) if sudo_user else None
         command = SUDO_RE.search(message)
         if command:
             events.append(
@@ -320,6 +334,7 @@ def parse_auth_log_line(
                     group="activity",
                     event_type="privilege_action",
                     result="success",
+                    account=sudo_account,
                     session=None,
                     command=command_class(command.group(1)),
                 )
@@ -333,6 +348,7 @@ def parse_auth_log_line(
                     group="activity",
                     event_type="privilege_action",
                     result="failure",
+                    account=sudo_account,
                     session=None,
                 )
             )
@@ -350,9 +366,10 @@ def parse_maintenance_record(record: Dict[str, Any], host_id: str) -> Optional[D
         "sources": ["maintenance"],
         "group": "maintenance",
         "event_type": "maintenance_authorization",
-        "result": "success",
+        "result": "failure" if record.get("decision") == "denied" else "success",
         "account_ref": record.get("operator_ref"),
         "session_ref": None,
+        "audit_session_ref": None,
         "source_ref": record.get("ticket"),
         "command_class": record.get("action_class"),
         "granted_to": record.get("granted_to"),

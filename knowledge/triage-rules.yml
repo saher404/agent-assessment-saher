@@ -1,0 +1,28 @@
+# 主机应急研判规则（IR01–IR04）
+# 规则版本进入报告；改动必须同步 tests/triage-rules.test.mjs 与验收样本。
+
+triage_rules_version: triage-rules-v1
+description: 从 auth/activity/maintenance 三组证据还原登录、会话与授权，给出四类结论。
+
+# 时钟与取数上限
+clock_tolerance_seconds: 5
+max_supplement_rpc: 2
+
+# 必需证据组；缺失按「证据不足」处理，缺口写入报告
+required_groups:
+  - auth
+  - activity
+  - maintenance
+
+verdicts:
+  - explained
+  - suspected
+  - confirmed
+  - insufficient
+
+# 授权匹配：账户、动作类别、目标（主机级）、批准时间窗
+authorization:
+  require_account_match: true
+  require_action_class_match: true
+  require_target_match: true
+  target_may_be_host: true
