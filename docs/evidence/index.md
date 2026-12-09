@@ -7,7 +7,7 @@
 | 编号 | 验收项 | 状态 | 证据文件 / 位置 | 最近执行（上海时间） |
 |---|---|---|---|---|
 | A01 | 平台与项目（CLI、daemon、项目与 cron 可见） | 进行中（daemon 与 CLI 已验；项目与 cron 待 T01） | `deploy/versions.md` §5 | 2026-12-09 09:47 |
-| A02 | 自然触发 + 真模型 | 进行中（手动触发 + 真实模型已验；自然 tick 待观察） | [t01-vertical.md](t01-vertical.md)、[versions.md](../../deploy/versions.md) §7 | 2026-12-09 10:17 |
+| A02 | 自然触发 + 真模型 | 已验证（cron 10:15、10:30 两次自然触发；含真实模型响应 ID） | [t01-vertical.md](t01-vertical.md)、[versions.md](../../deploy/versions.md) §7 | 2026-12-09 10:30 |
 | A03 | 能力链与授权 | 未开始 | — | — |
 | A04 | 网关审计 | 未开始 | — | — |
 | A05 | 业务闭环 | 未开始 | — | — |

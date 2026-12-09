@@ -33,7 +33,18 @@ a129e6819049  baseline-agent    project  created
 
 `agent-compose scheduler ls`：`baseline-scanner / baseline-scan / cron / script / enabled=true`。
 
-## 2. 失败序列与定位（同一链路，共 4 次）
+## 2. 自然 cron 触发（A02）
+
+触发器 `baseline-scan` 的 cron 为 `*/15 * * * *@Asia/Shanghai`，无需手动干预：
+
+| 时间（UTC） | run ID | 触发来源 | 结果 |
+|---|---|---|---|
+| 02:30:00.004 | `1d77380a3ebbf0fb129e61df97bb861d4b1b162e1caa7f7a9cbcfb6dec734ca6` | `cron:*/15 * * * *@Asia/Shanghai` | succeeded，6.66s，sandbox `a2a2b193…`、cell `108db162…`、app run `baseline-20261209023000652-10aa4e45`，模型 `deepseek-flash` 响应 ID `9136d4a6-468e-47be-b928-91f59970fa4e`、1207 tokens、`action=human_review`、退出码 0 |
+| 02:15:00.003 | `51af65fc5886…` | 同一 cron | succeeded（部署后首个自然 tick） |
+
+观察方式：等到 `10:30` 后执行 `agent-compose scheduler runs` 与 `agent-compose scheduler inspect 1d77380a3ebb`；`inspect` 输出含 `triggerkind: cron`、`triggersource`、`startedat/completedat`、`durationms`、`sandboxids` 与 `resultjson`。
+
+## 3. 失败序列与定位（同一链路，共 4 次）
 
 | 序号 | run ID | 现象 | 定位与修复 |
 |---|---|---|---|
@@ -56,9 +67,8 @@ a129e6819049  baseline-agent    project  created
 
 处理：`agent/scheduler.js` 为单一来源，`tools/build-project.mjs` 生成内联脚本到 `agent-compose.yml`，`npm run check:project` 在部署前检测漂移（已实测两者一致）。
 
-## 4. 仍未满足的部分
+## 5. 仍未满足的部分
 
 - **OctoBus 访问行**：服务包与 capset 属 T03，本次运行尚无网关调用。
-- **自然 cron 触发**：本次为手动 `scheduler trigger`；自然 tick（每 15 分钟）需另行观察。
 - **失败未被暴露为 run 失败**：应用退出码 3 时，scheduler run 仍显示 `succeeded`（脚本返回了 `ok:false`）。T07 需要改为让失败传播到外层状态。
 - **模型引用校验**：模型把 `"IPv6 coverage: unknown"` 当成证据 ID 返回，需要在 T06 按契约拒绝非证据引用。
