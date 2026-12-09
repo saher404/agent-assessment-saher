@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package baseline.v1;
+
+// 只读基线证据服务。方法集合固定为两个，capset 只显式公开这两项。
+service EvidenceService {
+  rpc GetSnapshot(GetSnapshotRequest) returns (EvidenceBlob);
+  rpc GetChangeRecord(ChangeRequest) returns (EvidenceBlob);
+}
+
+message GetSnapshotRequest {
+  string host_id = 1;
+  oneof selector {
+    bool latest = 2;
+    string snapshot_id = 3;
+    string previous_of = 4;
+  }
+}
+
+message ChangeRequest {
+  string host_id = 1;
+  string snapshot_id = 2;
+  string project = 3;
+  string service = 4;
+}
+
+message EvidenceBlob {
+  string evidence_id = 1;
+  bytes json_utf8 = 2;
+  string sha256 = 3;
+}

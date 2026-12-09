@@ -1,0 +1,16 @@
+{
+  "name": "baseline-evidence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OctoBus 只读基线证据服务包",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "baseline-evidence": "bin/evidence.mjs"
+  },
+  "dependencies": {
+    "@chaitin-ai/octobus-sdk": "0.6.1"
+  }
+}

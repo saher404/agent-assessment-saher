@@ -1,0 +1,11 @@
+{
+  "schema": "chaitin.octobus.service.v1",
+  "name": "baseline-evidence",
+  "displayName": "Baseline Evidence",
+  "description": "只读基线证据服务：按 host/快照选择器返回不可变快照与关联变更清单。",
+  "proto": {
+    "roots": ["proto"],
+    "files": ["proto/evidence.proto"]
+  },
+  "configSchema": "config.schema.json"
+}

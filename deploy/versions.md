@@ -110,10 +110,25 @@
 - 沙箱内 `OPENAI_API_KEY` 与 `AGENT_COMPOSE_SANDBOX_TOKEN` 相同（71 字符），**不等于** daemon 的 DeepSeek 密钥（35 字符）——模型密钥没有下发到 Guest。
 - 沙箱 facade 的 wire API 绑定在 token 上：`/chat/completions` 得 403 `llm facade token wire api mismatch`，`/responses` 成功。Guest 程序按两种 wire 顺序探测并记录实际通道。
 
-## 8. 待验（尚无实测依据）
+## 8. OctoBus 证据服务（T03，2026-12-09 16:05）
+
+| 项 | 实测值 |
+|---|---|
+| 服务包 | `services/baseline-evidence`，依赖 `@chaitin-ai/octobus-sdk@0.6.1`（package-lock 固定） |
+| 服务 ID / 实例 | `baseline-evidence` / `lab-evidence`，`status=running` |
+| 实例配置 | `{"allowedHosts":["lab-a"],"evidenceRoot":"/srv/evidence","maxEvidenceBytes":1048576}` |
+| 证据来源 | 宿主机 `/var/lib/baseline-collector` 只读挂到容器 `/srv/evidence` |
+| descriptor | `sha256:aaa01416d53c42c02c7dc02f7f74bd3204ee7e75ca3b032e834e0ad8d838b4e5`，version `aaa01416d53c` |
+| 方法集合 | 恰好 `baseline.v1.EvidenceService/GetSnapshot`、`/GetChangeRecord`（connect/grpc/mcp 各两条） |
+| capset | 生产 `baseline-reader`（1 个 token，值不记录）；验收 `baseline-acceptance`（仅 GetSnapshot） |
+| 容器内运行时 | node `v22.22.1`（OctoBus 镜像自带） |
+| Guest 运行时 | 派生镜像 node `v22.23.1`；`require('node:sqlite')` 实测可用（`sqlite_ok function 1`） |
+| 服务包大小 | 打包 tgz 约 7.2 MiB（含 node_modules，离线可导入） |
+
+幂等：`deploy/bootstrap-octobus.sh` 连续两次退出码均为 0，`service/instance/capset` 计数保持 1/1/1，不重复下发 token。
+
+## 9. 待验（尚无实测依据）
 
 | 项目 | 依据 | 当前状态 |
 |---|---|---|
 | SSH 安全组规则与考官入口 | T00 / T10 | Workbench CLI 不管理安全组，未读到规则；宿主 `sshd` 监听 `0.0.0.0:22`，需按约定来源收紧 |
-| Guest 内 `node:sqlite` 可加载性、SDK 版本 | T00 / T01 | 需 T01 创建真实 Guest |
-| 自动化定时触发与真实模型调用 | T01 | `.env` 中 `LLM_*` 为空，模型凭据尚未配置 |

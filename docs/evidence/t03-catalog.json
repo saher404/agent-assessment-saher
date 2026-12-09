@@ -1,0 +1,111 @@
+{
+  "capset_id": "baseline-reader",
+  "connect_rpc": [
+    {
+      "backend_instance_status": "running",
+      "content_types": [
+        "application/json",
+        "application/proto",
+        "application/connect+json",
+        "application/connect+proto"
+      ],
+      "descriptor_sha256": "aaa01416d53c42c02c7dc02f7f74bd3204ee7e75ca3b032e834e0ad8d838b4e5",
+      "descriptor_version": "aaa01416d53c",
+      "endpoint": "/capsets/baseline-reader/connect/lab-evidence/baseline.v1.EvidenceService/GetChangeRecord",
+      "http_method": "POST",
+      "instance_id": "lab-evidence",
+      "method_full_name": "baseline.v1.EvidenceService/GetChangeRecord",
+      "openapi_url": "/capsets/baseline-reader/openapi.json",
+      "procedure": "/baseline.v1.EvidenceService/GetChangeRecord",
+      "request_message_full_name": "baseline.v1.ChangeRequest",
+      "response_message_full_name": "baseline.v1.EvidenceBlob",
+      "runtime_mode": "long-running",
+      "service_id": "baseline-evidence"
+    },
+    {
+      "backend_instance_status": "running",
+      "content_types": [
+        "application/json",
+        "application/proto",
+        "application/connect+json",
+        "application/connect+proto"
+      ],
+      "descriptor_sha256": "aaa01416d53c42c02c7dc02f7f74bd3204ee7e75ca3b032e834e0ad8d838b4e5",
+      "descriptor_version": "aaa01416d53c",
+      "endpoint": "/capsets/baseline-reader/connect/lab-evidence/baseline.v1.EvidenceService/GetSnapshot",
+      "http_method": "POST",
+      "instance_id": "lab-evidence",
+      "method_full_name": "baseline.v1.EvidenceService/GetSnapshot",
+      "openapi_url": "/capsets/baseline-reader/openapi.json",
+      "procedure": "/baseline.v1.EvidenceService/GetSnapshot",
+      "request_message_full_name": "baseline.v1.GetSnapshotRequest",
+      "response_message_full_name": "baseline.v1.EvidenceBlob",
+      "runtime_mode": "long-running",
+      "service_id": "baseline-evidence"
+    }
+  ],
+  "description": "",
+  "grpc": [
+    {
+      "backend_instance_status": "running",
+      "descriptor_sha256": "aaa01416d53c42c02c7dc02f7f74bd3204ee7e75ca3b032e834e0ad8d838b4e5",
+      "descriptor_version": "aaa01416d53c",
+      "instance_id": "lab-evidence",
+      "metadata": {
+        "x-octobus-capset": "baseline-reader",
+        "x-octobus-instance": "lab-evidence"
+      },
+      "method_full_name": "baseline.v1.EvidenceService/GetChangeRecord",
+      "method_path": "/baseline.v1.EvidenceService/GetChangeRecord",
+      "request_message_full_name": "baseline.v1.ChangeRequest",
+      "response_message_full_name": "baseline.v1.EvidenceBlob",
+      "runtime_mode": "long-running",
+      "service_id": "baseline-evidence"
+    },
+    {
+      "backend_instance_status": "running",
+      "descriptor_sha256": "aaa01416d53c42c02c7dc02f7f74bd3204ee7e75ca3b032e834e0ad8d838b4e5",
+      "descriptor_version": "aaa01416d53c",
+      "instance_id": "lab-evidence",
+      "metadata": {
+        "x-octobus-capset": "baseline-reader",
+        "x-octobus-instance": "lab-evidence"
+      },
+      "method_full_name": "baseline.v1.EvidenceService/GetSnapshot",
+      "method_path": "/baseline.v1.EvidenceService/GetSnapshot",
+      "request_message_full_name": "baseline.v1.GetSnapshotRequest",
+      "response_message_full_name": "baseline.v1.EvidenceBlob",
+      "runtime_mode": "long-running",
+      "service_id": "baseline-evidence"
+    }
+  ],
+  "mcp": [
+    {
+      "backend_instance_status": "running",
+      "descriptor_sha256": "aaa01416d53c42c02c7dc02f7f74bd3204ee7e75ca3b032e834e0ad8d838b4e5",
+      "descriptor_version": "aaa01416d53c",
+      "endpoint": "/capsets/baseline-reader/mcp",
+      "instance_id": "lab-evidence",
+      "method_full_name": "baseline.v1.EvidenceService/GetChangeRecord",
+      "request_message_full_name": "baseline.v1.ChangeRequest",
+      "response_message_full_name": "baseline.v1.EvidenceBlob",
+      "runtime_mode": "long-running",
+      "service_id": "baseline-evidence",
+      "tool_name": "baseline-evidence__lab-evidence__get_change_record"
+    },
+    {
+      "backend_instance_status": "running",
+      "descriptor_sha256": "aaa01416d53c42c02c7dc02f7f74bd3204ee7e75ca3b032e834e0ad8d838b4e5",
+      "descriptor_version": "aaa01416d53c",
+      "endpoint": "/capsets/baseline-reader/mcp",
+      "instance_id": "lab-evidence",
+      "method_full_name": "baseline.v1.EvidenceService/GetSnapshot",
+      "request_message_full_name": "baseline.v1.GetSnapshotRequest",
+      "response_message_full_name": "baseline.v1.EvidenceBlob",
+      "runtime_mode": "long-running",
+      "service_id": "baseline-evidence",
+      "tool_name": "baseline-evidence__lab-evidence__get_snapshot"
+    }
+  ],
+  "name": "BaselineReader"
+}

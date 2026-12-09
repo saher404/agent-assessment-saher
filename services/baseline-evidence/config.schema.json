@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:baseline:config:baseline-evidence:v1",
+  "title": "baseline-evidence 实例配置",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evidenceRoot"],
+  "properties": {
+    "evidenceRoot": {
+      "type": "string",
+      "minLength": 1,
+      "description": "只读证据根目录（宿主快照与变更记录）"
+    },
+    "maxEvidenceBytes": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 16777216,
+      "description": "单条证据包上限，超过按 UNAVAILABLE 拒绝"
+    },
+    "allowedHosts": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true,
+      "description": "可选主机白名单；未配置时接受任意合法 host_id"
+    }
+  }
+}
