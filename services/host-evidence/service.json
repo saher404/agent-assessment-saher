@@ -1,0 +1,11 @@
+{
+  "schema": "chaitin.octobus.service.v1",
+  "name": "host-evidence",
+  "displayName": "Host Triage Evidence",
+  "description": "只读应急证据服务：受限案件清单与固定修订/固定证据组读取。",
+  "proto": {
+    "roots": ["proto"],
+    "files": ["proto/triage.proto"]
+  },
+  "configSchema": "config.schema.json"
+}

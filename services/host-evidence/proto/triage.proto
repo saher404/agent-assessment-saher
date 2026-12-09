@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package triage.v1;
+
+// 只读应急证据服务：受限案件清单 + 固定修订/固定证据组读取。
+service TriageService {
+  rpc ListCases(ListCasesRequest) returns (CasePage);
+  rpc GetCaseEvidence(CaseEvidenceRequest) returns (CaseEvidenceBlob);
+}
+
+message ListCasesRequest {
+  string host_id = 1;
+  // 游标：上一页最后一个案件的 publish_seq；空表示从头开始。
+  string cursor = 2;
+  int32 limit = 3;
+  // 可选：按 case_id 前缀过滤（只允许字母数字与连字符）。
+  string prefix = 4;
+  // 可选：只返回登记时间不早于该 UTC 时间的案件。
+  string since = 5;
+}
+
+message CaseSummary {
+  string case_id = 1;
+  string host_id = 2;
+  int32 revision = 3;
+  string status = 4;
+  string window_start = 5;
+  string window_end = 6;
+  string clue_type = 7;
+  int32 publish_seq = 8;
+  string created_at = 9;
+}
+
+message CasePage {
+  repeated CaseSummary cases = 1;
+  string next_cursor = 2;
+  int32 total = 3;
+}
+
+message CaseEvidenceRequest {
+  string host_id = 1;
+  string case_id = 2;
+  // 固定修订号，必须显式给出。
+  int32 revision = 3;
+  // auth | activity | maintenance
+  string group = 4;
+}
+
+message CaseEvidenceBlob {
+  string evidence_id = 1;
+  bytes json_utf8 = 2;
+  string sha256 = 3;
+  int32 revision = 4;
+  string group = 5;
+  int32 event_count = 6;
+}

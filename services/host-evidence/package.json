@@ -1,0 +1,16 @@
+{
+  "name": "host-evidence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OctoBus 只读应急证据服务包",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "host-evidence": "bin/triage.mjs"
+  },
+  "dependencies": {
+    "@chaitin-ai/octobus-sdk": "0.6.1"
+  }
+}

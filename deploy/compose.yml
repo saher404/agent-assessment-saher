@@ -19,6 +19,8 @@ services:
       - octobus-data:/var/lib/octobus
       # 只读证据目录：服务包按实例配置的 evidenceRoot 读取。
       - ${BASELINE_EVIDENCE_DIR:-./evidence}:/srv/evidence:ro
+      # 应急案件与本机证据：host-evidence 实例按 triageRoot 读取。
+      - ${HOST_TRIAGE_DIR:-/var/lib/host-triage}:/srv/triage:ro
     networks:
       - baseline-net
 

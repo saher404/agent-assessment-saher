@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:triage:config:host-evidence:v1",
+  "title": "host-evidence 实例配置",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["triageRoot", "hostId"],
+  "properties": {
+    "triageRoot": {
+      "type": "string",
+      "minLength": 1,
+      "description": "只读证据根目录（宿主案件与证据包）"
+    },
+    "hostId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "本实例绑定主机；请求必须与之一致"
+    },
+    "allowedHosts": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true,
+      "description": "可选主机白名单；默认只包含 hostId"
+    },
+    "maxEvidenceBytes": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 16777216,
+      "description": "单个证据包上限，超过按 UNAVAILABLE 拒绝"
+    },
+    "maxPageSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "ListCases 单页上限"
+    }
+  }
+}

@@ -139,7 +139,18 @@
 | 审计关联 | access.log `user_agent = baseline-agent/0.2.0 <app_run_id> <call_id>` |
 | 回放时钟 | 指定 `snapshot_id` 时判定用 `captured_at`，落库时间戳用真实时钟 |
 
-## 10. 待验（尚无实测依据）
+## 10. 应急只读服务（IR-T2，2026-12-09 18:55）
+
+| 项 | 实测值 |
+|---|---|
+| 服务 | `host-evidence`：`triage.v1.TriageService/ListCases`、`GetCaseEvidence` |
+| 实例 | `lab-triage`（`triageRoot=/srv/triage`，`hostId=lab-a`，`maxEvidenceBytes=1048576`，`maxPageSize=100`） |
+| capset | `triage-reader`（2 方法，token 存 `.env:TRIAGE_CAPSET_TOKEN`）；`triage-acceptance`（仅 `GetCaseEvidence`，token 存 `.env:TRIAGE_ACCEPTANCE_TOKEN`） |
+| 只读挂载 | 宿主 `/var/lib/host-triage` → OctoBus `/srv/triage:ro` |
+| bootstrap | `deploy/bootstrap-host-triage.sh`（幂等；先建空 capset → token → 绑定 → 显式选方法，并复查基线 catalog） |
+| 探针 | `deploy/probe-triage.mjs`（Guest 容器内执行；结果见 `docs/evidence/ir-t2-triage-service.md`） |
+
+## 11. 待验（尚无实测依据）
 
 | 项目 | 依据 | 当前状态 |
 |---|---|---|
