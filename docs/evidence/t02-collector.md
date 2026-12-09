@@ -54,9 +54,42 @@ python -m collector.collect --verify --root var/offline --host-id lab-a
 - **摘要位置**：计划示例把 `sha256` 放进 `EvidenceBlob`；快照文件本身不存摘要，由 index/manifest 承载，便于篡改检测。
 - **契约增补**：`source`、`clock_status`、`coverage_reasons`、`check_id`、索引 `last_attempt/last_success` 已同步写入 [contracts.md](../contracts.md) §2。
 
-## 6. 待办（云上，属同一张卡）
+## 6. 云上真实采样（2026-12-09 11:34–11:42）
 
-- 在实例上部署内部演示服务（`demo/console` 发布 `0.0.0.0:18080`，`demo-b/console` 仅回环），采集整改前/重建中/整改后三批真实样本。
-- 安装 `baseline-collector.timer`，观察两次自然 5 分钟批次，确认序号递增与 `source=docker_cli`。
-- 模拟部分实例不可读，确认批次记录缺项且 latest 不冒充成功。
-- 保留一份真实样本与独立标注来源（`samples/` 只放构造样本，真实样本留在受控宿主机）。
+演示服务：`deploy/demo`（`demo/console`，发布 `0.0.0.0:18080`）与 `deploy/demo-b`（同名服务、不同项目，仅 `127.0.0.1:18081`）。采集器按 `deploy/install-collector.sh` 安装，`baseline` 用户 + `docker` 组，systemd timer 每 5 分钟。
+
+| 快照 | 产生方式 | status | 关键观察 |
+|---|---|---|---|
+| `lab-a-000001` | 11:34 timer 自然 tick（修复前） | partial | 误判 `network_unsupported`（见下方偏差 1） |
+| `lab-a-000002` | 11:34 安装脚本诊断批次（修复前） | partial | 同上 |
+| `lab-a-000003` | 11:37 修复后手动批次 | **complete** | demo `0.0.0.0:18080`、demo-b `127.0.0.1:18081` |
+| `lab-a-000004` | 11:39 timer 自然 tick（修复后） | **complete** | `source=docker_cli`，绑定同上 |
+| `lab-a-000005` | 11:40 整改中：`docker compose stop` | partial | `replicas=not_running`、`bindings=[]`，未把"消失"当成"观测到零" |
+| `lab-a-000006` | 11:40 整改后：`compose.remediated.yml up -d` | **complete** | demo 改为 `127.0.0.1:18080` |
+| `lab-a-000007` | 11:42 恢复 docker 组后 | **complete** | 采集恢复，序号继续递增 |
+
+`--verify` 对 6 份快照（随后 7 份）全部通过：`{"ok": true, "checked": 7, "problems": []}`。
+
+### 失败不伪装成功（真实模拟）
+
+临时 `gpasswd -d baseline docker` 使运行态不可读：
+
+```text
+collect_rc=3
+{"ok": false, "error_class": "unavailable", "message": "docker version … permission denied … unix:///var/run/docker.sock"}
+latest_seq_before=6 latest_seq_after=6
+last_attempt={"status":"failed","error_class":"unavailable","seq":6,...}
+last_success_seq=6   snapshot_count=6
+```
+
+即 latest 仍指向 6 号成功快照，但 `last_attempt.status=failed` 明确暴露最近失败；恢复组后下一批为 `lab-a-000007`。
+
+### 偏差 1：Compose 用户网络的 `NetworkMode`
+
+真实数据显示 Compose 用户自定义网络下 `HostConfig.NetworkMode` 是**网络名**（`demo_default`），不是 `bridge`；最初映射把它判成 `other` → `network_unsupported` → 连续两批 `partial`。修复为按网络驱动判断（`docker network inspect` 的 `Driver=="bridge"` 才算 `bridge_nat`），并补了 `user-network` 与 `macvlan-network` 两个夹具与用例（28 个用例全绿）。前两批 partial 快照保留为历史，不做改写。
+
+## 7. 当前运行态
+
+- `baseline-collector.timer`：enabled，每 5 分钟；单元文件见 `collector/baseline-collector.{service,timer}`。
+- 状态目录：`/var/lib/baseline-collector`（`snapshots/lab-a/*.json`、`index/lab-a.json`、`manifest.jsonl`），属主 `baseline`。
+- 演示服务保持在整改后状态（仅回环），`demo-b` 始终回环，作为稳定身份对照。

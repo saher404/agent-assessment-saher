@@ -1,0 +1,16 @@
+# 整改后的演示服务：同一项目、同一服务，只发布到回环地址。
+# 变更步骤：docker compose -f compose.remediated.yml up -d
+# 与 compose.yml 二选一使用；项目名保持 demo，容器身份不变。
+name: demo
+
+services:
+  console:
+    image: baseline-guest:t01
+    entrypoint:
+      - node
+    command:
+      - -e
+      - "require('http').createServer((req,res)=>res.end('demo ok\\n')).listen(8080)"
+    ports:
+      - "127.0.0.1:18080:8080"
+    restart: unless-stopped
