@@ -23,6 +23,12 @@ docker compose --env-file .env -f deploy/compose.yml up -d
 docker compose --env-file .env -f deploy/compose.yml ps
 ```
 
+## 挂载路径以 `deploy/` 为基准
+
+compose 的相对路径相对 **compose 文件所在目录**，所以 `.env` 里的 `./data`、`./evidence`
+实际落在 `deploy/data`、`deploy/evidence`（已在本机实测）。生产部署建议把这两个变量改成
+绝对路径，避免误以为在仓库根；两者都已写入 `.gitignore`。
+
 ## 固定镜像版本
 
 `deploy/versions.md` 记录实测 digest。部署时应把镜像引用改成 `@sha256:` 形式，例如：

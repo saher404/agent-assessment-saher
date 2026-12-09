@@ -90,6 +90,7 @@
 | 镜像本地状态 | 三个镜像均已拉到且 digest 与官方索引一致；解压后占用 octobus 835MB、agent-compose 778MB、guest 6.08GB；containerd 合计 7.2GB；根分区 11G/40G（28%） |
 | 镜像 tag | 按 digest 拉取，故本地 tag 为 `<none>`；compose 直接用 `@sha256:` 引用，不依赖 tag |
 | `.env` 权限 | `600 root:root` |
+| 挂载来源 | agent-compose：`deploy/data -> /data`（含 `data.db`）、`/var/run/docker.sock`、`/etc/localtime:ro`；octobus：`deploy/evidence -> /srv/evidence`（只读）、命名卷 `baseline-infra_octobus-data -> /var/lib/octobus`。相对路径以 `deploy/` 为基准 |
 | 镜像构建时间（label/inspect） | octobus `2026-07-24T08:51:44Z`、agent-compose `2026-07-17T13:34:51Z`、guest `2026-07-16T14:31:27Z`；agent-compose release `v2607.10.0`（revision `e14c4dbd5e3b0dec6178073902d67d2765390427`） |
 
 ## 6. 待验（尚无实测依据）

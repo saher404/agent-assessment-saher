@@ -3,6 +3,9 @@
 /var/
 /evidence/
 /samples/runtime/
+# compose 的相对路径以 deploy/ 为基准，运行时目录同理不入库
+/deploy/data/
+/deploy/evidence/
 .cache/
 node_modules/
 
