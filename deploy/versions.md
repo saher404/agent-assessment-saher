@@ -93,7 +93,24 @@
 | 挂载来源 | agent-compose：`deploy/data -> /data`（含 `data.db`）、`/var/run/docker.sock`、`/etc/localtime:ro`；octobus：`deploy/evidence -> /srv/evidence`（只读）、命名卷 `baseline-infra_octobus-data -> /var/lib/octobus`。相对路径以 `deploy/` 为基准 |
 | 镜像构建时间（label/inspect） | octobus `2026-07-24T08:51:44Z`、agent-compose `2026-07-17T13:34:51Z`、guest `2026-07-16T14:31:27Z`；agent-compose release `v2607.10.0`（revision `e14c4dbd5e3b0dec6178073902d67d2765390427`） |
 
-## 6. 待验（尚无实测依据）
+## 7. 模型桥接配置（DeepSeek，2026-12-09 10:00 起）
+
+| 变量 | 值 | 位置与说明 |
+|---|---|---|
+| `LLM_API_ENDPOINT` | `https://api.deepseek.com` | daemon 环境 |
+| `LLM_API_PROTOCOL` | `chat_completions` | daemon→DeepSeek 的上游协议 |
+| `LLM_MODEL` | `deepseek-flash` | 账号可用：`deepseek-flash`、`deepseek-v4-pro`；`deepseek-chat` 会被路由到 flash |
+| `LLM_MAX_OUTPUT_TOKENS` | `65536` | 兼容网关防截断 |
+| `LLM_API_KEY` | 35 字符，`600` 权限的 `.env` | 只在 daemon 环境；沙箱内不可见 |
+
+实测：
+
+- `GET /v1/models` → 200，返回 `deepseek-flash,deepseek-v4-pro`；`POST /v1/chat/completions` → 200（回复 `ok`）。
+- 结构化输出对比（JSON 模式、temperature 0）：`deepseek-flash` 2.36s / 306 tokens，`deepseek-v4-pro` 15.07s / 1385 tokens，两者输出均为合法 JSON；据此选 flash。
+- 沙箱内 `OPENAI_API_KEY` 与 `AGENT_COMPOSE_SANDBOX_TOKEN` 相同（71 字符），**不等于** daemon 的 DeepSeek 密钥（35 字符）——模型密钥没有下发到 Guest。
+- 沙箱 facade 的 wire API 绑定在 token 上：`/chat/completions` 得 403 `llm facade token wire api mismatch`，`/responses` 成功。Guest 程序按两种 wire 顺序探测并记录实际通道。
+
+## 8. 待验（尚无实测依据）
 
 | 项目 | 依据 | 当前状态 |
 |---|---|---|

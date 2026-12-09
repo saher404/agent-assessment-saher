@@ -7,7 +7,7 @@
 | 编号 | 验收项 | 状态 | 证据文件 / 位置 | 最近执行（上海时间） |
 |---|---|---|---|---|
 | A01 | 平台与项目（CLI、daemon、项目与 cron 可见） | 进行中（daemon 与 CLI 已验；项目与 cron 待 T01） | `deploy/versions.md` §5 | 2026-12-09 09:47 |
-| A02 | 自然触发 + 真模型 | 未开始 | — | — |
+| A02 | 自然触发 + 真模型 | 进行中（手动触发 + 真实模型已验；自然 tick 待观察） | [t01-vertical.md](t01-vertical.md)、[versions.md](../../deploy/versions.md) §7 | 2026-12-09 10:17 |
 | A03 | 能力链与授权 | 未开始 | — | — |
 | A04 | 网关审计 | 未开始 | — | — |
 | A05 | 业务闭环 | 未开始 | — | — |
@@ -24,3 +24,5 @@
 | Workbench 连接受阻与恢复 | 沙箱禁止命名管道导致退出码 6；完整权限下 `exec` 正常 | [aliyun-workbench.md](../aliyun-workbench.md) 末节 |
 | 云机基础环境 | Ubuntu 24.04.5 / 4 vCPU / 7.4 GiB / 36G 可用；Docker 29.10.1 + Compose v5.8.1 已装 | [versions.md](../../deploy/versions.md) §1 |
 | 镜像与出站可达性 | ghcr.io 可达；Docker Hub 直连不可用 | [versions.md](../../deploy/versions.md) §2–§3 |
+| 模型桥接 | DeepSeek 可用；沙箱只拿 scoped token，真实密钥不出 daemon | [versions.md](../../deploy/versions.md) §7 |
+| T01 纵向链路 | 一条 run 串起 sandbox、cell、app run ID 与真实模型调用 | [t01-vertical.md](t01-vertical.md) |

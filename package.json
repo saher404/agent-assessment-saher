@@ -1,0 +1,14 @@
+{
+  "name": "baseline-agent",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "容器端口发布基线巡检 Agent",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build:project": "node tools/build-project.mjs",
+    "check:project": "node tools/build-project.mjs --check"
+  }
+}
