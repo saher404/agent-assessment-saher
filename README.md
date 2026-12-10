@@ -76,12 +76,12 @@
 | `collector/` | 宿主机 Python 采集器：基线快照（`collect.py`）与应急案件（`triage_case.py`/`triage_sources.py`） |
 | `agent/` | Guest 内 Node ESM：调度脚本、网关客户端、规则、状态、模型适配器、报告 |
 | `services/baseline-evidence/`、`services/host-evidence/` | OctoBus 只读服务包（proto + 纯逻辑 + 入口） |
-| `knowledge/` | 资产策略、基线规则、应急主机白名单 |
-| `schemas/` | 快照、变更记录、模型计划、应急案件/证据契约 |
+| `knowledge/` | 资产策略、基线规则、应急主机白名单、真实案例经验（`login-attribution.md`、`incident-patterns.md`） |
+| `schemas/` | 快照、变更记录、模型计划、模型研判、应急案件/证据/报告契约 |
 | `evaluation/` | T08 评测：真实/构造样本、人工真值、消融变体 |
 | `tests/` | Node 与 Python 回归；`samples/triage/` 为可入库构造样本 |
 | `deploy/` | compose、Guest 镜像、bootstrap 脚本、探针、版本记录 |
-| `docs/` | 契约、验收手册、进度表、证据归档 |
+| `docs/` | 契约、验收手册、进度表、证据归档；交接现状见 `docs/development-status.md` |
 | `agent-compose.yml` | **生成产物**：由 `agent/scheduler.js` 生成，勿手改 |
 
 ## 快速开始（本地）
@@ -269,9 +269,13 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 | 应急 IR-T3 | 已验证：会话关联、`IR01–IR04`、报告与人工确认/重开 |
 | 应急 IR-T4 | 已验证：`host-triage` 轮询、真实模型补证、人工确认/重开、双角色并发 |
 | T09 | 已验证：访问边界、故障注入与整机重启（外部探测受工作站代理限制） |
+| K01 | 已完成：外部真实案例知识沉淀 + 来源范围/登录基线/失败后成功信号 |
+| P01 | 已完成：四份契约式提示词（规划 + 研判）与提示词契约测试 |
+| M01 | 已完成：两段式模型研判（建议结论、假设、影响、建议），代码判定保持权威 |
 | T10 | 待做：考官接入、干净检出复现与交接 |
 
 逐项证据与命令见 [`docs/progress.md`](docs/progress.md)、[`docs/evidence/index.md`](docs/evidence/index.md)；
+交接现状、环境、已验证范围与剩余工作见 [`docs/development-status.md`](docs/development-status.md)；
 契约见 [`docs/contracts.md`](docs/contracts.md) 与 [`docs/host-triage.md`](docs/host-triage.md)。
 
 ## 边界与限制

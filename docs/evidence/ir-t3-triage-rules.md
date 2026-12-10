@@ -69,6 +69,13 @@ node --test tests/triage-state.test.mjs  → 6/6 pass
 ## 6. 限制与未决项
 
 - 特权动作只保留命令类，**资产级目标不可从证据推断**；授权匹配到主机级目标，资产范围需人工核对。
-- 尚无云端真实案件运行与真实模型选择记录；这属于 IR-T4 的双工作流演练。
+- 云端真实案件运行与真实模型选择已由 IR-T4 补齐（`IR-DRILL-20261209-06` → `explained`）。
 - `confirmed` 需要明确拒绝记录；真实环境通常由人工调查提供，报告会写明"需人工确认"。
 - 报告默认 `case_status=open`，由状态库在人工确认后更新；IR-T4 接入时读取最新状态。
+
+## 2026-12-10 M01 变更
+
+M01 在规则/报告/状态机之上新增“结构化研判”阶段：模型基于已落库事实输出时间线解释、归属置信度、
+假设与反证、影响、建议、`proposed_verdict` 与 `verdict_alignment`；代码校验后写入独立章节，
+不改变规则 verdict、发现生命周期或案件状态。契约见 `docs/contracts.md` §5 与
+`schemas/triage-analysis.schema.json`；现状见 `docs/development-status.md`。

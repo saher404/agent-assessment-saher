@@ -168,3 +168,18 @@
 | 项目 | 依据 | 当前状态 |
 |---|---|---|
 | SSH 安全组规则与考官入口 | T00 / T10 | Workbench CLI 不管理安全组，未读到规则；宿主 `sshd` 监听 `0.0.0.0:22`，需按约定来源收紧 |
+
+## 13. 两段式模型研判与知识沉淀（post T10，2026-12-10）
+
+| 项 | 实测值 |
+|---|---|
+| 镜像 | `baseline-guest:t08` 重新构建（包含 M01 研判代码、四份提示词、`agent/migrations/002.sql`） |
+| 模型调用 | 基线每轮 2 次（规划 + 研判）；应急每案最多 3 次（最多 2 次补证 + 研判）；空队列不调用 |
+| 研判契约 | `schemas/baseline-analysis.schema.json`、`schemas/triage-analysis.schema.json` |
+| 报告字段 | 基线/应急报告新增 `model_analysis`、`analysis_error`；应急研判含 `proposed_verdict`、`verdict_alignment` |
+| 云端基线 | 真实运行 `model_analysis.ok=true`；规则 verdict 与发现生命周期不变 |
+| 云端应急 | `IR-LIVE-20261209-01` rev6：`verdict=insufficient`、`analysis_error=null`、`proposed_verdict=insufficient`、`agrees=true` |
+| 测试 | Node **119/119**、Python **38/38**；`build-project --check` 通过 |
+| 提交 | `4b30fd1`（知识沉淀）、`9164b1d`（提示词）、`296f41f`（两段式研判） |
+
+未改变基础设施、capset、卷与 cron；`verify.sh` 的边界结论仍适用于本版本。

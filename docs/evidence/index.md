@@ -6,20 +6,32 @@
 
 ## 验收矩阵执行状态
 
-应急扩展的 A11–A14 当前为待实施/待采证。实施后按[验收手册](../acceptance.md)登记每个编号的证据和时间。
+应急扩展的 A11–A14 已实施并验证；A01–A06、A08–A09、A11–A14 已验证，A07 为“部分验证（外部视角受限）”，A10（仓库与面试）待 T10。
 
 | 编号 | 验收项 | 状态 | 证据文件 / 位置 | 最近执行（上海时间） |
 |---|---|---|---|---|
 | A01 | 平台与项目（CLI、daemon、项目与 cron 可见） | 已验证（daemon、CLI、`baseline-agent` 项目与 `baseline-scan` cron 均可见） | `deploy/versions.md` §5、[t01-vertical.md](t01-vertical.md) | 2026-12-09 10:30 |
 | A02 | 自然触发 + 真模型 | 已验证（cron 10:15、10:30 两次自然触发；含真实模型响应 ID） | [t01-vertical.md](t01-vertical.md)、[versions.md](../../deploy/versions.md) §7 | 2026-12-09 10:30 |
 | A03 | 能力链与授权 | 已验证（两方法、四组鉴权、验收 capset 越权拒绝、catalog 与方法集合） | [t03-gateway.md](t03-gateway.md)、[t03-catalog.json](t03-catalog.json)、[versions.md](../../deploy/versions.md) §8 | 2026-12-09 16:05 |
-| A04 | 网关审计 | 未开始 | — | — |
-| A05 | 业务闭环 | 未开始 | — | — |
-| A06 | 经验与消融 | 未开始 | — | — |
-| A07 | 网络边界 | 未开始 | — | — |
-| A08 | 重启与持久化 | 未开始 | — | — |
-| A09 | 故障与幂等 | 未开始 | — | — |
-| A10 | 仓库与面试 | 未开始 | — | — |
+| A04 | 网关审计 | 已验证（报告 call ID 与 OctoBus access.log 的 User-Agent/方法/时间逐条对应） | [t03-gateway.md](t03-gateway.md)、[t07-workflow.md](t07-workflow.md) | 2026-12-09 16:20 |
+| A05 | 业务闭环 | 已验证（REAL-01 四批真实快照：越界→保留→关闭；前后证据、规则版本、指针齐全） | [t07-workflow.md](t07-workflow.md)、[t07-close-report.json](t07-close-report.json) | 2026-12-09 17:10 |
+| A06 | 经验与消融 | 已验证（基线留出组 13/13，三组消融可见错误关闭/漏报；分母与复跑命令在评测文档） | [evaluation.md](evaluation.md) | 2026-12-10 00:30 |
+| A07 | 网络边界 | 部分验证（外部视角受限）：OctoBus 无宿主端口、控制面仅 `127.0.0.1:7410` 且有鉴权、Guest 无管理令牌/宿主 socket；考官来源 SSH 与安全组规则待 T10 | [access.md](access.md)、[versions.md](../../deploy/versions.md) §12 | 2026-12-10 02:40 |
+| A08 | 重启与持久化 | 已验证（boot `1da70656…`→`803893ae…`；未人工启动，02:15Z 双角色自然 cron 成功，旧发现/报告/token 保留） | [recovery.md](recovery.md) | 2026-12-10 02:20 |
+| A09 | 故障与幂等 | 已验证（坏令牌/网关停/模型不可用/过期快照四类注入与恢复；重复触发不重复开单；回滚与重放） | [t05-state.md](t05-state.md)、[recovery.md](recovery.md) | 2026-12-10 02:30 |
+| A10 | 仓库与面试 | 待实施（T10：考官公钥/来源、安全组、README 登录入口、干净检出、复盘与演练提纲） | — | — |
+| A11 | 应急开案与取证 | 已验证（演练账户 rev1→4，三组证据、去重、脱敏、摘要；两套 capset 双向交叉拒绝） | [ir-t1-triage.md](ir-t1-triage.md)、[ir-t2-triage-service.md](ir-t2-triage-service.md) | 2026-12-09 22:40 |
+| A12 | 研判与处置建议 | 已验证（IR01–IR04 四类结论、证据引用校验、人工确认/重开；真实案件 explained） | [ir-t3-triage-rules.md](ir-t3-triage-rules.md)、[host-triage.md](host-triage.md) | 2026-12-10 00:15 |
+| A13 | 双工作流和恢复 | 已验证（两角色注册、空队列不调模型、重复递交不重复建案、失败恢复、重启后游标保留） | [host-triage.md](host-triage.md)、[recovery.md](recovery.md) | 2026-12-10 02:20 |
+| A14 | 知识贡献 | 已验证（应急整案留出 9/9；会话归属消融 6/9、授权核实 7/9；REAL-02 保持 insufficient 反例） | [evaluation.md](evaluation.md)、[host-triage-live-report.json](host-triage-live-report.json) | 2026-12-10 00:30 |
+
+## 近期增强（post T10，2026-12-10）
+
+| 项 | 状态 | 实际变更 | 验证 | 证据 |
+|---|---|---|---|---|
+| K01 知识沉淀 | 已完成 | 外部 107 条登录类告警 + 7 份应急报告 → `knowledge/login-attribution.md`、`incident-patterns.md`；采集器 `source_scope`、研判 `signals`、登录基线 | Node 119/119、Python 38/38；提交 `4b30fd1` | 两份知识文件、`knowledge/cases.md` 数据依据节 |
+| P01 契约式提示词 | 已完成 | 基线与应急规划提示词重写（字段表、枚举、互斥、选择顺序、禁令、示例、自检）；新增提示词契约测试 | `node --test tests/prompt-contract.test.mjs` 3/3；提交 `9164b1d` | `agent/prompts/triage.md`、`agent/triage/prompts/triage.md` |
+| M01 两段式模型研判 | 已完成 | 新增分析 schema/提示词、`attempt_analysis` 迁移（002）、基线/应急研判阶段与报告章节；模型输出建议结论、假设、影响、建议，代码校验并保留判定权威 | Node 119/119、Python 38/38；云端基线 `model_analysis.ok=true`；应急 rev6 `proposed_verdict=insufficient`、`analysis_error=null`；提交 `296f41f` | `agent/prompts/analysis.md`、`agent/triage/prompts/analysis.md`、`schemas/*-analysis.schema.json` |
 
 ## 已完成的前置核查
 

@@ -112,16 +112,30 @@ JSON 映射使用 lowerCamelCase，bytes 用 base64；`latest` 只接受显式 t
 
 ## 5. 模型契约
 
-输入为小份脱敏事实、程序计算的初判、可选补证动作、当前允许引用的证据 ID。正常运行至少有一次有业务含义的真实模型调用。明确案件可选 `summarize`，冲突案件选补证或人工复核。模型只返回以下结构；token/超时预算写入配置并实测。
+模型分两段调用；两段都只接收代码生成的脱敏事实，输出均过 schema 与业务一致性校验。
+
+**第一段：补证规划。** 输入为脱敏事实、程序初判、允许动作与可引用证据 ID；输出：
 
 ```json
 {"action":"read_previous","reason":"需要核对同一服务在重建前的覆盖范围","evidence_ids":["lab-a-000042"],"missing":["previous_snapshot"]}
 ```
 
-允许 `summarize|read_previous|read_change|human_review`。应用核验 action 属于本轮允许集合、引用是已有证据、目标仍在清单内；URL、命令、自由方法名均非该结构的输入。补证由代码执行，最多一轮，之后重新运行确定性判据。模型不能填写最终合规状态、伪造新证据或改变资产范围；补到的历史只能解释上下文，不能替代当前合规证据。候选模型文字仅作为建议；最终报告的事实句从已验证字段生成。无效 JSON、超时和越权动作使运行标为 `incomplete`，记录原因并保留此前状态。
+允许 `summarize|read_previous|read_change|human_review`。应用核验 action 属于本轮允许集合、引用是已有证据；URL、命令、自由方法名均非该结构输入。补证由代码执行，最多一轮，之后重新运行确定性判据。
+
+**第二段：结构化研判（2026-12-10 起）。** 规则与生命周期已落库后，模型读取检查项、绑定、覆盖、规则初判、发现迁移和 `known_limitations`，输出：
+
+```json
+{"summary":"...","priority":"P1","confidence":"high","findings":[{"asset_key":"...","exposure":"confirmed_out_of_policy","analysis":"...","business_impact":"...","false_positive_risk":"low","recommended_action":"...","evidence_ids":["lab-a-000042"]}],"cross_finding_notes":[],"next_steps":["..."],"limitations":["公网可达性未核验"]}
+```
+
+契约见 `schemas/baseline-analysis.schema.json`。代码额外校验：`findings` 的 `asset_key` 集合与输入检查项完全一致；`exposure` 与代码 verdict 一致（VIOLATION→confirmed/possible，PASS→compliant/indeterminate，REVIEW→possible/indeterminate）；证据 ID 必须来自输入。研判失败只记录 `analysis_error`，不改变已提交的规则结论与发现状态。
+
+应急的第二段契约见 `schemas/triage-analysis.schema.json`：除证据引用子集外，还校验 `impact_assessment.level=confirmed` 仅当代码也是 confirmed；`proposed_verdict` 与代码不同时 `verdict_alignment.agrees` 必须为 false 且 `comment` 说明分歧。
+
+模型不能填写最终合规状态、伪造新证据或改变资产范围；研判文本只进入报告的“模型研判”章节，最终 verdict 与生命周期仍由代码决定。补到的历史只能解释上下文，不能替代当前合规证据。无效 JSON、超时和越权动作在规划段使运行标为 `incomplete`；在研判段只标记分析不可用，报告仍从已提交事实生成。
 
 ## 6. 报告与追溯
 
-- JSON 保存 `app_run_id, attempt_id, started_at, finished_at, run_status, trigger_context, snapshot_id, snapshot_sha256, policy_version, rules_version, findings, rpc_calls, model_call`。正常检查项含 `asset_key, verdict, lifecycle, rule_ids, evidence_refs, observed, expected, missing, next_action`。首次取数就失败时快照字段可空，同时必须给出失败原因。
+- JSON 保存 `app_run_id, attempt_id, started_at, finished_at, run_status, trigger_context, snapshot_id, snapshot_sha256, policy_version, rules_version, findings, rpc_calls, model_call, model_calls, model_analysis, analysis_error`。正常检查项含 `asset_key, verdict, lifecycle, rule_ids, evidence_refs, observed, expected, missing, next_action`。首次取数就失败时快照字段可空，同时必须给出失败原因。`model_analysis` 为模型研判原文（经分析 schema 校验），`analysis_error` 只在研判不可用时出现。
 - `evidence_refs` 为“证据 ID + JSON Pointer”，指向不可变快照或变更记录。写入结果前解析引用并验证字段；同一事实有冲突时保留两条来源。报告 Markdown 显示同一份 JSON 的关键字段。
 - 每次 RPC 日志带 app run ID、call ID、方法、状态、耗时和响应证据 ID；通过安全的 User-Agent 关联 OctoBus 同一条 access.log。每次模型调用保存应用调用 ID、模型标识、开始/结束时间、结果类别、供应商响应 ID（若提供）。外层 scheduler 的时间、sandbox/cell ID 和命令输出关联到 app run ID。报告不得把命令 cell ID 写成模型响应 ID。

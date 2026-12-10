@@ -69,6 +69,8 @@ a129e6819049  baseline-agent    project  created
 
 ## 5. 仍未满足的部分
 
+> 历史记录：以下三项已在 T03/T06/T07 补齐；当前状态以 `docs/development-status.md` 为准。
+
 - **OctoBus 访问行**：服务包与 capset 属 T03，本次运行尚无网关调用。
 - **失败未被暴露为 run 失败**：应用退出码 3 时，scheduler run 仍显示 `succeeded`（脚本返回了 `ok:false`）。T07 需要改为让失败传播到外层状态。
 - **模型引用校验**：模型把 `"IPv6 coverage: unknown"` 当成证据 ID 返回，需要在 T06 按契约拒绝非证据引用。

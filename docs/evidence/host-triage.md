@@ -92,5 +92,16 @@ triage-agent/0.1.0 triage-20261209160524002-f78afa4e call-1e980a8e-... 200
 
 - 会话归属依赖 logind 注册或 audit session；两者都缺时保持 `insufficient`，不硬归因。
 - 命令类之外的资产级目标不可从证据推断；报告建议人工核对。
-- T08 的主机应急评测（`--workflow host-triage`、H01–H06）与 REAL-02 仍需在 T08 补齐。
+- T08 的主机应急评测（`--workflow host-triage`、H01–H06）与 REAL-02 已由 T08 补齐，见 [evaluation.md](evaluation.md)。
 - 演练账户与 sudoers 临时文件已在采集后清理。
+
+## 2026-12-10 模型研判增强（M01）
+
+本文件主体记录的是 M01 之前的“补证规划 + 规则判定”闭环；M01 后每案在取证结束、规则落库之后增加一次
+**结构化研判**：模型输出时间线解释、会话归属置信度、假设与反证、影响边界、建议、`proposed_verdict`
+和 `verdict_alignment`。代码校验证据引用、影响级别与判定一致性，最终 verdict 与案件状态仍由代码决定；
+研判失败只写入 `analysis_error`，不改变已提交结果。
+
+云端真实案件 `IR-LIVE-20261209-01` revision 6 已验证：`verdict=insufficient`、`analysis_error=null`、
+`proposed_verdict=insufficient`、`verdict_alignment.agrees=true`。契约见 `docs/contracts.md` §5–§6 与
+`schemas/triage-analysis.schema.json`；完整现状见 `docs/development-status.md`。
