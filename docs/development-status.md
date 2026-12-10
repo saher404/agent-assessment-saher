@@ -2,7 +2,7 @@
 
 > 给下一位接手的大模型/开发者。先读本文件，再读 `AGENTS.md`、`docs/progress.md`、`docs/superpowers/plans/2026-12-08-implementation.md`。
 > 新会话交接时，可直接把 [`docs/handoff-prompt.md`](handoff-prompt.md) 的整段提示词作为第一条消息。
-> 写作时 HEAD：`296f41f`；本文档同步提交后以 `git log -1` 为准。`origin/main` 当前在 `296f41f`，本文档提交待推送。
+> 写作时 HEAD：`296f41f`；其后有文档同步提交，当前 HEAD 与 `origin/main` 位置以 `git log -1` / `git log --oneline origin/main -2` 为准。
 
 ## 1. 一句话状态
 
