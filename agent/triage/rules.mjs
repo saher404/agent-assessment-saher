@@ -166,9 +166,76 @@ function timelineOf(facts) {
     account_ref: fact.account_ref ?? null,
     session_ref: fact.session_ref ?? null,
     audit_session_ref: fact.audit_session_ref ?? null,
+    source_ref: fact.source_ref ?? null,
+    source_scope: fact.source_scope ?? null,
     command_class: fact.command_class ?? null,
     evidence_ref: fact.ref,
   }));
+}
+
+function scopeCounts(logins) {
+  const counts = { loopback: 0, private: 0, public: 0, unknown: 0 };
+  for (const login of logins) {
+    const scope = login.source_scope && counts[login.source_scope] !== undefined ? login.source_scope : "unknown";
+    counts[scope] += 1;
+  }
+  return counts;
+}
+
+function failedThenSuccess(logins, windowSeconds = 600) {
+  const sorted = [...logins].sort((left, right) => left.observed_at.localeCompare(right.observed_at));
+  const failures = [];
+  for (const login of sorted) {
+    if (login.result === "failure") {
+      failures.push(login);
+      continue;
+    }
+    if (login.result !== "success") continue;
+    const successAt = Date.parse(login.observed_at);
+    const recent = failures.filter((failure) => {
+      const delta = successAt - Date.parse(failure.observed_at);
+      if (delta < 0 || delta > windowSeconds * 1000) return false;
+      if (failure.account_ref && login.account_ref && failure.account_ref !== login.account_ref) return false;
+      return true;
+    });
+    if (recent.length >= 3) {
+      return {
+        detected: true,
+        failures: recent.length,
+        success_at: login.observed_at,
+        account_ref: login.account_ref ?? null,
+        window_seconds: windowSeconds,
+      };
+    }
+  }
+  return { detected: false, failures: 0, success_at: null, account_ref: null, window_seconds: windowSeconds };
+}
+
+function baselineOf(account, loginHistory, windowStart) {
+  if (!loginHistory?.available) {
+    return { status: "unavailable", hits: 0, days: 0, clusters: 0 };
+  }
+  const entries = (loginHistory.entries ?? []).filter(
+    (entry) => entry.account_ref === account && entry.observed_at < windowStart
+  );
+  if (entries.length === 0) return { status: "new", hits: 0, days: 0, clusters: 0 };
+  const days = new Set(entries.map((entry) => entry.observed_at.slice(0, 10))).size;
+  const clusters = new Set(entries.map((entry) => entry.source_ref || "unknown")).size;
+  const status = entries.length >= 3 && days >= 2 && clusters <= 2 ? "stable" : "candidate";
+  return { status, hits: entries.length, days, clusters };
+}
+
+function loginBaselineOf(successfulLogins, loginHistory, windowStart) {
+  const accounts = [...new Set(successfulLogins.map((login) => login.account_ref ?? "unknown"))].map(
+    (account) => ({ account_ref: account, ...baselineOf(account, loginHistory, windowStart) })
+  );
+  let status = "unavailable";
+  if (loginHistory?.available && accounts.length > 0) {
+    if (accounts.some((item) => item.status === "new")) status = "new";
+    else if (accounts.some((item) => item.status === "candidate")) status = "candidate";
+    else status = "stable";
+  }
+  return { status, accounts };
 }
 
 function impactOf(pairs, reason) {
@@ -184,7 +251,7 @@ function impactOf(pairs, reason) {
   }));
 }
 
-export function evaluateTriage({ caseDocument, packages = {}, rules }) {
+export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistory = { available: false, entries: [] } }) {
   if (!caseDocument || typeof caseDocument.case_id !== "string") {
     throw new TriageRulesError("缺少案件元数据");
   }
@@ -215,6 +282,15 @@ export function evaluateTriage({ caseDocument, packages = {}, rules }) {
   const logins = facts.filter((fact) => fact.event_type === "ssh_login");
   const successfulLogins = logins.filter((fact) => fact.result === "success");
   const failedLogins = logins.filter((fact) => fact.result === "failure");
+  const signals = {
+    source_scopes: scopeCounts(successfulLogins),
+    failed_then_success: failedThenSuccess(logins),
+    login_baseline: loginBaselineOf(
+      successfulLogins,
+      loginHistory,
+      caseDocument.window?.start ?? ""
+    ),
+  };
   const completedActions = facts.filter(
     (fact) => fact.event_type === "privilege_action" && fact.result === "success"
   );
@@ -448,6 +524,7 @@ export function evaluateTriage({ caseDocument, packages = {}, rules }) {
       grants: grants.length,
       denials: denials.length,
     },
+    signals,
     coverage,
     clock,
     impact_scope: impactOf(impactPairs, verdict),

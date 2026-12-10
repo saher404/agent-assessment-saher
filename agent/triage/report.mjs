@@ -121,6 +121,7 @@ export function buildTriageReport({
     denied_action_count: evaluation.actions.denied,
     grant_count: evaluation.authorizations.grants,
     denial_count: evaluation.authorizations.denials,
+    signals: evaluation.signals,
     coverage: evaluation.coverage,
     clock: evaluation.clock,
     impact_scope: evaluation.impact_scope,

@@ -74,6 +74,7 @@ class TriageCollectorTests(unittest.TestCase):
             self.assertEqual(sorted(auth["events"][0]["sources"]), ["auth_log", "journal"])
             self.assertEqual(auth["events"][0]["event_type"], "ssh_login")
             self.assertEqual(auth["events"][0]["result"], "success")
+            self.assertEqual(auth["events"][0]["source_scope"], "public")
             self.assertEqual(activity["event_count"], 3)
             self.assertEqual(maintenance["event_count"], 1)
             self.assertEqual(auth["coverage_detail"]["status"], "complete")
@@ -256,6 +257,16 @@ class TriageCollectorTests(unittest.TestCase):
             maintenance = read_package(root, "IR-LAB-AUTH-0001", 1, "maintenance")
             results = sorted(event["result"] for event in maintenance["events"])
             self.assertEqual(results, ["failure", "success"])
+
+    def test_source_scope_classification(self):
+        from collector.triage_sources import source_scope
+
+        self.assertEqual(source_scope("198.51.100.10"), "public")
+        self.assertEqual(source_scope("10.1.2.3"), "private")
+        self.assertEqual(source_scope("172.20.3.4"), "private")
+        self.assertEqual(source_scope("127.0.0.1"), "loopback")
+        self.assertEqual(source_scope("::1"), "loopback")
+        self.assertEqual(source_scope("not-an-ip"), "unknown")
 
     def test_labels_stay_outside_evidence(self):
         labels = json.loads((FIXTURES / "simulated-compromise" / "labels.json").read_text(encoding="utf-8"))

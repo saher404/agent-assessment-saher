@@ -42,3 +42,4 @@
 | IR-T3 应急研判 | 11+6 用例通过；IR01–IR04 四类结论、证据引用校验、状态/人工确认/重开 | [ir-t3-triage-rules.md](ir-t3-triage-rules.md) |
 | IR-T4 双工作流 | 7 用例通过；真实案件 explained（3 RPC/2 模型）、空闲、人工动作、基线回归与并发 | [host-triage.md](host-triage.md)、[host-triage-report.json](host-triage-report.json) |
 | T09 边界与恢复 | `verify.sh` 通过；四类故障注入与恢复；整机重启后自然 cron、旧状态保留、token 隔离 | [access.md](access.md)、[recovery.md](recovery.md) |
+| 知识依据 | 外部 107 条登录类告警 + 7 份应急报告提炼；来源范围/登录基线/失败后成功信号已入代码与报告 | [login-attribution.md](../../knowledge/login-attribution.md)、[incident-patterns.md](../../knowledge/incident-patterns.md) |

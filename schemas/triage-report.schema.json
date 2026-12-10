@@ -210,6 +210,31 @@
                 "pattern": "^/events/[0-9]+$"
               }
             }
+          },
+          "source_ref": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_scope": {
+            "oneOf": [
+              {
+                "enum": [
+                  "loopback",
+                  "private",
+                  "public",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }
@@ -845,6 +870,146 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      }
+    },
+    "signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_scopes",
+        "failed_then_success",
+        "login_baseline"
+      ],
+      "properties": {
+        "source_scopes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "loopback",
+            "private",
+            "public",
+            "unknown"
+          ],
+          "properties": {
+            "loopback": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "private": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "public": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "failed_then_success": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "detected",
+            "failures",
+            "success_at",
+            "account_ref",
+            "window_seconds"
+          ],
+          "properties": {
+            "detected": {
+              "type": "boolean"
+            },
+            "failures": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "success_at": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "account_ref": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "window_seconds": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "login_baseline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "accounts"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "stable",
+                "candidate",
+                "new",
+                "unavailable"
+              ]
+            },
+            "accounts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "account_ref",
+                  "status",
+                  "hits",
+                  "days",
+                  "clusters"
+                ],
+                "properties": {
+                  "account_ref": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "stable",
+                      "candidate",
+                      "new",
+                      "unavailable"
+                    ]
+                  },
+                  "hits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "clusters": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           }
         }
       }

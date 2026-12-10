@@ -374,6 +374,33 @@ export class TriageStore {
       .map((row) => ({ ...row, report: parseJson(row.report_json) }));
   }
 
+  listAllReports({ hostId, limit = 1000 }) {
+    return this.db
+      .prepare("SELECT * FROM triage_reports WHERE host_id = ? ORDER BY created_at ASC, revision ASC LIMIT ?")
+      .all(hostId, limit)
+      .map((row) => ({ ...row, report: parseJson(row.report_json) }));
+  }
+
+  // 登录基线：从已提交报告的时间线提取历史成功登录（不含当前案件）。
+  priorLoginObservations({ hostId, before }) {
+    const reports = this.listAllReports({ hostId });
+    const entries = [];
+    const seen = new Set();
+    for (const row of reports) {
+      for (const item of row.report?.timeline ?? []) {
+        if (item.event_type !== "ssh_login" || item.result !== "success") continue;
+        if (!item.observed_at || (before && item.observed_at >= before)) continue;
+        const account = item.account_ref ?? "unknown";
+        const source = item.source_ref ?? null;
+        const key = `${item.observed_at}|${account}|${source ?? ""}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        entries.push({ account_ref: account, source_ref: source, observed_at: item.observed_at });
+      }
+    }
+    return { available: reports.length > 0, entries };
+  }
+
   getCaseState({ hostId, caseId }) {
     return (
       this.db

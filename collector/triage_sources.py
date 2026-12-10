@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -61,6 +62,29 @@ def redact_ip(address: str) -> str:
     return f"src-{sha8(address)}"
 
 
+def source_scope(address: str) -> str:
+    """来源范围：只保留枚举，不保留原始地址。"""
+    try:
+        parsed = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return "unknown"
+    if parsed.is_loopback:
+        return "loopback"
+    # 显式列私网/链路本地，避免把 TEST-NET 等文档网段误判为私网。
+    private_networks = (
+        ipaddress.ip_network("10.0.0.0/8"),
+        ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"),
+        ipaddress.ip_network("169.254.0.0/16"),
+        ipaddress.ip_network("100.64.0.0/10"),
+        ipaddress.ip_network("fc00::/7"),
+        ipaddress.ip_network("fe80::/10"),
+    )
+    if any(parsed in network for network in private_networks if network.version == parsed.version):
+        return "private"
+    return "public"
+
+
 def normalize_account(value: Optional[str]) -> Optional[str]:
     if not value:
         return None
@@ -91,6 +115,7 @@ def _event(
     session: Optional[str] = None,
     audit_session: Optional[str] = None,
     source_ref: Optional[str] = None,
+    scope: Optional[str] = None,
     command: Optional[str] = None,
 ) -> Dict[str, Any]:
     return {
@@ -105,6 +130,7 @@ def _event(
         "session_ref": session,
         "audit_session_ref": audit_session,
         "source_ref": source_ref,
+        "source_scope": scope,
         "command_class": command,
     }
 
@@ -140,6 +166,7 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                 session=session,
                 audit_session=audit_ref,
                 source_ref=redact_ip(match.group(4)),
+                scope=source_scope(match.group(4)),
             )
         )
         return events
@@ -157,6 +184,7 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                 account=invalid.group(1) or None,
                 session=None,
                 source_ref=redact_ip(invalid.group(2)),
+                scope=source_scope(invalid.group(2)),
             )
         )
         return events
@@ -174,6 +202,7 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
                 account=closed.group(1) or None,
                 session=None,
                 source_ref=redact_ip(closed.group(2)),
+                scope=source_scope(closed.group(2)),
             )
         )
         return events
@@ -297,6 +326,7 @@ def parse_auth_log_line(
                 account=sshd.group(3) or None,
                 session=session,
                 source_ref=redact_ip(sshd.group(4)),
+                scope=source_scope(sshd.group(4)),
             )
         )
         return events
@@ -314,6 +344,7 @@ def parse_auth_log_line(
                 account=invalid.group(1) or None,
                 session=None,
                 source_ref=redact_ip(invalid.group(2)),
+                scope=source_scope(invalid.group(2)),
             )
         )
         return events
@@ -331,6 +362,7 @@ def parse_auth_log_line(
                 account=closed.group(1) or None,
                 session=None,
                 source_ref=redact_ip(closed.group(2)),
+                scope=source_scope(closed.group(2)),
             )
         )
         return events

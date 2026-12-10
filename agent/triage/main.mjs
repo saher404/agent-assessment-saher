@@ -83,6 +83,10 @@ export async function runCase({
   const modelCalls = [];
   const packages = {};
   const caseDocument = caseDocumentOf(summary, hostId);
+  const loginHistory = store.priorLoginObservations({
+    hostId,
+    before: summary.window?.start ?? "",
+  });
 
   try {
     const auth = await gateway.getCaseEvidence({
@@ -94,7 +98,7 @@ export async function runCase({
     packages.auth = { document: auth.document, sha256: auth.sha256 };
     rpcCalls.push(auth.call);
 
-    let evaluation = evaluateTriage({ caseDocument, packages, rules });
+    let evaluation = evaluateTriage({ caseDocument, packages, rules, loginHistory });
     let lastPlan = null;
     let lastCall = null;
     let supplements = 0;
@@ -131,7 +135,7 @@ export async function runCase({
       packages[group] = { document: fetched.document, sha256: fetched.sha256 };
       rpcCalls.push(fetched.call);
       supplements += 1;
-      evaluation = evaluateTriage({ caseDocument, packages, rules });
+      evaluation = evaluateTriage({ caseDocument, packages, rules, loginHistory });
     }
 
     const report = buildTriageReport({

@@ -160,6 +160,10 @@ test("单案：auth → 模型补证 activity/maintenance → explained 报告",
     assert.equal(first.model_calls, 2);
     assert.equal(first.supplement_rpc, 2);
     assert.equal(store.getCursor(HOST).last_publish_seq, 1);
+    const history = store.priorLoginObservations({ hostId: HOST, before: "2026-12-09T02:00:00Z" });
+    assert.equal(history.available, true);
+    assert.equal(history.entries.length, 1);
+    assert.equal(history.entries[0].account_ref, "triage-demo");
     const stored = store.getReport({
       hostId: HOST,
       caseId: CASE_ID,

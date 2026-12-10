@@ -208,6 +208,8 @@ test("报告生成：schema 校验、引用可解析、JSON/Markdown 落盘", ()
     rpcCalls: [{ call_id: "call-1", method: "triage.v1.TriageService/GetCaseEvidence", status: 200 }],
   });
   assert.equal(report.verdict, "explained");
+  assert.equal(report.signals.login_baseline.status, "unavailable");
+  assert.equal(report.signals.source_scopes.public, 1);
   assert.equal(report.report_id, `tr-${CASE_ID}-1-${evaluation.rules_version}`);
   assert.ok(loadReportSchema());
   assert.ok(renderTriageMarkdown(report).includes("应急案件报告"));
@@ -262,6 +264,62 @@ test("证据不足报告：缺口中的空引用可通过 schema 校验", () => 
   });
   assert.equal(report.verdict, "insufficient");
   assert.ok(report.gaps.some((gap) => gap.evidence_ref === null));
+});
+
+test("登录基线：unavailable / new / candidate / stable", () => {
+  const packages = loadPackages();
+  const base = { caseDocument: CASE, packages, rules: RULES };
+  const unavailable = evaluateTriage(base);
+  assert.equal(unavailable.signals.login_baseline.status, "unavailable");
+
+  const entries = [
+    { account_ref: "triage-demo", source_ref: "src-a", observed_at: "2026-12-07T10:00:00Z" },
+    { account_ref: "triage-demo", source_ref: "src-a", observed_at: "2026-12-08T10:00:00Z" },
+    { account_ref: "triage-demo", source_ref: "src-a", observed_at: "2026-12-09T00:30:00Z" },
+  ];
+  const stable = evaluateTriage({ ...base, loginHistory: { available: true, entries } });
+  assert.equal(stable.signals.login_baseline.status, "stable");
+  assert.equal(stable.signals.login_baseline.accounts[0].days, 3);
+
+  const candidate = evaluateTriage({
+    ...base,
+    loginHistory: { available: true, entries: entries.slice(0, 2) },
+  });
+  assert.equal(candidate.signals.login_baseline.status, "candidate");
+
+  const fresh = evaluateTriage({
+    ...base,
+    loginHistory: { available: true, entries: [] },
+  });
+  assert.equal(fresh.signals.login_baseline.status, "new");
+});
+
+test("失败后成功：10 分钟内 3 次失败后成功触发放大器", () => {
+  const packages = loadPackages();
+  const auth = packages.auth.document;
+  const failures = ["2026-12-09T01:00:00Z", "2026-12-09T01:00:01Z", "2026-12-09T01:00:02Z"].map(
+    (observed, index) => ({
+      event_id: `evt-failed-${index}`,
+      host_id: "lab-a",
+      observed_at: observed,
+      source: "journal",
+      sources: ["journal"],
+      event_type: "ssh_login",
+      result: "failure",
+      account_ref: "triage-demo",
+      session_ref: null,
+      audit_session_ref: null,
+      source_ref: "src-aaaaaaaa",
+      source_scope: "public",
+      command_class: null,
+      evidence_id: auth.package_id,
+    })
+  );
+  auth.events = [...failures, ...auth.events];
+  const result = evaluateTriage({ caseDocument: CASE, packages, rules: RULES });
+  assert.equal(result.signals.failed_then_success.detected, true);
+  assert.equal(result.signals.failed_then_success.failures, 3);
+  assert.equal(result.signals.source_scopes.public, 1);
 });
 
 test("编造证据引用不能写入报告", () => {

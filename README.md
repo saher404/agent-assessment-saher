@@ -227,6 +227,21 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 
 业务参数（资产策略、规则、主机白名单）进版本控制；凭据、真实数据卷、未脱敏快照留在仓库外。
 
+## 经验来源与数据依据
+
+规则和判据不只来自公开资料，部分来自真实运营数据的提炼（已脱敏、不含客户信息）：
+
+- [knowledge/login-attribution.md](knowledge/login-attribution.md)：某企业 30 天 7739 条告警中 107 条口令/登录类告警的
+  逐条判定分布（漏扫 34、批量业务 24、管理面默认口令 16、互联网弱口令 13、误命中 7 ……），
+  以及来源归属纪律、登录基线阈值（≥3 次且跨 ≥2 天、簇 ≤2）和十条禁令；
+- [knowledge/incident-patterns.md](knowledge/incident-patterns.md)：7 份真实应急报告提炼的检测信号层级、
+  驻留时间、影响边界（尝试逃逸 ≠ 已逃逸、上传 ≠ 已执行、枚举 ≠ 已泄露）与证据缺口；
+- [knowledge/cases.md](knowledge/cases.md)：基线判据的误判边界，以及上述数据的适用范围。
+
+代码消费点：`collector/triage_sources.py` 的 `source_scope`、`agent/triage/rules.mjs` 的
+`signals.source_scopes` / `signals.failed_then_success` / `signals.login_baseline`。
+这些数字是单一环境、单一时段的实测，不作为行业统计外推；Web/API 字段不适用于主机 SSH 证据。
+
 ## 当前状态与下一步
 
 | 范围 | 状态 |
