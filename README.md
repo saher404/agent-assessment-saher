@@ -276,6 +276,7 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 
 逐项证据与命令见 [`docs/progress.md`](docs/progress.md)、[`docs/evidence/index.md`](docs/evidence/index.md)；
 交接现状、环境、已验证范围与剩余工作见 [`docs/development-status.md`](docs/development-status.md)；
+新会话交接可直接使用 [`docs/handoff-prompt.md`](docs/handoff-prompt.md)；
 契约见 [`docs/contracts.md`](docs/contracts.md) 与 [`docs/host-triage.md`](docs/host-triage.md)。
 
 ## 边界与限制
