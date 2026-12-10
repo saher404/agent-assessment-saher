@@ -3,8 +3,9 @@
 面向安全运营值班的 Agent：一边盯住容器管理端口的对外发布偏差与整改进度，一边围绕一条主机登录线索
 登记案件、采集证据并给出可核实的研判与处置建议。
 
-仓库当前处于开发中：**基线闭环已端到端跑通**；**主机应急已完成证据采集（IR-T1）与只读服务发布（IR-T2）**，
-研判/报告（IR-T3）与第二个执行角色（IR-T4）尚未实现。
+交付状态：**基线与主机应急两条工作流均已端到端跑通**，T00–T09 与 IR-T1–IR-T4 已验证；
+知识沉淀（K01）、契约式提示词（P01）与两段式研判（M01）已完成。剩余 **T10**：考官接入、
+干净检出复现、复盘与最终扫描。
 
 ## 功能概览
 
@@ -34,7 +35,7 @@
   人工确认项与下一步处置建议。模型分两段：选择补证组 + 基于事实做结构化研判（时间线解释、
   会话归属置信度、假设与反证、影响边界、建议）；报告同时展示代码判定与模型研判，事实与引用由代码校验；
   报告按 `(host, case, revision, rules_version)` 去重，人工确认/重开单独留痕，旧版报告可复查；
-- 尚未实现：T09/T10（重启/故障恢复、权限与交接）。
+- 重启与故障恢复（T09）已验证；考官 SSH 接入、干净检出与交接属 T10。
 - **运行形态**：项目中并列注册 `baseline-scanner` 与 `host-triage` 两个角色，各自绑定只读 capset、
   独立状态卷与调度；两者同时触发互不阻塞。
 
@@ -127,11 +128,36 @@ docker exec -w /data/work agent-compose agent-compose config --quiet
 docker exec -w /data/work agent-compose agent-compose up
 
 # 4) 构建业务 Guest 镜像（代码/规则/schema 变更后）
-docker build -f deploy/Guest.Dockerfile -t baseline-guest:t07 .
+docker build -f deploy/Guest.Dockerfile -t baseline-guest:t08 .
 ```
 
 基线采集器安装与定时器见 [`deploy/README.md`](deploy/README.md)；版本与实测参数见
 [`deploy/versions.md`](deploy/versions.md)。
+
+## 考官登录（SSH）
+
+考官验收走公钥 SSH 入口；Workbench CLI 只用于开发连接。以下为 2026-12-10 在实例上核对的值：
+
+| 项 | 值 |
+|---|---|
+| 登录地址 | `120.26.184.224` |
+| 用户名 | `root` |
+| 端口 | `22` |
+| 主机密钥指纹（ED25519） | `SHA256:MKs9wvgPmaJzs4S076D49o5M9JiGv7Ia7GxMw90MFqM` |
+| 主机密钥指纹（RSA，备用） | `SHA256:OqZ4oHFiNCvNpjxVPMMk4ooHo18C0YFcxPpZsPfYSxE` |
+| 认证方式 | 仅公钥（口令认证关闭） |
+| 开放时段 | 与考官约定；实例常驻运行 |
+
+```bash
+# 首次连接前核对主机指纹
+ssh-keyscan -p 22 120.26.184.224 | ssh-keygen -lf -
+
+# 登录（私钥由考官保管）
+ssh -p 22 -i <考官私钥> root@120.26.184.224
+```
+
+接入状态（T10 进行中）：考官公钥加入 `/root/.ssh/authorized_keys`、安全组仅放行考官来源的
+22/TCP，属 T10 接入步骤；完成前该入口只对已登记密钥开放。
 
 ## 使用
 
@@ -207,7 +233,7 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
   -e TRIAGE_URL=http://octobus:9000 -e TRIAGE_HOST=lab-a \
   -e TRIAGE_CASE=IR-DRILL-20261209-01 -e TRIAGE_REVISION=4 -e TRIAGE_GROUP=auth \
   -e BASELINE_CAPSET_TOKEN -e TRIAGE_CAPSET_TOKEN -e TRIAGE_ACCEPTANCE_TOKEN \
-  baseline-guest:t07 /probe.mjs
+  baseline-guest:t08 /probe.mjs
 ```
 
 `ListCases` 用 `publish_seq` 游标递增拉取；`GetCaseEvidence` 必须带正整数 `revision` 与
@@ -272,7 +298,7 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 | K01 | 已完成：外部真实案例知识沉淀 + 来源范围/登录基线/失败后成功信号 |
 | P01 | 已完成：四份契约式提示词（规划 + 研判）与提示词契约测试 |
 | M01 | 已完成：两段式模型研判（建议结论、假设、影响、建议），代码判定保持权威 |
-| T10 | 待做：考官接入、干净检出复现与交接 |
+| T10 | 进行中：README 已更新；待考官公钥/安全组、复盘、干净检出、最终扫描与推送 |
 
 逐项证据与命令见 [`docs/progress.md`](docs/progress.md)、[`docs/evidence/index.md`](docs/evidence/index.md)；
 交接现状、环境、已验证范围与剩余工作见 [`docs/development-status.md`](docs/development-status.md)；
