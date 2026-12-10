@@ -41,3 +41,4 @@
 | IR-T2 应急服务 | 12 用例通过；两套 capset 方法面隔离、双向交叉拒绝、真实案件 rev4 读取与审计关联 | [ir-t2-triage-service.md](ir-t2-triage-service.md) |
 | IR-T3 应急研判 | 11+6 用例通过；IR01–IR04 四类结论、证据引用校验、状态/人工确认/重开 | [ir-t3-triage-rules.md](ir-t3-triage-rules.md) |
 | IR-T4 双工作流 | 7 用例通过；真实案件 explained（3 RPC/2 模型）、空闲、人工动作、基线回归与并发 | [host-triage.md](host-triage.md)、[host-triage-report.json](host-triage-report.json) |
+| T09 边界与恢复 | `verify.sh` 通过；四类故障注入与恢复；整机重启后自然 cron、旧状态保留、token 隔离 | [access.md](access.md)、[recovery.md](recovery.md) |

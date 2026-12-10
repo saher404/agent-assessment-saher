@@ -237,7 +237,8 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 | 应急 IR-T2 | 已验证：只读服务、双 capset 隔离、真实调用与审计关联 |
 | 应急 IR-T3 | 已验证：会话关联、`IR01–IR04`、报告与人工确认/重开 |
 | 应急 IR-T4 | 已验证：`host-triage` 轮询、真实模型补证、人工确认/重开、双角色并发 |
-| T09/T10 | 待做：重启/故障恢复、权限与交接 |
+| T09 | 已验证：访问边界、故障注入与整机重启（外部探测受工作站代理限制） |
+| T10 | 待做：考官接入、干净检出复现与交接 |
 
 逐项证据与命令见 [`docs/progress.md`](docs/progress.md)、[`docs/evidence/index.md`](docs/evidence/index.md)；
 契约见 [`docs/contracts.md`](docs/contracts.md) 与 [`docs/host-triage.md`](docs/host-triage.md)。

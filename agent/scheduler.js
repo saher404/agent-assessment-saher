@@ -48,6 +48,7 @@ function runScan(context) {
       BASELINE_GATEWAY_URL: "http://octobus:9000",
       BASELINE_TRIGGER: String(context.reason || "cron"),
       ...(context.snapshot_id ? { BASELINE_SNAPSHOT_ID: String(context.snapshot_id) } : {}),
+      ...(context.replay_clock ? { BASELINE_REPLAY_CLOCK: String(context.replay_clock) } : {}),
     },
     sandboxEnv: {
       BASELINE_CAPSET_TOKEN: { value: token, secret: true },
@@ -93,7 +94,13 @@ function main(payload) {
   }
   // 手动指定快照用于回放（T08 的真实案例回归走这条路径）。
   const snapshotId = payload && typeof payload.snapshot_id === "string" ? payload.snapshot_id : null;
-  return runScan({ reason: "manual", payload: payload ?? null, snapshot_id: snapshotId });
+  const replayClock = payload && payload.replay_clock === "wall" ? "wall" : null;
+  return runScan({
+    reason: "manual",
+    payload: payload ?? null,
+    snapshot_id: snapshotId,
+    ...(replayClock ? { replay_clock: replayClock } : {}),
+  });
 }
 
 scheduler.cron(
