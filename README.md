@@ -227,6 +227,19 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 
 业务参数（资产策略、规则、主机白名单）进版本控制；凭据、真实数据卷、未脱敏快照留在仓库外。
 
+## 提示词（模型只做补证规划）
+
+两个角色各有一份系统提示词，模型只输出**严格 JSON**，且输出会经过 schema、动作白名单与证据子集校验：
+
+| 角色 | 提示词 | 输出契约 |
+|---|---|---|
+| 基线巡检 | [agent/prompts/triage.md](agent/prompts/triage.md) | `action / reason / evidence_ids / missing`，动作限于 `summarize / read_previous / read_change / human_review` |
+| 主机应急 | [agent/triage/prompts/triage.md](agent/triage/prompts/triage.md) | `action / reason / evidence_refs / missing`，动作限于 `read_activity / read_maintenance / summarize / human_review` |
+
+提示词包含：输入字段表、输出字段/类型/长度约束、动作选择顺序、禁止事项、正反示例与输出前自检。
+代码侧的契约在 `schemas/model-plan.schema.json` 与 `schemas/triage-plan.schema.json`；
+`tests/prompt-contract.test.mjs` 会校验两份提示词覆盖 schema 中的动作与字段，防止文档与代码漂移。
+
 ## 经验来源与数据依据
 
 规则和判据不只来自公开资料，部分来自真实运营数据的提炼（已脱敏、不含客户信息）：
