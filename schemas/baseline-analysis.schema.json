@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:baseline:schema:analysis:v1",
+  "title": "基线巡检的模型研判",
+  "description": "模型只基于代码给出的事实做解释、风险分析与处置建议；不改变规则判定与生命周期。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "priority",
+    "confidence",
+    "findings",
+    "cross_finding_notes",
+    "next_steps",
+    "limitations"
+  ],
+  "properties": {
+    "summary": { "type": "string", "minLength": 20, "maxLength": 1500 },
+    "priority": { "enum": ["P0", "P1", "P2", "none"] },
+    "confidence": { "enum": ["high", "medium", "low"] },
+    "findings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_key",
+          "exposure",
+          "analysis",
+          "business_impact",
+          "false_positive_risk",
+          "recommended_action",
+          "evidence_ids"
+        ],
+        "properties": {
+          "asset_key": { "type": "string", "minLength": 1 },
+          "exposure": {
+            "enum": ["confirmed_out_of_policy", "possible_out_of_policy", "compliant", "indeterminate"]
+          },
+          "analysis": { "type": "string", "minLength": 20, "maxLength": 800 },
+          "business_impact": { "type": "string", "minLength": 10, "maxLength": 500 },
+          "false_positive_risk": { "enum": ["low", "medium", "high"] },
+          "recommended_action": { "type": "string", "minLength": 10, "maxLength": 500 },
+          "evidence_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "cross_finding_notes": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+    "next_steps": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+    "limitations": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 500 } }
+  }
+}

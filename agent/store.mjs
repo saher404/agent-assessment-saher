@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 
 const MIGRATION_SQL = readFileSync(new URL("./migrations/001.sql", import.meta.url), "utf8");
+const MIGRATION_SQL_2 = readFileSync(new URL("./migrations/002.sql", import.meta.url), "utf8");
 
 export function nowIso(date = new Date()) {
   return date.toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -18,6 +19,14 @@ export function nowIso(date = new Date()) {
 
 function shortHash(...parts) {
   return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
+}
+
+function parseJsonOr(value, fallback) {
+  try {
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export class Store {
@@ -34,11 +43,29 @@ export class Store {
       "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);"
     );
     const applied = this.db.prepare("SELECT version FROM schema_migrations WHERE version = 1").get();
-    if (applied) return;
+    if (applied) {
+      this.#migrateAnalysis();
+      return;
+    }
     this.db.exec("BEGIN IMMEDIATE");
     try {
       this.db.exec(MIGRATION_SQL);
       this.db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (1, ?)").run(nowIso());
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+    this.#migrateAnalysis();
+  }
+
+  #migrateAnalysis() {
+    const applied = this.db.prepare("SELECT version FROM schema_migrations WHERE version = 2").get();
+    if (applied) return;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db.exec(MIGRATION_SQL_2);
+      this.db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?)").run(nowIso());
       this.db.exec("COMMIT");
     } catch (error) {
       this.db.exec("ROLLBACK");
@@ -307,6 +334,59 @@ export class Store {
   }
 
   // ---------------------------------------------------------------- 查询
+
+  // 模型研判与尝试关联：分析失败不影响已提交的规则结论。
+  recordAnalysis({ attemptId, analysis = null, errorClass = null, message = null, modelCall = null, now = nowIso() }) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db
+        .prepare(
+          `INSERT OR REPLACE INTO attempt_analysis
+             (attempt_id, analysis_json, error_class, message, created_at)
+           VALUES (?, ?, ?, ?, ?)`
+        )
+        .run(
+          attemptId,
+          analysis === null ? null : JSON.stringify(analysis),
+          errorClass ?? null,
+          message ?? null,
+          now
+        );
+      if (modelCall) {
+        this.db
+          .prepare(
+            `INSERT OR REPLACE INTO model_calls
+               (call_id, attempt_id, model, response_id, outcome, error_class, usage_json, started_at, finished_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            modelCall.call_id,
+            attemptId,
+            modelCall.model ?? null,
+            modelCall.response_id ?? null,
+            modelCall.outcome ?? "ok",
+            modelCall.error_class ?? null,
+            modelCall.usage === undefined || modelCall.usage === null ? null : JSON.stringify(modelCall.usage),
+            modelCall.started_at ?? null,
+            modelCall.finished_at ?? null
+          );
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  getAnalysis(attemptId) {
+    const row = this.db.prepare("SELECT * FROM attempt_analysis WHERE attempt_id = ?").get(attemptId);
+    if (!row) return null;
+    return {
+      analysis: row.analysis_json ? parseJsonOr(row.analysis_json, null) : null,
+      error_class: row.error_class,
+      message: row.message,
+    };
+  }
 
   // 不完整运行（网关/模型失败）只记录诊断信息，不触碰发现与水位。
   recordDiagnostics({ attemptId, rpcCalls = [], modelCalls = [] }) {

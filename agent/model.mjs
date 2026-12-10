@@ -151,6 +151,122 @@ export function loadPlanSchema(schema) {
   return schema;
 }
 
+export function loadAnalysisSchema(schema) {
+  assertSchema(schema);
+  return schema;
+}
+
+function callRecord(result) {
+  return {
+    call_id: result.callId,
+    model: result.model,
+    response_id: result.responseId,
+    finish_reason: result.finishReason,
+    started_at: result.startedAt,
+    finished_at: result.finishedAt,
+    outcome: "ok",
+    error_class: null,
+    usage: result.usage ?? null,
+  };
+}
+
+function parsePlanText(result, label) {
+  const rawText = result.text ?? "";
+  try {
+    return JSON.parse(stripCodeFence(rawText));
+  } catch {
+    throw new ModelError("invalid_output", `${label}不是合法 JSON`, {
+      callId: result.callId,
+      model: result.model,
+      responseId: result.responseId,
+      text: rawText.slice(0, 300),
+      startedAt: result.startedAt,
+      finishedAt: result.finishedAt,
+    });
+  }
+}
+
+function assertAnalysisConsistency(analysis, context) {
+  const expected = new Set(context.checks.map((check) => check.asset_key));
+  const seen = new Set();
+  for (const finding of analysis.findings) {
+    if (!expected.has(finding.asset_key)) {
+      throw new ModelError("invalid_output", `模型分析了未提供的资产: ${finding.asset_key}`, {});
+    }
+    if (seen.has(finding.asset_key)) {
+      throw new ModelError("invalid_output", `模型重复分析资产: ${finding.asset_key}`, {});
+    }
+    seen.add(finding.asset_key);
+    const verdict = context.checks.find((check) => check.asset_key === finding.asset_key).verdict;
+    const allowed = {
+      VIOLATION: new Set(["confirmed_out_of_policy", "possible_out_of_policy"]),
+      REVIEW: new Set(["possible_out_of_policy", "indeterminate"]),
+      PASS: new Set(["compliant", "indeterminate"]),
+    }[verdict];
+    if (!allowed || !allowed.has(finding.exposure)) {
+      throw new ModelError(
+        "invalid_output",
+        `模型结论与规则判定不一致: ${finding.asset_key} ${verdict} -> ${finding.exposure}`,
+        {}
+      );
+    }
+    for (const evidenceId of finding.evidence_ids) {
+      if (!context.evidence_ids.includes(evidenceId)) {
+        throw new ModelError("fabricated_evidence", `模型引用了未提供的证据: ${evidenceId}`, {
+          fabricated: [evidenceId],
+        });
+      }
+    }
+  }
+  if (seen.size !== expected.size) {
+    throw new ModelError("invalid_output", "模型分析未覆盖全部检查项", {
+      missing_assets: [...expected].filter((asset) => !seen.has(asset)),
+    });
+  }
+}
+
+// 研判阶段：模型只基于代码事实写分析，不改变规则判定与生命周期。
+export async function analyzeFindings({ adapter, schema, systemPrompt, context }) {
+  let result;
+  try {
+    result = await adapter.generate(`输入 JSON:\n${JSON.stringify(context, null, 2)}`, {
+      system: systemPrompt,
+    });
+  } catch (error) {
+    if (error instanceof ModelError) throw error;
+    throw new ModelError("unavailable", String(error?.message ?? error), {});
+  }
+  const analysis = parsePlanText(result, "模型研判");
+  try {
+    validate(analysis, schema);
+  } catch (error) {
+    throw new ModelError("invalid_output", `模型研判不符合契约: ${error.message}`, {
+      callId: result.callId,
+      model: result.model,
+      responseId: result.responseId,
+      startedAt: result.startedAt,
+      finishedAt: result.finishedAt,
+    });
+  }
+  try {
+    assertAnalysisConsistency(analysis, context);
+  } catch (error) {
+    if (error instanceof ModelError) {
+      error.details = {
+        ...(error.details ?? {}),
+        callId: result.callId,
+        model: result.model,
+        responseId: result.responseId,
+        startedAt: result.startedAt,
+        finishedAt: result.finishedAt,
+      };
+      throw error;
+    }
+    throw error;
+  }
+  return { analysis, call: callRecord(result) };
+}
+
 // 调用模型并校验输出：动作白名单、证据引用真实存在、结构符合 schema。
 export async function planNextStep({
   adapter,

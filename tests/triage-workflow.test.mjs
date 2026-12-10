@@ -104,6 +104,58 @@ function plan(action, refs) {
   return { plan: { action, reason: "测试", evidence_refs: refs, missing: [] } };
 }
 
+function triageAnalysis(context) {
+  return {
+    summary: "模型研判：基于时间线、覆盖与授权事实给出解释、假设与处置建议。",
+    proposed_verdict: context.code_verdict,
+    priority: context.code_verdict === "confirmed" ? "P0" : "P2",
+    confidence: "medium",
+    session_attribution: [],
+    hypotheses: [
+      {
+        hypothesis: context.code_verdict === "confirmed" ? "unauthorized_access" : "unknown",
+        confidence: "low",
+        supporting_facts: ["输入事实有限"],
+        contradicting_facts: [],
+      },
+    ],
+    impact_assessment: {
+      level: context.code_verdict === "confirmed" ? "confirmed" : "none",
+      scope: "本案窗口",
+      rationale: "仅依据输入事实判断，未发现额外影响。",
+    },
+    gaps: [],
+    recommended_actions: [],
+    verdict_alignment: { agrees: true, comment: "" },
+    limitations: ["仅覆盖案件窗口"],
+  };
+}
+
+function workflowAdapter(items) {
+  const replay = createReplayAdapter(items);
+  let counter = 0;
+  return {
+    name: "replay-with-analysis",
+    async generate(prompt, options = {}) {
+      if (String(options.system ?? "").includes("主机应急 · 模型研判")) {
+        const context = JSON.parse(prompt.replace(/^输入 JSON:\n/, ""));
+        counter += 1;
+        return {
+          callId: `model-analysis-${counter}`,
+          model: "replay-model",
+          responseId: `replay-analysis-${counter}`,
+          text: JSON.stringify(triageAnalysis(context)),
+          finishReason: "completed",
+          usage: { total_tokens: 0 },
+          startedAt: "2026-12-09T02:05:00Z",
+          finishedAt: "2026-12-09T02:05:01Z",
+        };
+      }
+      return replay.generate(prompt, options);
+    },
+  };
+}
+
 async function withStore(fn) {
   const directory = mkdtempSync(path.join(tmpdir(), "triage-wf-"));
   const store = new TriageStore(path.join(directory, "state.db"));
@@ -138,7 +190,7 @@ test("无案件：空闲返回，不调用模型", async () => {
 test("单案：auth → 模型补证 activity/maintenance → explained 报告", async () => {
   await withStore(async ({ store, reportDir }) => {
     const gateway = new FakeGateway({ cases: [SUMMARY] });
-    const adapter = createReplayAdapter([
+    const adapter = workflowAdapter([
       plan("read_maintenance", [PACKAGES.auth.document.package_id]),
       plan("read_activity", [PACKAGES.auth.document.package_id]),
     ]);
@@ -157,7 +209,7 @@ test("单案：auth → 模型补证 activity/maintenance → explained 报告",
     const first = result.results[0];
     assert.equal(first.verdict, "explained");
     assert.equal(first.rpc_calls, 3);
-    assert.equal(first.model_calls, 2);
+    assert.equal(first.model_calls, 3);
     assert.equal(first.supplement_rpc, 2);
     assert.equal(store.getCursor(HOST).last_publish_seq, 1);
     const history = store.priorLoginObservations({ hostId: HOST, before: "2026-12-09T02:00:00Z" });
@@ -178,7 +230,7 @@ test("单案：auth → 模型补证 activity/maintenance → explained 报告",
 test("重复处理同一修订：直接返回已有报告，不再调模型", async () => {
   await withStore(async ({ store, reportDir }) => {
     const gateway = new FakeGateway({ cases: [SUMMARY] });
-    const firstAdapter = createReplayAdapter([
+    const firstAdapter = workflowAdapter([
       plan("read_maintenance", [PACKAGES.auth.document.package_id]),
       plan("read_activity", [PACKAGES.auth.document.package_id]),
     ]);
@@ -216,7 +268,7 @@ test("取证失败：记录失败且不推进游标，重试后成功", async ()
       cases: [SUMMARY],
       failing: new Set([`${CASE_ID}:1:auth`]),
     });
-    const adapter = createReplayAdapter([
+    const adapter = workflowAdapter([
       plan("read_maintenance", [PACKAGES.auth.document.package_id]),
       plan("read_activity", [PACKAGES.auth.document.package_id]),
     ]);
@@ -235,7 +287,7 @@ test("取证失败：记录失败且不推进游标，重试后成功", async ()
     assert.equal(store.listReports({ hostId: HOST, caseId: CASE_ID }).length, 0);
 
     const recovered = new FakeGateway({ cases: [SUMMARY] });
-    const retryAdapter = createReplayAdapter([
+    const retryAdapter = workflowAdapter([
       plan("read_maintenance", [PACKAGES.auth.document.package_id]),
       plan("read_activity", [PACKAGES.auth.document.package_id]),
     ]);
@@ -256,7 +308,7 @@ test("取证失败：记录失败且不推进游标，重试后成功", async ()
 test("模型编造证据：运行失败、报告不落库、游标不前移", async () => {
   await withStore(async ({ store, reportDir }) => {
     const gateway = new FakeGateway({ cases: [SUMMARY] });
-    const adapter = createReplayAdapter([plan("summarize", ["ev-IR-NOT-EXIST-1-auth"])]);
+    const adapter = workflowAdapter([plan("summarize", ["ev-IR-NOT-EXIST-1-auth"])]);
     const result = await runPoll({
       gateway,
       adapter,
@@ -276,7 +328,7 @@ test("模型编造证据：运行失败、报告不落库、游标不前移", as
 test("人工确认/重开留痕", async () => {
   await withStore(async ({ store, reportDir }) => {
     const gateway = new FakeGateway({ cases: [SUMMARY] });
-    const adapter = createReplayAdapter([
+    const adapter = workflowAdapter([
       plan("read_maintenance", [PACKAGES.auth.document.package_id]),
       plan("read_activity", [PACKAGES.auth.document.package_id]),
     ]);

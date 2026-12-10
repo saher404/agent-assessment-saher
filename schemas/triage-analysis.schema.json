@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:triage:schema:analysis:v1",
+  "title": "主机应急的模型研判",
+  "description": "模型只基于代码给出的事实做时间线解释、归属判断、假设与建议；代码判定与案件状态仍是权威。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "priority",
+    "confidence",
+    "session_attribution",
+    "hypotheses",
+    "impact_assessment",
+    "gaps",
+    "recommended_actions",
+    "verdict_alignment",
+    "limitations",
+    "proposed_verdict"
+  ],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 2000
+    },
+    "priority": {
+      "enum": [
+        "P0",
+        "P1",
+        "P2",
+        "none"
+      ]
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "session_attribution": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "account_ref",
+          "attribution_confidence",
+          "rationale",
+          "evidence_refs"
+        ],
+        "properties": {
+          "account_ref": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_ref": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution_confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              "none"
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 800
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "hypotheses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hypothesis",
+          "confidence",
+          "supporting_facts",
+          "contradicting_facts"
+        ],
+        "properties": {
+          "hypothesis": {
+            "enum": [
+              "authorized_maintenance",
+              "unauthorized_access",
+              "benign_explained",
+              "unknown"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "supporting_facts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "contradicting_facts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    },
+    "impact_assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "scope",
+        "rationale"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "none",
+            "suspected",
+            "confirmed"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 800
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "area",
+          "why_it_matters"
+        ],
+        "properties": {
+          "area": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "why_it_matters": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "recommended_actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "priority",
+          "rationale"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "priority": {
+            "enum": [
+              "P0",
+              "P1",
+              "P2"
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "verdict_alignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agrees",
+        "comment"
+      ],
+      "properties": {
+        "agrees": {
+          "type": "boolean"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "proposed_verdict": {
+      "enum": [
+        "explained",
+        "suspected",
+        "confirmed",
+        "insufficient"
+      ]
+    }
+  }
+}

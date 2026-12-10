@@ -7,7 +7,14 @@ import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 
 import { GatewayError, createGateway } from "./gateway.mjs";
-import { ModelError, createLiveAdapter, loadPlanSchema, planNextStep } from "./model.mjs";
+import {
+  ModelError,
+  analyzeFindings,
+  createLiveAdapter,
+  loadAnalysisSchema,
+  loadPlanSchema,
+  planNextStep,
+} from "./model.mjs";
 import { Store, nowIso } from "./store.mjs";
 import { flushReports } from "./report.mjs";
 import { evaluate, loadInventory, loadRules } from "./rules.mjs";
@@ -22,9 +29,13 @@ export function loadAssets(root) {
   const planSchema = loadPlanSchema(
     JSON.parse(readFileSync(path.join(root, "schemas", "model-plan.schema.json"), "utf8"))
   );
+  const analysisSchema = loadAnalysisSchema(
+    JSON.parse(readFileSync(path.join(root, "schemas", "baseline-analysis.schema.json"), "utf8"))
+  );
   const prompt = readFileSync(path.join(root, "agent", "prompts", "triage.md"), "utf8");
+  const analysisPrompt = readFileSync(path.join(root, "agent", "prompts", "analysis.md"), "utf8");
   assertSchema(snapshotSchema);
-  return { inventory, rules, snapshotSchema, planSchema, prompt };
+  return { inventory, rules, snapshotSchema, planSchema, analysisSchema, prompt, analysisPrompt };
 }
 
 function snapshotMeta(snapshot) {
@@ -34,6 +45,39 @@ function snapshotMeta(snapshot) {
     policy_version: snapshot.policy_version,
     host_id: snapshot.host_id,
     captured_at: snapshot.captured_at,
+  };
+}
+
+function buildAnalysisContext({ snapshot, evaluation, transitions, evidenceIds }) {
+  return {
+    case: {
+      host_id: snapshot.host_id,
+      snapshot_id: snapshot.snapshot_id,
+      seq: snapshot.seq,
+      captured_at: snapshot.captured_at,
+      collection_status: snapshot.collection_status,
+      policy_version: snapshot.policy_version,
+      rules_version: evaluation.rules_version,
+      inventory_version: snapshot.inventory_version,
+    },
+    checks: evaluation.checks.map((check) => ({
+      asset_key: check.asset_key,
+      check_id: check.check_id,
+      verdict: check.verdict,
+      rule_ids: check.rule_ids,
+      missing: check.missing,
+      observed: {
+        bindings: check.observed?.bindings ?? [],
+        coverage: check.observed?.coverage ?? null,
+      },
+      expected: check.expected,
+      transition: transitions.find((item) => item.asset_key === check.asset_key)?.transition ?? "none",
+    })),
+    evidence_ids: evidenceIds,
+    known_limitations: [
+      "公网可达性未核验：宿主防火墙、安全组、负载均衡不在证据内",
+      "采集器只覆盖自管 Compose 资产，宿主进程/K8s/云服务不在范围内",
+    ],
   };
 }
 
@@ -172,6 +216,40 @@ export async function runWorkflow({
       rpcCalls,
       modelCalls,
     });
+
+    // 研判阶段：模型基于已提交事实做解释/风险分析；失败不覆盖规则结论。
+    let modelAnalysis = null;
+    let analysisError = null;
+    try {
+      const context = buildAnalysisContext({
+        snapshot,
+        evaluation: finalEvaluation,
+        transitions,
+        evidenceIds,
+      });
+      const { analysis, call: analysisCall } = await analyzeFindings({
+        adapter: model,
+        schema: assets.analysisSchema,
+        systemPrompt: assets.analysisPrompt,
+        context,
+      });
+      modelAnalysis = analysis;
+      store.recordAnalysis({ attemptId, analysis, modelCall: analysisCall, now });
+    } catch (error) {
+      if (error instanceof ModelError) {
+        analysisError = { error_class: error.kind, message: error.message };
+        store.recordAnalysis({
+          attemptId,
+          errorClass: error.kind,
+          message: error.message,
+          modelCall: errorCallFromModelError(error),
+          now,
+        });
+      } else {
+        throw error;
+      }
+    }
+
     store.finishAttempt({
       attemptId,
       runStatus: "success",
@@ -214,6 +292,7 @@ export async function runWorkflow({
         model: call.model,
         response_id: call.response_id,
       },
+      model_analysis: modelAnalysis ? { ok: true } : { ok: false, error_class: analysisError?.error_class ?? null },
       reports,
     };
     logger("baseline workflow succeeded", {

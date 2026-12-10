@@ -14,7 +14,8 @@
 - 规则 `R01–R04`（`knowledge/rules.yml`）覆盖：非回环发布、地址族/副本覆盖不足、快照时效与适用性、
   关闭资格；同一快照重复处理不会重复开单；
 - 发现生命周期 `opened → kept → closed / duplicate` 落 SQLite，关闭证据记录整改前后快照与规则版本；
-- 模型（DeepSeek，经 daemon 的 Responses facade）只在允许动作里选择，最多追加一次只读补证；
+- 模型（DeepSeek，经 daemon 的 Responses facade）分两段：先在允许动作里选择补证（最多一次），
+  再基于代码事实做结构化研判（解释、误报风险、业务影响、处置建议）；判定与生命周期仍由代码决定；
   输出经过 JSON 契约与证据引用校验，编造证据直接判为不完整运行；
 - 每轮生成 JSON + Markdown 报告，含 `app_run_id`、网关 `call_id`、模型响应 ID 与证据指针；
 - 真实案例回归（REAL-01）：`lab-a-000004 → 000005 → 000006 → 000007` 得到
@@ -30,7 +31,8 @@
   固定 revision 与证据组，摘要与案件修订比对；`triage-reader` 与 `triage-acceptance` 两套 capset 隔离；
 - **研判与报告**（IR-T3）：按 `IR01–IR04` 从登录、会话与授权还原时间线，输出
   `explained / suspected / confirmed / insufficient` 四类结论；报告列出依据、缺口、反证、影响范围、
-  人工确认项与下一步处置建议。模型只能在允许动作和已知证据包中选择补证，事实与引用由代码校验；
+  人工确认项与下一步处置建议。模型分两段：选择补证组 + 基于事实做结构化研判（时间线解释、
+  会话归属置信度、假设与反证、影响边界、建议）；报告同时展示代码判定与模型研判，事实与引用由代码校验；
   报告按 `(host, case, revision, rules_version)` 去重，人工确认/重开单独留痕，旧版报告可复查；
 - 尚未实现：T09/T10（重启/故障恢复、权限与交接）。
 - **运行形态**：项目中并列注册 `baseline-scanner` 与 `host-triage` 两个角色，各自绑定只读 capset、
@@ -55,8 +57,8 @@
                           │ agent-compose daemon                          │
                           │  scheduler: baseline-scanner（每 15 分钟）     │
                           │      └─ Guest 沙箱：node agent/main.mjs        │
-                          │           ├─ 规则/状态机（SQLite 持久卷）       │
-                          │           ├─ 模型规划（仅允许动作）             │
+                          │           ├─ 规则/状态机（代码权威）           │
+                          │           ├─ 模型：补证规划 + 结构化研判       │
                           │           └─ 报告（JSON/Markdown）             │
                           └───────────────────────────────────────────────┘
 ```
@@ -227,18 +229,19 @@ docker run --rm --entrypoint node --network baseline-infra_baseline-net \
 
 业务参数（资产策略、规则、主机白名单）进版本控制；凭据、真实数据卷、未脱敏快照留在仓库外。
 
-## 提示词（模型只做补证规划）
+## 提示词（两段式：补证规划 + 结构化研判）
 
-两个角色各有一份系统提示词，模型只输出**严格 JSON**，且输出会经过 schema、动作白名单与证据子集校验：
+每个角色有两份系统提示词；模型输出**严格 JSON**，先过 schema/动作白名单/证据子集校验，再写入报告：
 
-| 角色 | 提示词 | 输出契约 |
-|---|---|---|
-| 基线巡检 | [agent/prompts/triage.md](agent/prompts/triage.md) | `action / reason / evidence_ids / missing`，动作限于 `summarize / read_previous / read_change / human_review` |
-| 主机应急 | [agent/triage/prompts/triage.md](agent/triage/prompts/triage.md) | `action / reason / evidence_refs / missing`，动作限于 `read_activity / read_maintenance / summarize / human_review` |
+| 角色 | 补证规划 | 结构化研判 | 研判输出 |
+|---|---|---|---|
+| 基线巡检 | [agent/prompts/triage.md](agent/prompts/triage.md) | [agent/prompts/analysis.md](agent/prompts/analysis.md) | 逐资产暴露判断、误报风险、业务影响、处置建议、优先级 |
+| 主机应急 | [agent/triage/prompts/triage.md](agent/triage/prompts/triage.md) | [agent/triage/prompts/analysis.md](agent/triage/prompts/analysis.md) | 时间线解释、会话归属置信度、假设与反证、影响边界、建议、与代码判定是否一致 |
 
-提示词包含：输入字段表、输出字段/类型/长度约束、动作选择顺序、禁止事项、正反示例与输出前自检。
-代码侧的契约在 `schemas/model-plan.schema.json` 与 `schemas/triage-plan.schema.json`；
-`tests/prompt-contract.test.mjs` 会校验两份提示词覆盖 schema 中的动作与字段，防止文档与代码漂移。
+研判提示词包含：领域知识（Docker/端口语义、SSH/日志/会话、ATT&CK 视角、误判边界）、输入字段表、
+输出字段/类型/长度约束、一致性约束、分析框架、示例与输出前自检。代码侧的契约在
+`schemas/*-plan.schema.json` 与 `schemas/*-analysis.schema.json`；
+`tests/prompt-contract.test.mjs` 会校验提示词覆盖 schema 中的字段与动作，防止文档与代码漂移。
 
 ## 经验来源与数据依据
 

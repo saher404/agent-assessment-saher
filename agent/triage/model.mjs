@@ -16,10 +16,153 @@ export function loadTriagePlanSchema(schema) {
   return schema;
 }
 
+export function loadTriageAnalysisSchema(schema) {
+  assertSchema(schema);
+  return schema;
+}
+
 function stripCodeFence(text) {
   const trimmed = String(text ?? "").trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
   return fenced ? fenced[1].trim() : trimmed;
+}
+
+function parseJsonText(result) {
+  const raw = result.text ?? "";
+  try {
+    return JSON.parse(stripCodeFence(raw));
+  } catch {
+    throw new ModelError("invalid_output", "模型研判不是合法 JSON", {
+      callId: result.callId,
+      model: result.model,
+      responseId: result.responseId,
+      text: raw.slice(0, 300),
+      startedAt: result.startedAt,
+      finishedAt: result.finishedAt,
+    });
+  }
+}
+
+function callRecord(result) {
+  return {
+    call_id: result.callId,
+    model: result.model,
+    response_id: result.responseId,
+    finish_reason: result.finishReason ?? "completed",
+    started_at: result.startedAt,
+    finished_at: result.finishedAt,
+    outcome: "ok",
+    error_class: null,
+    usage: result.usage ?? null,
+  };
+}
+
+function allowedRef(ref, evidenceIds) {
+  const base = String(ref).split("#")[0];
+  return evidenceIds.includes(ref) || evidenceIds.includes(base);
+}
+
+export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceIds }) {
+  return {
+    case: {
+      case_id: caseDocument.case_id,
+      host_id: caseDocument.host_id,
+      revision: caseDocument.revision,
+      window: caseDocument.window,
+    },
+    code_verdict: evaluation.verdict,
+    rule_id: evaluation.rule_id,
+    coverage: evaluation.coverage,
+    clock: evaluation.clock,
+    gaps: evaluation.gaps.map((gap) => ({ code: gap.code, detail: gap.detail })),
+    timeline: evaluation.timeline.map((item) => ({
+      observed_at: item.observed_at,
+      event_type: item.event_type,
+      result: item.result,
+      account_ref: item.account_ref,
+      session_ref: item.session_ref,
+      audit_session_ref: item.audit_session_ref,
+      source_ref: item.source_ref,
+      source_scope: item.source_scope,
+      command_class: item.command_class,
+      evidence_ref: item.evidence_ref,
+    })),
+    logins: evaluation.logins,
+    actions: evaluation.actions,
+    authorizations: evaluation.authorizations,
+    signals: evaluation.signals,
+    evidence_ids: evidenceIds,
+    known_limitations: [
+      "输入为脱敏事实摘要，不含原始日志、完整 IP、命令行原文",
+      "auditd 未启用或日志轮转时，会话归属与覆盖存在边界",
+    ],
+  };
+}
+
+function assertAnalysisConsistency(analysis, context) {
+  for (const item of analysis.session_attribution) {
+    for (const ref of item.evidence_refs) {
+      if (!allowedRef(ref, context.evidence_ids)) {
+        throw new ModelError("fabricated_evidence", `模型引用了未提供的证据: ${ref}`, {
+          fabricated: [ref],
+        });
+      }
+    }
+  }
+  if (analysis.impact_assessment.level === "confirmed" && context.code_verdict !== "confirmed") {
+    throw new ModelError(
+      "invalid_output",
+      `模型影响判断与代码判定不一致: ${context.code_verdict} -> confirmed`,
+      {}
+    );
+  }
+  if (analysis.proposed_verdict !== context.code_verdict && analysis.verdict_alignment.agrees === true) {
+    throw new ModelError("invalid_output", "模型建议结论与代码判定不同，但 verdict_alignment 声称一致", {});
+  }
+  if (analysis.verdict_alignment.agrees === false && analysis.verdict_alignment.comment.trim() === "") {
+    throw new ModelError("invalid_output", "模型不同意代码判定时必须说明具体分歧", {});
+  }
+}
+
+export async function analyzeTriage({ adapter, schema, systemPrompt, context }) {
+  let result;
+  try {
+    result = await adapter.generate(`输入 JSON:\n${JSON.stringify(context, null, 2)}`, {
+      system: systemPrompt,
+    });
+  } catch (error) {
+    if (error instanceof ModelError) throw error;
+    throw new ModelError("unavailable", String(error?.message ?? error), {});
+  }
+  const analysis = parseJsonText(result);
+  try {
+    validate(analysis, schema);
+  } catch (error) {
+    throw new ModelError("invalid_output", `模型研判不符合契约: ${error.message}`, {
+      callId: result.callId,
+      model: result.model,
+      responseId: result.responseId,
+      startedAt: result.startedAt,
+      finishedAt: result.finishedAt,
+    });
+  }
+  try {
+    assertAnalysisConsistency(analysis, context);
+  } catch (error) {
+    if (error instanceof ModelError) {
+      error.details = {
+        ...(error.details ?? {}),
+        callId: result.callId,
+        model: result.model,
+        responseId: result.responseId,
+        startedAt: result.startedAt,
+        finishedAt: result.finishedAt,
+      };
+      throw error;
+    }
+    throw error;
+  }
+  return { analysis, call: callRecord(result) };
 }
 
 export function buildTriageContext({ caseDocument, evaluation, evidenceIds, allowedActions }) {

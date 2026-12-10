@@ -157,8 +157,58 @@ class FakeGateway {
   }
 }
 
+function baselineAnalysis(context) {
+  const exposure = {
+    VIOLATION: "confirmed_out_of_policy",
+    REVIEW: "possible_out_of_policy",
+    PASS: "compliant",
+  };
+  return {
+    summary: "模型研判：基于代码事实分析绑定与覆盖，给出风险与处置建议。",
+    priority: context.checks.some((check) => check.verdict === "VIOLATION") ? "P1" : "none",
+    confidence: "high",
+    findings: context.checks.map((check) => ({
+      asset_key: check.asset_key,
+      exposure: exposure[check.verdict],
+      analysis: "实际 bindings 与策略要求的差异已在输入中给出，覆盖与时钟状态支撑该判断。",
+      business_impact: "仅限输入能支撑的暴露面影响，不声称公网可达。",
+      false_positive_risk: "low",
+      recommended_action: "按策略整改绑定并在下一批快照复查。",
+      evidence_ids: [context.evidence_ids[0]],
+    })),
+    cross_finding_notes: [],
+    next_steps: ["整改后等待下一批快照复查"],
+    limitations: ["公网可达性未核验"],
+  };
+}
+
+function workflowAdapter(items, analysisBuilder = baselineAnalysis) {
+  const replay = createReplayAdapter(items);
+  let counter = 0;
+  return {
+    name: "replay-with-analysis",
+    async generate(prompt, options = {}) {
+      if (String(options.system ?? "").includes("基线巡检 · 模型研判")) {
+        const context = JSON.parse(prompt.replace(/^输入 JSON:\n/, ""));
+        counter += 1;
+        return {
+          callId: `model-analysis-${counter}`,
+          model: "replay-model",
+          responseId: `replay-analysis-${counter}`,
+          text: JSON.stringify(analysisBuilder(context)),
+          finishReason: "completed",
+          usage: { total_tokens: 0 },
+          startedAt: "2026-12-09T02:05:00Z",
+          finishedAt: "2026-12-09T02:05:01Z",
+        };
+      }
+      return replay.generate(prompt, options);
+    },
+  };
+}
+
 function planAdapter(action, { evidenceIds = ["lab-a-000004"], extra = {} } = {}) {
-  return createReplayAdapter([
+  return workflowAdapter([
     {
       plan: { action, reason: "测试规划", evidence_ids: evidenceIds, missing: [], ...extra },
     },
@@ -393,7 +443,7 @@ test("清晰样本：仍然产生一次真实模型调用记录", async () => {
     });
     assert.equal(result.exitCode, 0);
     assert.equal(result.summary.checks[0].verdict, "PASS");
-    assert.equal(context.store.listModelCalls(result.attemptId).length, 1);
+    assert.equal(context.store.listModelCalls(result.attemptId).length, 2);
   } finally {
     context.cleanup();
   }

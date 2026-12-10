@@ -74,6 +74,8 @@ export function buildTriageReport({
   generatedAt,
   caseStatus = "open",
   modelCall = null,
+  modelAnalysis = null,
+  analysisError = null,
   rpcCalls = [],
 }) {
   const refs = [
@@ -130,6 +132,8 @@ export function buildTriageReport({
     required_confirmations: evaluation.required_confirmations,
     next_actions: evaluation.next_actions,
     model_call: modelCall,
+    model_analysis: modelAnalysis,
+    analysis_error: analysisError,
     rpc_calls: rpcCalls,
   };
 
@@ -190,7 +194,63 @@ export function renderTriageMarkdown(report) {
       `- ${item.observed_at} \`${item.event_type}\` ${item.result} 账户 \`${item.account_ref ?? "-"}\` 会话 \`${item.session_ref ?? "-"}\``
     );
   }
-  lines.push("");
+  if (report.model_analysis) {
+    lines.push("");
+    lines.push("## 模型研判");
+    lines.push("");
+    lines.push(`**优先级**：${report.model_analysis.priority}；**置信度**：${report.model_analysis.confidence}`);
+    lines.push("");
+    lines.push(`**模型建议结论**：${report.model_analysis.proposed_verdict}（代码判定：${report.verdict}）`);
+    lines.push("");
+    lines.push(report.model_analysis.summary);
+    lines.push("");
+    if (report.model_analysis.hypotheses.length > 0) {
+      lines.push("### 假设");
+      lines.push("");
+      for (const item of report.model_analysis.hypotheses) {
+        lines.push(`- **${item.hypothesis}**（${item.confidence}）`);
+        for (const fact of item.supporting_facts) lines.push(`  - 支持：${fact}`);
+        for (const fact of item.contradicting_facts) lines.push(`  - 反证：${fact}`);
+      }
+      lines.push("");
+    }
+    lines.push("### 影响判断");
+    lines.push("");
+    lines.push(`- 级别：${report.model_analysis.impact_assessment.level}`);
+    lines.push(`- 范围：${report.model_analysis.impact_assessment.scope}`);
+    lines.push(`- 依据：${report.model_analysis.impact_assessment.rationale}`);
+    lines.push("");
+    if (report.model_analysis.recommended_actions.length > 0) {
+      lines.push("### 建议");
+      lines.push("");
+      for (const item of report.model_analysis.recommended_actions) {
+        lines.push(`- [${item.priority}] ${item.action}：${item.rationale}`);
+      }
+      lines.push("");
+    }
+    if (report.model_analysis.gaps.length > 0) {
+      lines.push("### 仍缺证据");
+      lines.push("");
+      for (const item of report.model_analysis.gaps) {
+        lines.push(`- ${item.area}：${item.why_it_matters}`);
+      }
+      lines.push("");
+    }
+    lines.push(
+      `- 与代码判定：${report.model_analysis.verdict_alignment.agrees ? "一致" : "有分歧"}`
+    );
+    if (report.model_analysis.verdict_alignment.comment) {
+      lines.push(`- 说明：${report.model_analysis.verdict_alignment.comment}`);
+    }
+    for (const limit of report.model_analysis.limitations) lines.push(`- 边界：${limit}`);
+    lines.push("");
+  } else if (report.analysis_error) {
+    lines.push("");
+    lines.push("## 模型研判");
+    lines.push("");
+    lines.push(`- 本次模型研判不可用：\`${report.analysis_error.error_class}\`（规则结论不受影响）`);
+    lines.push("");
+  }
   lines.push("## 下一步");
   lines.push("");
   for (const action of report.next_actions) lines.push(`- ${action}`);

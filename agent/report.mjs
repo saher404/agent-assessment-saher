@@ -56,6 +56,7 @@ export function buildReport(store, attemptId) {
     started_at: row.started_at,
     finished_at: row.finished_at,
   }));
+  const analysisRow = store.getAnalysis(attemptId);
 
   return {
     schema_version: 1,
@@ -74,6 +75,10 @@ export function buildReport(store, attemptId) {
     rpc_calls: rpcCalls,
     model_call: modelCalls[0] ?? null,
     model_calls: modelCalls,
+    model_analysis: analysisRow?.analysis ?? null,
+    analysis_error: analysisRow?.error_class
+      ? { error_class: analysisRow.error_class, message: analysisRow.message }
+      : null,
   };
 }
 
@@ -102,6 +107,36 @@ export function renderMarkdown(report) {
     );
   }
   lines.push("");
+  if (report.model_analysis) {
+    lines.push("## 模型研判");
+    lines.push("");
+    lines.push(`**优先级**：${report.model_analysis.priority}；**置信度**：${report.model_analysis.confidence}`);
+    lines.push("");
+    lines.push(report.model_analysis.summary);
+    lines.push("");
+    for (const item of report.model_analysis.findings) {
+      lines.push(`### \`${item.asset_key}\``);
+      lines.push("");
+      lines.push(`- 暴露判断：${item.exposure}（误报风险：${item.false_positive_risk}）`);
+      lines.push(`- 分析：${item.analysis}`);
+      lines.push(`- 业务影响：${item.business_impact}`);
+      lines.push(`- 建议：${item.recommended_action}`);
+      lines.push("");
+    }
+    if (report.model_analysis.cross_finding_notes.length > 0) {
+      lines.push("跨资产观察：");
+      for (const note of report.model_analysis.cross_finding_notes) lines.push(`- ${note}`);
+      lines.push("");
+    }
+    for (const step of report.model_analysis.next_steps) lines.push(`- 下一步：${step}`);
+    for (const limit of report.model_analysis.limitations) lines.push(`- 边界：${limit}`);
+    lines.push("");
+  } else if (report.analysis_error) {
+    lines.push("## 模型研判");
+    lines.push("");
+    lines.push(`- 本次模型研判不可用：\`${report.analysis_error.error_class}\`（规则结论不受影响）`);
+    lines.push("");
+  }
   lines.push("## 证据引用");
   lines.push("");
   for (const item of report.findings) {

@@ -6,10 +6,16 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 
-import { createLiveAdapter } from "../model.mjs";
+import { ModelError, createLiveAdapter } from "../model.mjs";
 import { nowIso } from "../store.mjs";
 import { createTriageGateway } from "./gateway.mjs";
-import { loadTriagePlanSchema, planTriage } from "./model.mjs";
+import {
+  analyzeTriage,
+  buildTriageAnalysisContext,
+  loadTriageAnalysisSchema,
+  loadTriagePlanSchema,
+  planTriage,
+} from "./model.mjs";
 import { buildTriageReport, flushTriageReports } from "./report.mjs";
 import { evaluateTriage, loadTriageRules } from "./rules.mjs";
 import { TriageStore } from "./store.mjs";
@@ -24,7 +30,24 @@ export function loadTriageAssets(root = ROOT) {
     planSchema: loadTriagePlanSchema(
       JSON.parse(readFileSync(path.join(root, "schemas", "triage-plan.schema.json"), "utf8"))
     ),
+    analysisSchema: loadTriageAnalysisSchema(
+      JSON.parse(readFileSync(path.join(root, "schemas", "triage-analysis.schema.json"), "utf8"))
+    ),
     prompt: readFileSync(path.join(root, "agent", "triage", "prompts", "triage.md"), "utf8"),
+    analysisPrompt: readFileSync(path.join(root, "agent", "triage", "prompts", "analysis.md"), "utf8"),
+  };
+}
+
+function errorModelCall(error) {
+  return {
+    call_id: error.details?.callId ?? `model-error-${randomUUID()}`,
+    model: error.details?.model ?? null,
+    response_id: error.details?.responseId ?? null,
+    action: null,
+    outcome: "error",
+    error_class: error.kind,
+    started_at: error.details?.startedAt ?? null,
+    finished_at: error.details?.finishedAt ?? null,
   };
 }
 
@@ -52,7 +75,9 @@ export async function runCase({
   store,
   rules,
   planSchema,
+  analysisSchema,
   prompt,
+  analysisPrompt,
   hostId,
   summary,
   reportDir,
@@ -138,6 +163,32 @@ export async function runCase({
       evaluation = evaluateTriage({ caseDocument, packages, rules, loginHistory });
     }
 
+    // 研判阶段：模型基于已提交事实做解释/假设/影响；失败不改变规则结论。
+    let modelAnalysis = null;
+    let analysisError = null;
+    try {
+      const analysisContext = buildTriageAnalysisContext({
+        caseDocument,
+        evaluation,
+        evidenceIds: Object.values(packages).map((item) => item.document.package_id),
+      });
+      const { analysis, call } = await analyzeTriage({
+        adapter,
+        schema: analysisSchema,
+        systemPrompt: analysisPrompt,
+        context: analysisContext,
+      });
+      modelAnalysis = analysis;
+      modelCalls.push(call);
+    } catch (error) {
+      if (error instanceof ModelError) {
+        analysisError = { error_class: error.kind, message: error.message };
+        modelCalls.push(errorModelCall(error));
+      } else {
+        throw error;
+      }
+    }
+
     const report = buildTriageReport({
       appRunId,
       caseDocument,
@@ -145,6 +196,8 @@ export async function runCase({
       packages,
       generatedAt: now,
       caseStatus: store.getCaseState({ hostId, caseId: summary.case_id })?.status ?? "open",
+      modelAnalysis,
+      analysisError,
       modelCall: lastCall
         ? {
             call_id: lastCall.call_id,
@@ -188,6 +241,7 @@ export async function runCase({
       supplement_rpc: supplements,
       rpc_calls: rpcCalls.length,
       model_calls: modelCalls.length,
+      model_analysis: modelAnalysis ? { ok: true } : { ok: false, error_class: analysisError?.error_class ?? null },
       reports,
     };
   } catch (error) {
@@ -215,7 +269,9 @@ export async function runPoll({
   store,
   rules,
   planSchema,
+  analysisSchema,
   prompt,
+  analysisPrompt,
   hostId,
   reportDir,
   now = nowIso(),
@@ -257,7 +313,9 @@ export async function runPoll({
       store,
       rules,
       planSchema,
+      analysisSchema,
       prompt,
+      analysisPrompt,
       hostId,
       summary,
       reportDir,
