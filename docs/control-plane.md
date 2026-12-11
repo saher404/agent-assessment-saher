@@ -84,6 +84,20 @@
 
 服务默认只绑定 `127.0.0.1:0`（测试）或调用方指定回环端口；TLS、鉴权凭据轮换与公网暴露不在本模块内。
 
+## 5.1.1 本机启动入口（`server/standalone.mjs`）
+
+```bash
+# 令牌文件示例：[{ "token": "至少16字符", "role": "operator", "hosts": ["lab-a"] }]
+export CONTROL_SECRET="$(openssl rand -hex 24)"     # ≥32 字符，用于任务凭据
+export CONTROL_TOKENS_FILE=./control-tokens.json
+export CONTROL_DB=./control.db                      # 省略则内存库
+npm run start:control-plane                         # 仅 127.0.0.1:8787
+```
+
+- 强制校验：缺少密钥、缺少令牌、密钥不足 32 字符、非回环 `CONTROL_HOST` 均拒绝启动（退出码 2）。
+- 仅 HTTP 回环，不提供 TLS/反向代理/公网暴露；生产部署需额外接入。
+- 关闭时释放端口；`CONTROL_DB` 文件库重启后设备/任务/审计保留。
+
 ## 5.2 控制台页面（`server/web/`）
 
 | 路径 | 内容 |
