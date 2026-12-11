@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### 最终全量验收（2026-12-12）
+
+Node **199/199**、Python **164**（3 项环境跳过）、文档链接 185/185、生成一致性通过。云端复核：control-plane healthz 200、mTLS 无证书 401、`scheduler ls` 为空、旧基线报告 474 份/应急报告 28 份保留。交接文档更新为 2026-12-12 快照。剩余 X12/Stage 3 真实验收/公网 TLS 需用户授权网络暴露与试点。
+
 ### Stage 2/5：Agent 常驻入口（2026-12-12）
 
 新增 `baseline/agent_cli.py`（`python -m baseline.agent_cli`）：设备证书轮询、只处理 baseline、`--once/--max-runs/--interval`、单次异常不退出；输出仅 ok/idle/error_class/task_id。新增 5 条测试（单次、限量与间隔、agent 错误、参数校验、异常后继续）。新增 [agent-onboarding.md](agent-onboarding.md)（网络前置、低权限账户、systemd 示例、回滚），明确未在任何目标机安装。Python 全量 164（3 项跳过）。
