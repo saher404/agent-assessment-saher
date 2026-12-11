@@ -20,6 +20,13 @@ ID="centos"
 VERSION_ID="7"
 """
 
+CLEAN_PROCESSES = {"status": "ok", "scanned": 120, "suspicious": []}
+
+
+def clean_collector(runner, host_id="lab-a", **kwargs):
+    return Collector(runner, host_id=host_id, process_reader=lambda: dict(CLEAN_PROCESSES), **kwargs)
+
+
 SSHD_GOOD = """permitrootlogin no
 passwordauthentication no
 """
@@ -83,7 +90,7 @@ class PlatformTests(unittest.TestCase):
 
 class CollectorTests(unittest.TestCase):
     def test_ubuntu_facts_and_coverage(self):
-        evidence = Collector(runner_for(), host_id="lab-a", clock=lambda: "2026-12-11T00:00:00Z").collect()
+        evidence = clean_collector(runner_for(), host_id="lab-a", clock=lambda: "2026-12-11T00:00:00Z").collect()
         facts = evidence["facts"]
         self.assertEqual(facts["platform"]["id"], "ubuntu")
         self.assertEqual(facts["ssh"]["effective"]["permitrootlogin"], "no")
@@ -100,7 +107,7 @@ class CollectorTests(unittest.TestCase):
             ("rpm", "-qa"): "bash-4.2\nopenssh-server-7.4\n",
             ("dpkg-query", "-W", "-f=${Package} ${Version}\n"): {"status": "missing", "stdout": "", "stderr": "not found"},
         }
-        evidence = Collector(runner_for(overrides), host_id="lab-c", clock=lambda: "2026-12-11T00:00:00Z").collect()
+        evidence = clean_collector(runner_for(overrides), host_id="lab-c", clock=lambda: "2026-12-11T00:00:00Z").collect()
         self.assertEqual(evidence["facts"]["packages"]["manager"], "rpm")
         self.assertEqual(evidence["facts"]["packages"]["count"], 2)
 
@@ -108,19 +115,19 @@ class CollectorTests(unittest.TestCase):
         overrides = {
             ("getent", "shadow", "-s", "shadow"): {"status": "error", "stdout": "", "stderr": "permission denied"},
         }
-        evidence = Collector(runner_for(overrides), host_id="lab-a").collect()
+        evidence = clean_collector(runner_for(overrides), host_id="lab-a").collect()
         self.assertEqual(evidence["facts"]["accounts"]["status"], "partial")
 
 
 class RuleTests(unittest.TestCase):
     def test_healthy_ubuntu_all_pass(self):
-        report = evaluate(Collector(runner_for(), host_id="lab-a").collect())
+        report = evaluate(clean_collector(runner_for(), host_id="lab-a").collect())
         self.assertEqual(report["counts"].get("fail", 0), 0, report["findings"])
         self.assertEqual(report["counts"].get("unknown", 0), 0, report["findings"])
 
     def test_centos_eol_fails_platform_rule(self):
         overrides = {("cat", "/etc/os-release"): CENTOS_OS}
-        report = evaluate(Collector(runner_for(overrides), host_id="lab-c").collect())
+        report = evaluate(clean_collector(runner_for(overrides), host_id="lab-c").collect())
         platform_finding = [item for item in report["findings"] if item["rule_id"] == "OS-001"][0]
         self.assertEqual(platform_finding["status"], "fail")
         self.assertTrue(report["eol"])
@@ -134,7 +141,7 @@ class RuleTests(unittest.TestCase):
                 "stderr": "stat failed",
             },
         }
-        report = evaluate(Collector(runner_for(overrides), host_id="lab-a").collect())
+        report = evaluate(clean_collector(runner_for(overrides), host_id="lab-a").collect())
         by_id = {item["rule_id"]: item["status"] for item in report["findings"]}
         self.assertEqual(by_id["SSH-001"], "unknown")
         self.assertEqual(by_id["SSH-002"], "unknown")
@@ -145,7 +152,7 @@ class RuleTests(unittest.TestCase):
             ("stat", "-c", "%a %U %G %n", "/etc/cron.d", "/etc/cron.daily", "/etc/crontab"): "777 root root /etc/cron.d\n",
             ("cat", "/etc/passwd"): "root:x:0:0::/root:/bin/bash\nbackdoor:x:0:0::/root:/bin/bash\n",
         }
-        report = evaluate(Collector(runner_for(overrides), host_id="lab-a").collect())
+        report = evaluate(clean_collector(runner_for(overrides), host_id="lab-a").collect())
         by_id = {item["rule_id"]: item["status"] for item in report["findings"]}
         self.assertEqual(by_id["CRON-001"], "fail")
         self.assertEqual(by_id["AUTH-002"], "fail")
@@ -158,7 +165,7 @@ class RuleTests(unittest.TestCase):
                 "666 root root /etc/passwd\n640 root shadow /etc/shadow\n600 root root /etc/ssh/sshd_config\n440 root root /etc/sudoers\n"
             ),
         }
-        report = evaluate(Collector(runner_for(overrides), host_id="lab-a").collect())
+        report = evaluate(clean_collector(runner_for(overrides), host_id="lab-a").collect())
         by_id = {item["rule_id"]: item["status"] for item in report["findings"]}
         self.assertEqual(by_id["KRN-001"], "fail")
         self.assertEqual(by_id["KRN-002"], "fail")
@@ -171,7 +178,7 @@ class RuleTests(unittest.TestCase):
             ("ufw", "status"): {"status": "missing", "stdout": "", "stderr": "not found"},
             ("firewall-cmd", "--state"): "running\n",
         }
-        evidence = Collector(runner_for(overrides), host_id="lab-c").collect()
+        evidence = clean_collector(runner_for(overrides), host_id="lab-c").collect()
         self.assertEqual(evidence["facts"]["firewall"]["manager"], "firewalld")
         self.assertTrue(evidence["facts"]["firewall"]["active"])
 
@@ -181,7 +188,7 @@ class RuleTests(unittest.TestCase):
         overrides = {
             ("ufw", "status"): "Status: inactive\n",
         }
-        evidence = Collector(runner_for(overrides), host_id="lab-a").collect()
+        evidence = clean_collector(runner_for(overrides), host_id="lab-a").collect()
         report = evaluate(
             evidence,
             profile={"role": "docker-host", "exceptions": [
@@ -200,7 +207,7 @@ class RuleTests(unittest.TestCase):
             ("systemctl", "list-unit-files", "--type=service", "--state=enabled", "--no-legend"): "telnet.socket enabled\n",
             ("df", "-P", "/"): "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 100 95 5 95% /\n",
         }
-        report = evaluate(Collector(runner_for(overrides), host_id="lab-a").collect())
+        report = evaluate(clean_collector(runner_for(overrides), host_id="lab-a").collect())
         by_id = {item["rule_id"]: item["status"] for item in report["findings"]}
         self.assertEqual(by_id["SVC-001"], "fail")
         self.assertEqual(by_id["RES-001"], "fail")

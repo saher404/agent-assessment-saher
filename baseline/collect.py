@@ -6,6 +6,8 @@
 - 不采集环境变量、命令行明文、私钥内容或无关文件正文。
 """
 
+import os
+
 from baseline.platforms import detect_platform
 
 SCHEMA_VERSION = 1
@@ -29,17 +31,20 @@ COMMANDS = {
     "file_modes": ["stat", "-c", "%a %U %G %n", "/etc/passwd", "/etc/shadow", "/etc/ssh/sshd_config", "/etc/sudoers"],
 }
 
+SUSPICIOUS_PREFIXES = ("/tmp/", "/var/tmp/", "/dev/shm/")
+
 
 def _ok(result):
     return result.get("status") == "ok"
 
 
 class Collector:
-    def __init__(self, runner, host_id, agent_version=AGENT_VERSION, clock=None):
+    def __init__(self, runner, host_id, agent_version=AGENT_VERSION, clock=None, process_reader=None):
         self.runner = runner
         self.host_id = host_id
         self.agent_version = agent_version
         self.clock = clock
+        self.process_reader = process_reader or read_process_exes
 
     def _run(self, name):
         return self.runner(COMMANDS[name])
@@ -90,6 +95,10 @@ class Collector:
         files = parse_files(results["file_modes"])
         facts["files"] = files
         coverage["files"] = files["status"]
+
+        processes = self.process_reader()
+        facts["processes"] = processes
+        coverage["processes"] = processes["status"]
 
         return {
             "schema_version": SCHEMA_VERSION,
@@ -264,3 +273,34 @@ def parse_files(result):
         if mode_value & 0o002:
             world_writable.append(file_path)
     return {"status": "ok", "entries": entries, "world_writable": world_writable}
+
+
+def _classify_exe(target):
+    if target.endswith(" (deleted)"):
+        return "deleted_executable"
+    if any(target.startswith(prefix) for prefix in SUSPICIOUS_PREFIXES):
+        return "temporary_directory_executable"
+    return None
+
+
+def read_process_exes(proc_root="/proc", readlink=os.readlink):
+    """只读扫描 /proc/<pid>/exe；只记录可疑分类与 PID，不保存完整路径或命令行。"""
+    try:
+        entries = os.listdir(proc_root)
+    except OSError:
+        return {"status": "missing", "scanned": 0, "suspicious": []}
+    scanned = 0
+    suspicious = []
+    for name in entries:
+        if not name.isdigit():
+            continue
+        try:
+            target = readlink(os.path.join(proc_root, name, "exe"))
+        except OSError:
+            continue
+        scanned += 1
+        kind = _classify_exe(target)
+        if kind:
+            suspicious.append({"pid": int(name), "kind": kind})
+    suspicious.sort(key=lambda item: item["pid"])
+    return {"status": "ok", "scanned": scanned, "suspicious": suspicious}

@@ -31,7 +31,8 @@
     "packages": {"status":"ok","manager":"dpkg","count":2},
     "kernel": {"status":"ok","randomize_va_space":2,"ip_forward":false,"protected_hardlinks":true},
     "firewall": {"status":"ok","manager":"ufw","active":true},
-    "files": {"status":"ok","entries":[...],"world_writable":[]}
+    "files": {"status":"ok","entries":[...],"world_writable":[]},
+    "processes": {"status":"ok","scanned":120,"suspicious":[{"pid":5,"kind":"deleted_executable"}]}
   },
   "coverage": {"platform":"ok","ssh":"ok","accounts":"ok","kernel":"ok","firewall":"ok","files":"ok"}
 }
@@ -57,6 +58,7 @@
 | KRN-002 未开启 IPv4 转发 | `ip_forward=0` → pass；`1` → fail（非路由器主机） |
 | FW-001 主机防火墙已启用 | Debian 家族看 ufw、RHEL 家族看 firewalld；active → pass；inactive → fail；工具缺失 → unknown |
 | FILE-001 敏感文件不可全局写 | `/etc/passwd`、`/etc/shadow`、`sshd_config`、`sudoers` 均无 world-writable → pass；否则 fail |
+| PROC-001 无可疑可执行路径的进程 | 只读扫描 `/proc/*/exe`；从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动 → fail；只记录分类与 PID，不保存完整路径/命令行；`/proc` 不可读 → unknown |
 
 状态集合：`pass / fail / unknown / not_applicable`。**未知与采集失败不得记为 pass**；规则不适用于该平台家族时显式 `not_applicable`。
 
@@ -97,7 +99,7 @@ python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-
 
 ## 6. 已知限制
 
-- 覆盖上表 12 项；进程/启动项详情、文件哈希与内容变更、用户登录历史等域尚未实现。
+- 覆盖上表 13 项；进程启动项详情、文件哈希与内容变更、用户登录历史等域尚未实现。
 - 已在自有 Ubuntu 24.04 开发机完成只读真实验证（见证据）；Debian 与 CentOS 7.9 尚无真实主机证据。
 - 已实现主机角色/例外（负责人/到期日/过期留痕）；历史趋势与差异对比、修复建议生成未实现。
 - 不执行任何整改动作；结果只读。

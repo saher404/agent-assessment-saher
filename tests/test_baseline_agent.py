@@ -26,7 +26,12 @@ class FakeTransport:
 
 
 def collector_factory():
-    return Collector(runner_for(), host_id="lab-a", clock=lambda: "2026-12-11T00:00:00Z").collect()
+    return Collector(
+        runner_for(),
+        host_id="lab-a",
+        clock=lambda: "2026-12-11T00:00:00Z",
+        process_reader=lambda: {"status": "ok", "scanned": 50, "suspicious": []},
+    ).collect()
 
 
 class AgentTests(unittest.TestCase):
@@ -47,7 +52,7 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(report["result"]["rules_version"], "baseline-rules-v1")
         self.assertEqual(report["result"]["platform"]["id"], "ubuntu")
         self.assertFalse(report["result"]["platform"]["eol"])
-        self.assertEqual(len(report["result"]["findings"]), 12)
+        self.assertEqual(len(report["result"]["findings"]), 13)
         self.assertNotIn("facts", report["result"], "不得回传原始事实/日志")
 
     def test_idle_when_no_task(self):

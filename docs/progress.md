@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 2 进展：进程可执行路径域（2026-12-11）
+
+新增只读 `/proc/*/exe` 扫描（`read_process_exes`，可注入 readlink 供测试）与规则 `PROC-001`：从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动判 fail；只记录分类与 PID，不保存完整路径/命令行；`/proc` 不可读为 unknown。规则总数 13。新增 4 条测试；Python 全量 149（3 项跳过）。真实云机复跑待同步后执行。
+
 ### Stage 5/6 准备：控制面部署草稿与手册（2026-12-11）
 
 新增 `deploy/control-plane.Dockerfile`、`deploy/control-plane.compose.yml`（草稿，**未构建/未在云机验证**）与 [部署手册](deploy-control-plane.md)：本机演示步骤、云端构建/编排/回环发布、mTLS 与反向代理缺口、令牌/备份/证书清单。`standalone` 增加显式 `CONTROL_ALLOW_NON_LOOPBACK=1`（容器内监听需要，宿主仍只发布 127.0.0.1）；测试覆盖默认拒绝与显式允许；compose YAML 经解析校验。`.gitignore` 增加本地演示数据库/令牌/报告目录。云端部署与端口变更均未执行。

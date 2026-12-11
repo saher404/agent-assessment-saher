@@ -108,6 +108,12 @@ RULE_FIREWALL = {
     "severity": "high",
     "families": ["debian", "rhel"],
 }
+RULE_PROCESS = {
+    "id": "PROC-001",
+    "title": "无可疑可执行文件路径的进程",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
 RULE_FILE_PERMS = {
     "id": "FILE-001",
     "title": "敏感系统文件不可全局写",
@@ -216,6 +222,17 @@ def _file_perms(facts):
     return _finding(RULE_FILE_PERMS, "pass", "敏感文件权限正常", {"field": "facts.files.entries"})
 
 
+def _processes(facts):
+    processes = facts.get("processes") or {}
+    if processes.get("status") != "ok":
+        return _finding(RULE_PROCESS, "unknown", "进程可执行路径不可读", {"field": "facts.processes.status"})
+    suspicious = processes.get("suspicious") or []
+    if suspicious:
+        summary = ", ".join(f"pid {item['pid']} {item['kind']}" for item in suspicious[:10])
+        return _finding(RULE_PROCESS, "fail", f"可疑可执行路径: {summary}", {"field": "facts.processes.suspicious"})
+    return _finding(RULE_PROCESS, "pass", f"扫描 {processes.get('scanned', 0)} 个进程，未发现可疑可执行路径", {"field": "facts.processes.scanned"})
+
+
 EVALUATORS = {
     "OS-001": _platform_supported,
     "SSH-001": lambda facts: _ssh(facts, "permitrootlogin", RULE_SSH_ROOT, bad_value="yes", good_values=("no", "prohibit-password")),
@@ -229,6 +246,7 @@ EVALUATORS = {
     "KRN-002": _ip_forward,
     "FW-001": _firewall,
     "FILE-001": _file_perms,
+    "PROC-001": _processes,
 }
 
 RULES = [
@@ -244,6 +262,7 @@ RULES = [
     RULE_IP_FORWARD,
     RULE_FIREWALL,
     RULE_FILE_PERMS,
+    RULE_PROCESS,
 ]
 
 
