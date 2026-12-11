@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 4 进展：告警研判层（2026-12-11）
+
+新增 `alerts/review.py` 与 `tests/test_alert_review.py`（9 条）：只把保留告警的脱敏事实（最多 50 条）交给模型；校验 alert_id 子集、verdict 枚举、禁止 decision/suppressed、处置必须人工批准；模型不可用时抛 `unavailable`，降噪决策不变。无真实模型调用与 CLI/控制台接入。Python 全量 113（3 项 POSIX 跳过）。
+
 ### Stage 4 进展：CLI 落库与幂等重跑（2026-12-11）
 
 `alerts/cli.py` 新增 `--db`：本批决策写入 SQLite；同一输入 SHA 已存在且报告可读时直接返回 `idempotent=true`，不重复落库。`AlertStore.get_batch` 支持查询批次。新增 1 条 CLI 落库/重跑测试，CLI 共 7 条。Python 全量 104（3 项 POSIX 跳过）。标签/撤销仍无 CLI，模型研判与留出评测未实现。

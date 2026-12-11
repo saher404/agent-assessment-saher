@@ -48,10 +48,19 @@ python -m alerts.cli --input alerts.json --out report.json --db decisions/alerts
 - `list_alerts(host_id/decision/severity)` 支持按主机、处置与严重度过滤。
 - 尚未接入 CLI（导入仍只写 manifest 与报告）与控制台；SQLite 为单进程写入。
 
-## 6. 已知限制与下一步
+## 6. 模型研判（`alerts/review.py`）
+
+- 输入只含已保留告警的脱敏事实（规则/主机/严重度/时间/来源范围）与分组，最多 50 条；不含原始日志。
+- 模型输出必须经结构校验：`alert_id` 必须来自输入（否则 `fabricated_evidence`）、`verdict` 限于
+  `true_positive/false_positive/benign/uncertain`、禁止输出 `decision/suppressed` 等决策字段、
+  处置建议必须 `approval_required=true`。
+- 模型失败或输出非法时抛 `ReviewError`（`invalid_output`/`unavailable`），**降噪决策不变**，由调用方标注研判不可用。
+- 模型只建议、不删除告警；实际处置仍由值班人员批准。
+
+## 7. 已知限制与下一步
 
 - 决策库已可由 CLI 写入；但人工标签/撤销尚无 CLI 命令，只能通过模块调用。
 - 未实现规则级 allowlist、节流（throttle）与跨主机关联；关联仅按主机与时间窗。
-- 未接入模型研判（只允许对保留告警做解释与建议，不改变 `decision`）。
+- 模型研判模块未接入 CLI/控制台，也未做真实模型调用验收；仅有注入式测试。
 - 未做留出集评测（误抑制率、漏升级、人工队列变化）；真实告警数据未入库。
 - 高严重度“永不抑制”是当前策略，生产启用前需用户确认阈值与例外。
