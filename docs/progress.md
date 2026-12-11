@@ -29,3 +29,7 @@
 | M01 | 已完成（两段式研判，非任务卡） | 新增 `schemas/{baseline,triage}-analysis.schema.json`、`agent/prompts/analysis.md`、`agent/triage/prompts/analysis.md`、`agent/migrations/002.sql`；基线/应急增加研判阶段与报告“模型研判”章节；应急支持 `proposed_verdict` 与 `verdict_alignment`；代码校验资产覆盖/暴露一致性/证据子集/影响级别 | Node **119/119**、Python **38/38**；云端基线 `model_analysis.ok=true`；应急 `IR-LIVE-20261209-01` rev6：`proposed_verdict=insufficient`、`analysis_error=null`、`verdict_alignment.agrees=true`；提交 `296f41f` | `docs/evidence/index.md` M01 行、`docs/contracts.md` §5–§6、`docs/host-triage.md` | 研判失败目前只记录 `analysis_error`，不自动修复重试；基线报告尚无独立 JSON Schema（分析 schema 单独校验） |
 | T10 | 进行中 | README 补“考官登录（SSH）”（地址/端口/host key 与考官公钥指纹）；考官公钥已加入 `/root/.ssh/authorized_keys`（ED25519，`SHA256:w59g…`） | Workbench：`ssh-keygen -lf` 追加前后、`sshd -T`、`ss -lntp`；追加后 2 把公钥、权限 700/600 | `README.md`、`docs/evidence/t10-access.md` | 安全组来源 CIDR、postmortems、干净检出、最终扫描、推送 |
 > T10 进行中：README 与考官公钥已就绪；安全组来源、复盘材料、干净检出、最终扫描与推送待完成。交接清单见 `docs/development-status.md` §5。
+
+### Stage 0：签名覆盖修复（2026-12-11）
+
+在云机增加签名字段与窗口测试，修复前 5 个断言失败；改为规范化完整事件与窗口后通过。新增真实 collect 调用回归：只变授权 target 必须递增 revision，相同内容再次采集保持幂等。修复尚未部署至运行服务；冲突去重、发布恢复和案件元数据仍待完成。

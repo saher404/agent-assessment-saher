@@ -295,7 +295,12 @@ def build_package(
 def _signature(packages: Dict[str, Dict[str, Any]]) -> str:
     payload = {
         group: {
-            "events": [event["event_id"] for event in document["events"]],
+            # Publication-local references change each revision; semantic fields must not be lost.
+            "window": document["window"],
+            "events": [
+                {key: value for key, value in event.items() if key != "evidence_id"}
+                for event in document["events"]
+            ],
             "coverage": document["coverage_detail"],
             "clock": document["clock"],
         }
