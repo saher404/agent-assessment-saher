@@ -72,7 +72,7 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 
 ### Stage 2 进展：进程可执行路径域（2026-12-11）
 
-新增只读 `/proc/*/exe` 扫描（`read_process_exes`，可注入 readlink 供测试）与规则 `PROC-001`：从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动判 fail；只记录分类与 PID，不保存完整路径/命令行；`/proc` 不可读为 unknown。规则总数 13。新增 4 条测试；Python 全量 149（3 项跳过）。真实云机复跑待同步后执行。
+新增只读 `/proc/*/exe` 扫描（`read_process_exes`，可注入 readlink 供测试）与规则 `PROC-001`：从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动判 fail；只记录分类与 PID，不保存完整路径/命令行；`/proc` 不可读为 unknown。规则总数 13。新增 4 条测试；Python 全量 149（3 项跳过）。真实云机复跑完成：12/12 域覆盖、pass 10 / fail 3、PROC-001 pass（证据页已更新）。
 
 ### Stage 5/6 准备：控制面部署草稿与手册（2026-12-11）
 

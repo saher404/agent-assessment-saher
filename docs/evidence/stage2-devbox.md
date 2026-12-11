@@ -8,8 +8,8 @@
 | 项 | 值 |
 |---|---|
 | 平台识别 | `ubuntu 24.04`，family=`debian`，EOL=false |
-| 采集覆盖 | 11/11 域 `ok`（platform/ssh/accounts/cron/services/listeners/disk/packages/kernel/firewall/files） |
-| 规则计数 | pass **9** / fail **3** |
+| 采集覆盖 | 12/12 域 `ok`（platform/ssh/accounts/cron/services/listeners/disk/packages/kernel/firewall/files/processes） |
+| 规则计数 | pass **10** / fail **3**（含新增 PROC-001 进程可执行路径） |
 | 证据文件 | `/tmp/devbox-evidence.json`（仅留在受控主机，未入库） |
 
 逐条状态：
@@ -18,6 +18,7 @@
 OS-001 pass   SSH-001 fail   SSH-002 pass   AUTH-001 pass
 AUTH-002 pass CRON-001 pass  SVC-001 pass   RES-001 pass
 KRN-001 pass  KRN-002 fail   FW-001 fail    FILE-001 pass
+PROC-001 pass
 ```
 
 ## 2. 失败项的现场解释（只读观察，未整改）
@@ -27,6 +28,8 @@ KRN-001 pass  KRN-002 fail   FW-001 fail    FILE-001 pass
 | SSH-001 | `PermitRootLogin=yes` | 与该机当前管理方式一致（Workbench/root 直连）；属真实偏差，不是采集误判 |
 | KRN-002 | `net.ipv4.ip_forward=1` | Docker 主机常见默认；对“非路由器主机”策略而言属实，需按主机角色配置例外 |
 | FW-001 | ufw 未启用 | 该机边界依赖云安全组；规则按“主机防火墙”判定，因此 fail 属实。安全组状态不在本规则内 |
+
+进程域：`/proc/*/exe` 全部可读，未发现从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动的进程，`PROC-001=pass`。
 
 结论：规则在真实 Ubuntu 上产生了可解释的通过/失败，未出现“采集失败被判 pass”的情况；也说明后续需要“角色/例外”机制（路由器、仅依赖安全组的主机）来避免长期噪声。
 
