@@ -18,7 +18,7 @@
 
 ## 2. 明确未执行（需要授权）
 
-1. 在云机构建/启动控制面容器（仅回环）或对外 HTTPS；
+1. ~~在云机构建/启动控制面容器（仅回环）~~ 已完成（复用 `baseline-guest:t08`，见证据）；对外 HTTPS 未做；
 2. 将任何真实目标主机接入 Agent（Ubuntu/Debian/CentOS 7.9 测试机）；
 3. 停用云端两个测试 cron（`baseline-scan`、`host-triage-poll`）；
 4. 生产反向代理、安全组、证书轮换与备份策略落地；
