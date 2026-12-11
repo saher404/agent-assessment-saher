@@ -37,9 +37,18 @@ python -m alerts.cli --input alerts.csv --format csv --maintenance windows.json 
 - 退出码：0 处理完成（允许部分行被拒）；2 输入不可读或 JSON 非法。
 - 原子写报告（临时文件 + `os.replace`）。
 
-## 5. 已知限制与下一步
+## 5. 决策库（`alerts/store.py`）
 
-- 持久化仅为 manifest 级审计（输入指纹/计数/报告路径），未实现告警库、人工标签与重放查询。
+- SQLite 保存批次（输入 SHA-256 幂等）、告警决策（`decision/reason/duplicate_of/group_id`）与原始告警 JSON；数据库须留在受控主机，不入仓库/报告。
+- 同一批次重复导入直接返回 `idempotent`；不同批次包含已存在 `alert_id` 时不重复插入。
+- 人工标签：`true_positive / false_positive / benign / unknown`，记录操作者、备注与时间。
+- 撤销抑制：`override(alert_id, decision, operator, reason)` 更新当前决策并写历史；原始告警与旧决策记录不删除。
+- `list_alerts(host_id/decision/severity)` 支持按主机、处置与严重度过滤。
+- 尚未接入 CLI（导入仍只写 manifest 与报告）与控制台；SQLite 为单进程写入。
+
+## 6. 已知限制与下一步
+
+- CLI 尚未接入决策库；当前 CLI 只写 manifest 与报告，决策库由模块调用方写入。
 - 未实现规则级 allowlist、节流（throttle）与跨主机关联；关联仅按主机与时间窗。
 - 未接入模型研判（只允许对保留告警做解释与建议，不改变 `decision`）。
 - 未做留出集评测（误抑制率、漏升级、人工队列变化）；真实告警数据未入库。
