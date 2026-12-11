@@ -41,12 +41,22 @@ export class DeviceRegistry {
       requestedBy: requestedBy ?? null,
       createdAt: this.now(),
       approvedAt: null,
+      lastSeenAt: null,
       revokedAt: null,
       revokeReason: null,
       certificateFingerprint,
     };
     this.devices.set(hostId, device);
     this._audit("request", hostId, requestedBy);
+    return { ...device };
+  }
+
+  touch(hostId, { at } = {}) {
+    const device = this._get(hostId);
+    if (device.state !== "approved") {
+      throw new RegistryError("forbidden", `设备 ${hostId} 状态为 ${device.state}，不记录心跳`);
+    }
+    device.lastSeenAt = at ?? this.now();
     return { ...device };
   }
 

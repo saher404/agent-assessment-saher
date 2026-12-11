@@ -43,7 +43,7 @@ async function loadDevices() {
   rows.textContent = "";
   for (const device of devices) {
     const tr = document.createElement("tr");
-    const cells = [device.hostId, device.platform, device.state];
+    const cells = [device.hostId, device.platform, device.state, device.lastSeenAt ?? "-"];
     for (const value of cells) {
       const td = document.createElement("td");
       td.textContent = value;

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { AuthError, TokenDirectory, deviceIdentity } from "../server/auth.mjs";
 import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "../server/envelope.mjs";
+import { ControlStore } from "../server/control-store.mjs";
 import { DeviceRegistry, RegistryError } from "../server/registry.mjs";
 import { TaskError, TaskStore } from "../server/tasks.mjs";
 
@@ -149,4 +150,18 @@ test("任务取消、租约超时与非法上报", () => {
   assert.equal(cancelled.status, "cancelled");
   assert.throws(() => store.cancel({ taskId: second.taskId, actor: "oncall-a" }), (error) => error.kind === "conflict");
   assert.throws(() => store.create({ workflow: "unknown", hostIds: ["lab-a"], policyVersion: "p" }), (error) => error instanceof TaskError);
+});
+
+
+test("心跳只对已批准设备生效，且可持久化", async () => {
+  const store = new ControlStore();
+  try {
+    store.requestDevice({ hostId: "lab-a", platform: "ubuntu", agentVersion: "0.4.0" });
+    assert.throws(() => store.touchDevice("lab-a"), (error) => error.kind === "forbidden");
+    store.approveDevice("lab-a", { operator: "ops" });
+    const touched = store.touchDevice("lab-a", { at: "2026-12-12T00:00:00Z" });
+    assert.equal(touched.lastSeenAt, "2026-12-12T00:00:00Z");
+  } finally {
+    store.close();
+  }
 });

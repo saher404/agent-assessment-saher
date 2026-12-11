@@ -290,6 +290,8 @@ export function createHandler({
         throw new HttpError(403, "forbidden", "Agent 身份与主机不匹配");
       }
       store.assertApproved(body.hostId);
+      // 轮询即心跳：即使当前没有任务也记录最近在线时间。
+      store.touchDevice(body.hostId);
       const claimed = store.claimTask({ hostId: body.hostId, leaseMs });
       const envelope = createEnvelope({
         secret,

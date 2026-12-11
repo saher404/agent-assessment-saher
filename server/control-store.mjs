@@ -82,6 +82,12 @@ export class ControlStore {
     return result;
   }
 
+  touchDevice(hostId, options = {}) {
+    const device = this.registry.touch(hostId, options);
+    this._saveDevices();
+    return device;
+  }
+
   claimTask(input) {
     const result = this.tasks.claim(input);
     this._saveTasks();

@@ -217,3 +217,26 @@ test("审计分页与 CSV 导出", async () => {
     assert.equal((await call(baseUrl, "GET", "/api/v1/audit")).status, 401);
   });
 });
+
+
+test("Agent 轮询记录最近心跳（空闲也记录）", async () => {
+  await withApi(async ({ baseUrl }) => {
+    const operator = TOKENS[0].token;
+    const agentToken = TOKENS[2].token;
+    await call(baseUrl, "POST", "/api/v1/devices/request", {
+      token: operator,
+      body: { hostId: "lab-a", platform: "ubuntu", agentVersion: "0.4.0" },
+    });
+    await call(baseUrl, "POST", "/api/v1/devices/lab-a/approve", { token: operator, body: {} });
+
+    const before = await call(baseUrl, "GET", "/api/v1/devices", { token: operator });
+    assert.equal(before.body.devices[0].lastSeenAt, null);
+
+    // 没有任务时认领返回 404，但仍应记录心跳
+    const idle = await call(baseUrl, "POST", "/api/v1/agent/claim", { token: agentToken, body: { hostId: "lab-a" } });
+    assert.equal(idle.status, 404);
+
+    const after = await call(baseUrl, "GET", "/api/v1/devices", { token: operator });
+    assert.ok(after.body.devices[0].lastSeenAt, "空闲轮询也应更新 lastSeenAt");
+  });
+});
