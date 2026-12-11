@@ -1,6 +1,6 @@
 // 控制台前端（无框架）：令牌保存在 sessionStorage；所有调用走同源 API。
-const TOKEN_KEY = "control-plane-token";
-const state = { token: sessionStorage.getItem(TOKEN_KEY) || "" };
+const CSRF_KEY = "control-plane-csrf";
+const state = { csrf: sessionStorage.getItem(CSRF_KEY) || "" };
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,11 +18,13 @@ function showError(message) {
 }
 
 async function api(path, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
   const response = await fetch(path, {
     ...options,
+    credentials: "same-origin",
     headers: {
-      authorization: `Bearer ${state.token}`,
       ...(options.body ? { "content-type": "application/json" } : {}),
+      ...(method !== "GET" && state.csrf ? { "x-csrf-token": state.csrf } : {}),
       ...(options.headers || {}),
     },
   });
@@ -172,6 +174,7 @@ async function loadAlerts() {
 
 function showApp() {
   $("login").hidden = true;
+  $("logout").hidden = false;
   $("app").hidden = false;
   setStatus("已登录");
   loadDevices().catch((error) => showError(error.message));
@@ -179,11 +182,35 @@ function showApp() {
   loadAlerts().catch((error) => showError(error.message));
 }
 
-$("login-form").addEventListener("submit", (event) => {
+$("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  state.token = $("token").value.trim();
-  sessionStorage.setItem(TOKEN_KEY, state.token);
-  showApp();
+  try {
+    const response = await fetch("/api/v1/session", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: $("token").value.trim() }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+    state.csrf = payload.csrf;
+    sessionStorage.setItem(CSRF_KEY, state.csrf);
+    $("token").value = "";
+    showApp();
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+$("logout").addEventListener("click", async () => {
+  try {
+    await api("/api/v1/session", { method: "DELETE" });
+  } catch (error) {
+    showError(error.message);
+  }
+  state.csrf = "";
+  sessionStorage.removeItem(CSRF_KEY);
+  location.reload();
 });
 
 for (const button of document.querySelectorAll("nav button")) {
@@ -237,4 +264,4 @@ $("task-form").addEventListener("submit", async (event) => {
   }
 });
 
-if (state.token) showApp();
+if (state.csrf) showApp();

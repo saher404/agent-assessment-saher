@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 5 进展：cookie 会话与 CSRF（2026-12-11）
+
+新增 `server/session.mjs` 与 `tests/control-session.test.mjs`（5 条）：登录换取 HttpOnly/SameSite=Strict 会话、返回 CSRF 令牌；cookie 写请求缺/错 CSRF 返回 403，Bearer 不受影响；登出失效；30 分钟后过期。控制台改为会话登录（不再存令牌），新增退出按钮。Node 全量通过。仍无 Secure cookie（需 HTTPS）、会话持久化与多实例共享。
+
 ### Stage 4/5 进展：告警报告接入控制台（2026-12-11）
 
 新增 `server/alerts-view.mjs` 与 `tests/control-alerts-view.test.mjs`（4 条）：只读报告目录、文件名白名单/大小/数量限制、字段白名单化（不返回原始告警）、合法名与穿越拒绝、API 鉴权与未配置 404。控制台新增“告警”页签（列表+明细）。`CONTROL_ALERTS_DIR` 接入启动入口。Node 全量通过。控制台仍未做 CSRF/cookie 会话与浏览器人工验收。

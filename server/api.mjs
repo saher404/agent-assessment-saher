@@ -9,6 +9,14 @@ import { AuthError, TokenDirectory, deviceIdentity } from "./auth.mjs";
 import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./envelope.mjs";
 import { RegistryError } from "./registry.mjs";
 import { buildTaskReport, renderTaskMarkdown } from "./report.mjs";
+import {
+  SESSION_COOKIE,
+  SessionStore,
+  csrfMatches,
+  parseCookies,
+  sessionClearCookie,
+  sessionSetCookie,
+} from "./session.mjs";
 import { AlertViewError, listAlertReports, readAlertReport } from "./alerts-view.mjs";
 import { TaskError } from "./tasks.mjs";
 
@@ -49,9 +57,13 @@ class HttpError extends Error {
   }
 }
 
-function json(res, status, body) {
+function json(res, status, body, headers = {}) {
   const payload = JSON.stringify(body);
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    ...headers,
+  });
   res.end(payload);
 }
 
@@ -91,23 +103,52 @@ export function createHandler({
   leaseMs = 120000,
   envelopeTtlMs = 5 * 60 * 1000,
   alertsDir = null,
+  sessions = new SessionStore(),
 }) {
   const directory = new TokenDirectory(tokens);
 
   function identity(req) {
-    // mTLS 服务器把客户端证书指纹挂到 req；有指纹时只按设备身份，不退回 bearer。
+    // 优先级：mTLS 设备证书 > Bearer（程序/Agent） > 浏览器会话 cookie。
     if (req.deviceFingerprint) {
       const device = store.registry.findByFingerprint(req.deviceFingerprint);
       if (!device) throw new AuthError("unauthenticated", "客户端证书未绑定设备");
+      req.authVia = "mtls";
       return deviceIdentity(device);
     }
-    return directory.identify(bearer(req));
+    const authorization = bearer(req);
+    if (authorization) {
+      req.authVia = "bearer";
+      return directory.identify(authorization);
+    }
+    const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    const session = sessions.get(sessionId);
+    if (!session) throw new AuthError("unauthenticated", "缺少凭据或会话已过期");
+    req.authVia = "cookie";
+    req.session = session;
+    return session.identity;
   }
 
   async function route(req, res) {
     const url = new URL(req.url, "http://localhost");
     const parts = url.pathname.split("/").filter(Boolean);
     const method = req.method;
+
+    if (parts[2] === "session" && parts.length === 3 && method === "POST") {
+      const body = await readJson(req);
+      const who = directory.identify(body.token);
+      const created = sessions.create(who);
+      return json(
+        res,
+        201,
+        { role: who.role, csrf: created.csrf, expires_at: new Date(created.expiresAt).toISOString() },
+        { "set-cookie": sessionSetCookie(created.id, { maxAgeSeconds: Math.floor(created.ttlMs / 1000) }) }
+      );
+    }
+    if (parts[2] === "session" && parts.length === 3 && method === "DELETE") {
+      const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+      sessions.destroy(sessionId);
+      return json(res, 200, { ok: true }, { "set-cookie": sessionClearCookie() });
+    }
 
     if (parts[0] === "healthz" && method === "GET") {
       return json(res, 200, { ok: true });
@@ -264,6 +305,17 @@ export function createHandler({
 
   const handler = async (req, res) => {
     try {
+      // cookie 会话的写请求必须带与内存会话一致的 CSRF 令牌；Bearer/mTLS 不受影响。
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && new URL(req.url, "http://localhost").pathname !== "/api/v1/session") {
+        const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+        const session = sessions.get(sessionId);
+        if (session) {
+          const provided = req.headers["x-csrf-token"];
+          if (!csrfMatches(session.csrf, provided)) {
+            throw new HttpError(403, "forbidden", "缺少或错误的 CSRF 令牌");
+          }
+        }
+      }
       await route(req, res);
     } catch (error) {
       const status = error instanceof HttpError ? error.status : STATUS_BY_KIND[error?.kind] ?? 500;

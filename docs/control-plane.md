@@ -115,6 +115,16 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 - 返回字段白名单化：`alert_id/fingerprint/severity/decision/reason/duplicate_of/group_id`；**不返回原始告警正文**。
 - 未配置目录时接口返回 404；非法名称返回 400。
 
+## 5.3 浏览器会话与 CSRF
+
+- `POST /api/v1/session {token}`：校验操作员/查看者令牌，返回 `role/csrf/expires_at`，并设置
+  `cp_session` cookie（HttpOnly、SameSite=Strict、Path=/、30 分钟）。
+- cookie 会话的写请求（POST/PUT/PATCH/DELETE）必须带 `X-CSRF-Token`，与内存会话中的值常量时间比较；
+  登录/登出路径除外。Bearer 与 mTLS 请求不走该检查（无 cookie 会话）。
+- `DELETE /api/v1/session` 使会话失效并清除 cookie；会话仅存内存，控制面重启后需重新登录。
+- 控制台登录已改为会话模式，令牌不写入 sessionStorage/URL；仅 CSRF 令牌保存在 sessionStorage。
+- 未实现：Secure cookie（需 HTTPS）、会话持久化、多实例共享会话。
+
 ## 5.2 控制台页面（`server/web/`）
 
 | 路径 | 内容 |
@@ -125,7 +135,7 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 - 静态路由是**固定白名单**（`STATIC_FILES`），不按请求路径拼文件系统路径，`/assets/../`、`/index.html` 等一律 404。
 - 页面不内嵌任何令牌；令牌由用户在输入框输入，仅存 `sessionStorage`，不写入 URL 或页面源码。
 - 所有数据请求同源走 API，鉴权与主机范围由服务端强制；页面只提供操作入口，不绕过 RBAC。
-- 未实现：CSRF 防护（当前为 Bearer token + 同源 fetch，无 cookie 会话）、审计导出、分页与筛选。
+- 已实现 cookie 会话与 CSRF（见 §5.3）；审计导出、分页与筛选未实现。
 
 持久化约定：每次变更在一个 `BEGIN IMMEDIATE` 事务内写库；审计只追加一次（进程内缓冲，写入后清空），重启后不会重复历史动作。当前实现假设单进程写入，多实例部署前必须改为行级 CRUD 与外部分布式锁。`rotateCertificate` 只更新注册表指纹（旧证书随之被拒绝），未实现 CRL/OCSP；证书目录与私钥必须放在受控路径并限制权限。
 
