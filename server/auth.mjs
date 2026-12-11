@@ -32,10 +32,21 @@ function digest(value) {
 export class TokenDirectory {
   // entries: [{ token, role, hosts?: string[] }]，hosts 省略表示全部主机。
   constructor(entries) {
+    if (!Array.isArray(entries) || entries.length === 0) {
+      throw new AuthError("configuration", "至少需要一条令牌");
+    }
+    const seen = new Set();
     this.entries = entries.map((entry) => {
       if (!PERMISSIONS[entry.role]) throw new AuthError("configuration", `未知角色 ${entry.role}`);
       if (typeof entry.token !== "string" || entry.token.length < 16) {
         throw new AuthError("configuration", "token 至少 16 字符");
+      }
+      if (seen.has(entry.token)) throw new AuthError("configuration", "令牌重复");
+      seen.add(entry.token);
+      if (entry.hosts !== undefined) {
+        if (!Array.isArray(entry.hosts) || entry.hosts.some((hostId) => typeof hostId !== "string" || hostId.length === 0)) {
+          throw new AuthError("configuration", "hosts 必须是非空字符串数组");
+        }
       }
       return { digest: digest(entry.token), role: entry.role, hosts: entry.hosts ? [...entry.hosts] : null };
     });

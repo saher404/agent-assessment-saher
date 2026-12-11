@@ -128,6 +128,7 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 
 ## 5.3 浏览器会话与 CSRF
 
+- 令牌目录拒绝重复令牌、非法 `hosts`、少于 16 字符的令牌；`hosts` 省略表示全部主机。
 - `POST /api/v1/session {token}`：校验操作员/查看者令牌，返回 `role/csrf/expires_at`，并设置
   `cp_session` cookie（HttpOnly、SameSite=Strict、Path=/、30 分钟）。
 - cookie 会话的写请求（POST/PUT/PATCH/DELETE）必须带 `X-CSRF-Token`，与内存会话中的值常量时间比较；
