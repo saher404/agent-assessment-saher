@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### 扩展阶段收口与交接（2026-12-11）
+
+Node **183/183**、Python **155**（3 项环境跳过）；新增 [handoff-expansion.md](handoff-expansion.md)：分阶段完成度、证据链接、未执行事项（云端部署/真实目标/停旧 cron/生产 TLS）、已知缺口与三选一授权路径。README 测试计数同步。扩展本地实现已形成闭环；后续需要用户授权才能推进部署与真实主机验收。
+
 ### Stage 2 进展：关键文件哈希漂移（2026-12-11）
 
 新增 `baseline/hashes.py`（SHA-256、参考基线读写、diff）与规则 `FILE-002`：无参考 → unknown；首次 `--hash-reference` 生成参考；之后变化/缺失 → fail（只报告路径与计数，不含内容）。新增 6 条测试；规则总数 14；Python 全量 155（3 项跳过）。真实云机复跑：13/13 域覆盖；首次生成参考 unknown、第二次 FILE-002 pass（pass 11 / fail 3）。
