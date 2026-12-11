@@ -107,6 +107,7 @@ function plan(action, refs) {
 function triageAnalysis(context) {
   return {
     summary: "模型研判：基于时间线、覆盖与授权事实给出解释、假设与处置建议。",
+    conclusion_statement: "根据当前证据，尚不足以确认主机被入侵，建议补充活动与授权材料后再研判。",
     proposed_verdict: context.code_verdict,
     priority: context.code_verdict === "confirmed" ? "P0" : "P2",
     confidence: "medium",

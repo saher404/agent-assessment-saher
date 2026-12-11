@@ -16,7 +16,8 @@
     "recommended_actions",
     "verdict_alignment",
     "limitations",
-    "proposed_verdict"
+    "proposed_verdict",
+    "conclusion_statement"
   ],
   "properties": {
     "summary": {
@@ -200,7 +201,9 @@
         "required": [
           "action",
           "priority",
-          "rationale"
+          "rationale",
+          "approval_required",
+          "evidence_refs"
         ],
         "properties": {
           "action": {
@@ -219,6 +222,16 @@
             "type": "string",
             "minLength": 5,
             "maxLength": 500
+          },
+          "approval_required": {
+            "type": "boolean"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       }
@@ -256,6 +269,12 @@
         "confirmed",
         "insufficient"
       ]
+    },
+    "conclusion_statement": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 800,
+      "description": "面向值班人员的结论陈述：是否确认入侵/控制，以及所依据的证据强度"
     }
   }
 }

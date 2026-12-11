@@ -69,6 +69,7 @@
 |---|---|---|
 | `summary` | string | 20–2000 字；面向值班人员 |
 | `proposed_verdict` | enum | 你的建议结论：`explained/suspected/confirmed/insufficient`；可以与 `code_verdict` 不同，但必须在 `verdict_alignment` 说明 |
+| `conclusion_statement` | string | 20–800 字，面向值班人员的结论陈述：是否确认入侵/控制，依据的证据强度与不能下结论的部分 |
 | `priority` | enum | `P0/P1/P2/none` |
 | `confidence` | enum | `high/medium/low` |
 | `session_attribution` | array | 每个关键会话/动作的归属判断 |
@@ -89,7 +90,11 @@
 
 `gaps[]`：`area`、`why_it_matters`。
 
-`recommended_actions[]`：`action`、`priority`（P0/P1/P2）、`rationale`。
+`recommended_actions[]`：`action`、`priority`（P0/P1/P2）、`rationale`、
+`approval_required`（boolean）、`evidence_refs`（string[]，必须来自输入证据）。
+
+处置约束：涉及隔离、封禁、禁用、删除、杀进程、重启、下线、阻断、改密、重置等高风险动作时，
+`approval_required` 必须为 `true`；每条建议都要能回指输入证据，不得引用未提供的证据 ID。
 
 `verdict_alignment`：`agrees`（boolean）、`comment`（0–800 字；不同意时必填）。
 
@@ -101,6 +106,7 @@
 - 所有 `evidence_refs` 必须是 `evidence_ids` 中的原值，或"包 ID + `#/events/N`"；
 - 若 `agrees = false`，`comment` 必须非空且说明具体分歧；
 - 不得输出 `code_verdict` 之外的新 verdict 字符串作为结论；
+- `conclusion_statement` 必须明确写出模型建议结论及其证据边界；高风险处置必须 `approval_required=true`；
 - 不得编造 IP、账号、工单、命令、时间或事件。
 
 ## 6. 分析框架（按顺序写进输出）

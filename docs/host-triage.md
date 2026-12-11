@@ -88,3 +88,13 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 - 预算由 `maxSupplementRpc` 决定；同一证据组不重复取；`trace` 记录每轮动作、原因、允许动作与取数组，`stop_reason` 为 `planner_stop` / `human_review` / `already_fetched` / `budget`。
 - 取数失败向上抛出，调用方保留已取得的证据并走原有 `incomplete` 语义；模块本身不做 IO。
 - 应急工作流已复用该模块，行为与既有测试一致；任务摘要新增 `investigation.rounds/stop_reason` 便于报告与审计。
+
+## Stage 3 模型结论与处置契约（2026-12-11）
+
+研判输出新增并强制：
+
+- `conclusion_statement`（20–800 字）：面向值班人员的显式结论，必须说明证据强度与不能下结论的部分；报告 Markdown 以引用块展示。
+- `recommended_actions[]` 每项必须有 `approval_required` 与 `evidence_refs`（必须来自输入证据）。
+- 代码校验：处置建议引用未提供证据 → `fabricated_evidence`；涉及隔离/封禁/禁用/删除/杀进程/重启/下线/阻断/改密/重置等高风险动作而 `approval_required!=true` → `invalid_output`。
+
+模型结论仍只是建议，不改变代码 verdict 与案件 lifecycle；高风险动作只能建议，执行由授权人员单独批准。

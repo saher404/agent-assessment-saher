@@ -99,7 +99,23 @@ export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceI
   };
 }
 
+const RISKY_ACTION = /隔离|封禁|禁用|删除|杀进程|重启|下线|阻断|改密|重置/;
+
 function assertAnalysisConsistency(analysis, context) {
+  for (const item of analysis.recommended_actions ?? []) {
+    for (const ref of item.evidence_refs ?? []) {
+      if (!allowedRef(ref, context.evidence_ids)) {
+        throw new ModelError("fabricated_evidence", `处置建议引用了未提供的证据: ${ref}`, { fabricated: [ref] });
+      }
+    }
+    if (RISKY_ACTION.test(item.action) && item.approval_required !== true) {
+      throw new ModelError(
+        "invalid_output",
+        `高风险处置必须先经人工批准: ${item.action.slice(0, 40)}`,
+        {}
+      );
+    }
+  }
   for (const item of analysis.session_attribution) {
     for (const ref of item.evidence_refs) {
       if (!allowedRef(ref, context.evidence_ids)) {
@@ -108,6 +124,9 @@ function assertAnalysisConsistency(analysis, context) {
         });
       }
     }
+  }
+  if (typeof analysis.conclusion_statement !== "string" || analysis.conclusion_statement.trim().length < 20) {
+    throw new ModelError("invalid_output", "缺少面向值班人员的结论陈述", {});
   }
   if (analysis.impact_assessment.level === "confirmed" && context.code_verdict !== "confirmed") {
     throw new ModelError(

@@ -202,6 +202,10 @@ export function renderTriageMarkdown(report) {
     lines.push("");
     lines.push(`**模型建议结论**：${report.model_analysis.proposed_verdict}（代码判定：${report.verdict}）`);
     lines.push("");
+    if (report.model_analysis.conclusion_statement) {
+      lines.push(`> ${report.model_analysis.conclusion_statement}`);
+      lines.push("");
+    }
     lines.push(report.model_analysis.summary);
     lines.push("");
     if (report.model_analysis.hypotheses.length > 0) {

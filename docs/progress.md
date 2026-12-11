@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 3 进展：模型结论与处置契约（2026-12-11）
+
+`schemas/triage-analysis.schema.json` 新增必填 `conclusion_statement`，处置建议新增 `approval_required` 与 `evidence_refs`；`agent/triage/model.mjs` 校验处置引用子集与高风险动作必须人工批准；提示词同步更新，报告 Markdown 展示结论陈述。新增 `tests/triage-analysis-contract.test.mjs` 5 条（合法、缺批准拒绝、批准通过、伪造引用拒绝、缺结论拒绝）。Node 全量通过。多主机路由与假设跟踪仍未实现。
+
 ### Stage 3 开始：受限调查循环模块（2026-12-11）
 
 新增 `agent/triage/investigation.mjs` 与 `tests/triage-investigation.test.mjs`（7 条）：预算内逐轮规划、只接受 read_activity/read_maintenance、summarize/human_review/重复组/预算四种停止原因、越权动作不取数、取数失败保留已有证据、非法预算立即失败。应急工作流改为复用该模块，原有 triage-workflow 测试保持通过；任务摘要新增 `investigation.rounds/stop_reason`。尚未接入多主机路由与自主假设跟踪；模型结论契约保持现有 `triage-analysis`。
