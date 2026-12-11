@@ -47,6 +47,7 @@
 | CentOS 7.9 应急日志来源 | [stage3-centos-sources.md](stage3-centos-sources.md) | `/var/log/secure` 3748 行、journal 651 条、解析样本 33 事件（Python 3.6） |
 | 两主机真实试点 | [stage7-pilot-mtls.md](stage7-pilot-mtls.md) | 公网受限 mTLS：Ubuntu 24.04 + CentOS 7.9 同一任务 succeeded；8787 未暴露 |
 | Agent 接入说明 | [agent-onboarding.md](../agent-onboarding.md) | 网络前置、证书/指纹、systemd 示例；未安装 |
+| 控制面运维手册 | [operations.md](../operations.md) | 健康检查、心跳、备份/恢复、证书轮换、回滚 |
 | 停用旧测试 cron | [stage6-switchover.md](stage6-switchover.md) | 调度器为空、旧报告/案件保留、容器未停 |
 
 ## 已完成的前置核查
