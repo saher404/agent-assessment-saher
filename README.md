@@ -6,7 +6,26 @@
 交付状态：**基线与主机应急两条现有工作流均已端到端跑通**，T00–T09 与 IR-T1–IR-T4 已验证；
 知识沉淀（K01）、契约式提示词（P01）与两段式研判（M01）已完成。原验收仍有 **T10** 收尾事项。
 
-**后续扩展路线（已批准规划，尚未实施）**：计划扩展为多主机控制台，新增告警研判与降噪、Ubuntu/Debian 与 CentOS 7.9 全主机基线，以及在现有 `host-triage` 基础上实现多主机自主应急调查和 Web 控制台。扩展计划、阶段状态与文档维护约定见 [`docs/roadmap-multi-host.md`](docs/roadmap-multi-host.md)；具体实现和远端接入尚未开始。
+**后续扩展（进行中，模块级已落地）**：多主机控制面（设备注册/审批、mTLS 设备证书、任务队列与报告）、
+告警导入与确定性降噪、Ubuntu/Debian 与 CentOS 7.9 全主机基线、以现有 `host-triage` 为基础的受限自主调查
+与多主机案件聚合、以及本机可运行的控制台。阶段状态、边界与验收条件见
+[`docs/roadmap-multi-host.md`](docs/roadmap-multi-host.md)；真实目标主机接入、云端部署与停旧调度均**未执行**，
+需另行授权。
+
+### 扩展模块一览（Stage 0–6）
+
+| 能力 | 入口 | 契约/说明 |
+|---|---|---|
+| 设备与任务控制面 | `server/registry.mjs`、`server/tasks.mjs`、`server/api.mjs`、`server/standalone.mjs` | [docs/control-plane.md](docs/control-plane.md) |
+| 任务凭据与 mTLS | `server/envelope.mjs`、`server/ca.mjs`、`server/mtls.mjs` | 任务 envelope、设备证书指纹绑定 |
+| 持久化与报告 | `server/control-store.mjs`、`server/report.mjs` | SQLite、JSON/Markdown 报告 |
+| 控制台页面 | `server/web/`（`npm run start:control-plane`） | 登录、设备审批、任务与报告 |
+| 全主机基线 | `baseline/{platforms,collect,rules,agent}.py` | [docs/host-baseline.md](docs/host-baseline.md) |
+| 自主调查 | `agent/triage/investigation.mjs`、`agent/triage/aggregate.mjs` | [docs/host-triage.md](docs/host-triage.md) |
+| 告警降噪 | `alerts/{normalize,suppress,store,review,evaluate,cli}.py` | [docs/alerts.md](docs/alerts.md) |
+| 切换预案 | `docs/switchover-plan.md` | 未执行，需用户批准 |
+
+当前测试：Node **174/174**、Python **123**（本机；含 2 项需本机 Node 的跨语言 E2E，云端宿主无 Node 时跳过）。
 
 现云端周期性基线巡检与主机溯源轮询属于测试性任务；新系统接替并验收后按计划停用，停用前需单独确认，不提前停机，历史数据保留。
 
