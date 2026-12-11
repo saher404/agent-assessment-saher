@@ -1,0 +1,192 @@
+// 控制台前端（无框架）：令牌保存在 sessionStorage；所有调用走同源 API。
+const TOKEN_KEY = "control-plane-token";
+const state = { token: sessionStorage.getItem(TOKEN_KEY) || "" };
+
+const $ = (id) => document.getElementById(id);
+
+function setStatus(text) {
+  $("status").textContent = text;
+}
+
+function showError(message) {
+  const box = $("error");
+  box.textContent = message;
+  box.hidden = false;
+  setTimeout(() => {
+    box.hidden = true;
+  }, 6000);
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      authorization: `Bearer ${state.token}`,
+      ...(options.body ? { "content-type": "application/json" } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  const contentType = response.headers.get("content-type") || "";
+  const payload = contentType.includes("application/json") ? await response.json() : await response.text();
+  if (!response.ok) {
+    const message = payload?.error?.message || payload?.error?.kind || `HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return payload;
+}
+
+async function loadDevices() {
+  const { devices } = await api("/api/v1/devices");
+  const rows = $("device-rows");
+  rows.textContent = "";
+  for (const device of devices) {
+    const tr = document.createElement("tr");
+    const cells = [device.hostId, device.platform, device.state];
+    for (const value of cells) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    }
+    const actions = document.createElement("td");
+    if (device.state === "pending") {
+      const approve = document.createElement("button");
+      approve.textContent = "批准";
+      approve.onclick = async () => {
+        try {
+          await api(`/api/v1/devices/${device.hostId}/approve`, { method: "POST", body: JSON.stringify({}) });
+          await loadDevices();
+        } catch (error) {
+          showError(error.message);
+        }
+      };
+      actions.appendChild(approve);
+    } else if (device.state === "approved") {
+      const revoke = document.createElement("button");
+      revoke.textContent = "撤销";
+      revoke.onclick = async () => {
+        const reason = prompt("撤销原因（可留空）") || "";
+        try {
+          await api(`/api/v1/devices/${device.hostId}/revoke`, {
+            method: "POST",
+            body: JSON.stringify({ reason }),
+          });
+          await loadDevices();
+        } catch (error) {
+          showError(error.message);
+        }
+      };
+      actions.appendChild(revoke);
+    }
+    tr.appendChild(actions);
+    rows.appendChild(tr);
+  }
+}
+
+async function loadTasks() {
+  const { tasks } = await api("/api/v1/tasks");
+  const rows = $("task-rows");
+  rows.textContent = "";
+  for (const task of tasks) {
+    const tr = document.createElement("tr");
+    const cells = [task.taskId, task.workflow, task.status, task.hostIds.join(", ")];
+    for (const value of cells) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    }
+    const actions = document.createElement("td");
+    const view = document.createElement("button");
+    view.textContent = "查看报告";
+    view.onclick = async () => {
+      try {
+        const markdown = await api(`/api/v1/tasks/${task.taskId}/report?format=md`);
+        $("report").textContent = markdown;
+      } catch (error) {
+        showError(error.message);
+      }
+    };
+    actions.appendChild(view);
+    if (!["succeeded", "failed", "partial", "cancelled", "timed_out"].includes(task.status)) {
+      const cancel = document.createElement("button");
+      cancel.textContent = "取消";
+      cancel.onclick = async () => {
+        try {
+          await api(`/api/v1/tasks/${task.taskId}/cancel`, { method: "POST", body: JSON.stringify({}) });
+          await loadTasks();
+        } catch (error) {
+          showError(error.message);
+        }
+      };
+      actions.appendChild(cancel);
+    }
+    tr.appendChild(actions);
+    rows.appendChild(tr);
+  }
+}
+
+function showApp() {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  setStatus("已登录");
+  loadDevices().catch((error) => showError(error.message));
+  loadTasks().catch((error) => showError(error.message));
+}
+
+$("login-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  state.token = $("token").value.trim();
+  sessionStorage.setItem(TOKEN_KEY, state.token);
+  showApp();
+});
+
+for (const button of document.querySelectorAll("nav button")) {
+  button.addEventListener("click", () => {
+    for (const section of ["devices", "tasks"]) {
+      $(section).hidden = section !== button.dataset.tab;
+    }
+  });
+}
+
+$("refresh-devices").addEventListener("click", () => loadDevices().catch((error) => showError(error.message)));
+$("refresh-tasks").addEventListener("click", () => loadTasks().catch((error) => showError(error.message)));
+
+$("device-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await api("/api/v1/devices/request", {
+      method: "POST",
+      body: JSON.stringify({
+        hostId: $("device-host").value.trim(),
+        platform: $("device-platform").value,
+        agentVersion: $("device-version").value.trim(),
+      }),
+    });
+    $("device-host").value = "";
+    await loadDevices();
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+$("task-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const hostIds = $("task-hosts")
+    .value.split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  try {
+    await api("/api/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        workflow: $("task-workflow").value,
+        hostIds,
+        policyVersion: $("task-policy").value.trim(),
+      }),
+    });
+    await loadTasks();
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+if (state.token) showApp();

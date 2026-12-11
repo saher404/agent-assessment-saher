@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 5 进展：控制台页面（2026-12-11）
+
+新增 `server/web/{index.html,app.js,styles.css}`：登录（令牌仅 sessionStorage）、设备列表与批准/撤销、任务发布/列表/取消、Markdown 报告查看。API 增加固定白名单静态路由（`/`、`/assets/app.js`、`/assets/styles.css`），不按请求路径拼接文件系统路径。新增 `tests/control-web.test.mjs` 3 条：内容类型、页面无内嵌令牌、目录穿越与任意路径 404、静态资源不绕过 API 鉴权。Node 全量通过。未做 CSRF/cookie 会话、审计导出与分页；页面尚未在浏览器中人工验收。
+
 ### Stage 2/5 基础：任务报告渲染与接口（2026-12-11）
 
 新增 `server/report.mjs`（任务 JSON/Markdown 渲染：逐主机状态、错误、规则计数、findings、EOL）与 `GET /api/v1/tasks/{id}/report[?format=md]`（`task:read` 鉴权、未知任务 404、不触发新采集）。新增 `tests/control-report.test.mjs` 3 条。Node 全量通过。该接口为后续控制台报告页提供数据；页面本身尚未实现。

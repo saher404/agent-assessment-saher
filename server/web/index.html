@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>安全运营控制台</title>
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>安全运营控制台</h1>
+      <span id="status" class="muted">未登录</span>
+    </header>
+
+    <section id="login" class="panel">
+      <h2>登录</h2>
+      <p class="muted">使用控制面签发的操作员/查看者令牌；令牌仅保存在本标签页的 sessionStorage，不写入 URL。</p>
+      <form id="login-form">
+        <label>访问令牌 <input id="token" type="password" autocomplete="off" required /></label>
+        <button type="submit">登录</button>
+      </form>
+    </section>
+
+    <main id="app" hidden>
+      <nav>
+        <button data-tab="devices">设备</button>
+        <button data-tab="tasks">任务</button>
+      </nav>
+
+      <section id="devices" class="panel">
+        <h2>设备</h2>
+        <button id="refresh-devices">刷新</button>
+        <table>
+          <thead><tr><th>主机</th><th>平台</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="device-rows"></tbody>
+        </table>
+        <h3>申请注册</h3>
+        <form id="device-form">
+          <label>主机 ID <input id="device-host" required pattern="[a-z0-9][a-z0-9-]{1,62}" /></label>
+          <label>平台
+            <select id="device-platform">
+              <option value="ubuntu">ubuntu</option>
+              <option value="debian">debian</option>
+              <option value="centos">centos</option>
+            </select>
+          </label>
+          <label>Agent 版本 <input id="device-version" value="0.4.0-stage2" required /></label>
+          <button type="submit">申请</button>
+        </form>
+      </section>
+
+      <section id="tasks" class="panel" hidden>
+        <h2>任务</h2>
+        <form id="task-form">
+          <label>工作流
+            <select id="task-workflow">
+              <option value="baseline">baseline</option>
+              <option value="host-triage">host-triage</option>
+              <option value="alert">alert</option>
+            </select>
+          </label>
+          <label>主机（逗号分隔） <input id="task-hosts" placeholder="lab-a,lab-b" required /></label>
+          <label>策略版本 <input id="task-policy" value="policy-v1" required /></label>
+          <button type="submit">发布任务</button>
+        </form>
+        <button id="refresh-tasks">刷新</button>
+        <table>
+          <thead><tr><th>任务</th><th>工作流</th><th>状态</th><th>主机</th><th></th></tr></thead>
+          <tbody id="task-rows"></tbody>
+        </table>
+        <h3>报告</h3>
+        <pre id="report"></pre>
+      </section>
+    </main>
+
+    <div id="error" class="error" hidden></div>
+    <script src="/assets/app.js"></script>
+  </body>
+</html>

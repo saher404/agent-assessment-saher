@@ -1,6 +1,9 @@
 // 控制面 HTTP API（Stage 1）：设备审批、任务发布/查询/取消、Agent 认领与上报。
 // 只监听调用方指定的回环端口；TLS 由 mtls.mjs 包装，公网暴露不在本模块内。
 import http from "node:http";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { AuthError, TokenDirectory, deviceIdentity } from "./auth.mjs";
 import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./envelope.mjs";
@@ -9,6 +12,24 @@ import { buildTaskReport, renderTaskMarkdown } from "./report.mjs";
 import { TaskError } from "./tasks.mjs";
 
 const MAX_BODY = 64 * 1024;
+
+// 静态控制台只暴露白名单文件，路径不从请求拼接，避免目录穿越。
+const WEB_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "web");
+const STATIC_FILES = {
+  "/": ["index.html", "text/html; charset=utf-8"],
+  "/assets/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/assets/styles.css": ["styles.css", "text/css; charset=utf-8"],
+};
+const staticCache = new Map();
+
+function serveStatic(res, pathname) {
+  const entry = STATIC_FILES[pathname];
+  if (!entry) return false;
+  const [file, contentType] = entry;
+  if (!staticCache.has(file)) staticCache.set(file, readFileSync(path.join(WEB_ROOT, file), "utf8"));
+  text(res, 200, staticCache.get(file), contentType);
+  return true;
+}
 
 const STATUS_BY_KIND = {
   invalid_input: 400,
@@ -88,6 +109,9 @@ export function createHandler({
 
     if (parts[0] === "healthz" && method === "GET") {
       return json(res, 200, { ok: true });
+    }
+    if (method === "GET" && serveStatic(res, url.pathname)) {
+      return undefined;
     }
     if (parts[0] !== "api" || parts[1] !== "v1") {
       throw new HttpError(404, "not_found", "未知路径");
