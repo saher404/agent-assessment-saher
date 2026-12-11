@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 5 进展：控制台证书轮换入口（2026-12-11）
+
+已批准设备新增“轮换证书”按钮（输入新指纹后调用 `rotate-certificate`），与批准/撤销入口齐备；控制台测试保持 9/9。README/handoff 测试计数更新为 Node 187 / Python 157。
+
 ### Stage 5 进展：审计分页与 CSV 导出（2026-12-11）
 
 新增 `GET /api/v1/audit`（limit 1–200、offset、`format=csv` 附件）与控制台“审计”页签；新增 1 条 API 测试（分页、上限钳制、CSV 头与行数、未鉴权 401）。Node 全量通过。审计为只读导出，不含请求体/令牌。

@@ -78,6 +78,23 @@ async function loadDevices() {
         }
       };
       actions.appendChild(revoke);
+
+      const rotate = document.createElement("button");
+      rotate.textContent = "轮换证书";
+      rotate.onclick = async () => {
+        const fingerprint = prompt("新的设备证书 SHA-256 指纹") || "";
+        if (!fingerprint) return;
+        try {
+          await api(`/api/v1/devices/${device.hostId}/rotate-certificate`, {
+            method: "POST",
+            body: JSON.stringify({ fingerprint }),
+          });
+          await loadDevices();
+        } catch (error) {
+          showError(error.message);
+        }
+      };
+      actions.appendChild(rotate);
     }
     tr.appendChild(actions);
     rows.appendChild(tr);
