@@ -57,10 +57,18 @@ python -m alerts.cli --input alerts.json --out report.json --db decisions/alerts
 - 模型失败或输出非法时抛 `ReviewError`（`invalid_output`/`unavailable`），**降噪决策不变**，由调用方标注研判不可用。
 - 模型只建议、不删除告警；实际处置仍由值班人员批准。
 
-## 7. 已知限制与下一步
+## 7. 降噪评测（`alerts/evaluate.py`）
+
+- 输入固定告警集与独立人工真值（`truth[alert_id] = suppress|keep`），不读取模型输出。
+- 输出：`false_suppression`（真实应保留却被抑制，最危险）、`missed_suppression`（可抑制却保留，人工队列成本）、
+  `high_severity_false_suppression`、`decision_accuracy`，每项带分母（`truth_keep/truth_suppress/labeled`）。
+- 未标注告警不计入准确率；非法行进入 `rejected` 且不参与指标。
+- 当前测试用固定样本；尚未建立留出集与真实告警盲测。
+
+## 8. 已知限制与下一步
 
 - 决策库已可由 CLI 写入；但人工标签/撤销尚无 CLI 命令，只能通过模块调用。
 - 未实现规则级 allowlist、节流（throttle）与跨主机关联；关联仅按主机与时间窗。
 - 模型研判模块未接入 CLI/控制台，也未做真实模型调用验收；仅有注入式测试。
-- 未做留出集评测（误抑制率、漏升级、人工队列变化）；真实告警数据未入库。
+- 评测为固定样本单元测试，未建立按整案/整时间窗留出的盲测集；真实告警数据未入库。
 - 高严重度“永不抑制”是当前策略，生产启用前需用户确认阈值与例外。
