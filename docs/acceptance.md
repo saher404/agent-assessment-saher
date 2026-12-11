@@ -134,6 +134,7 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
 | X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
 | X11 | 停旧测试 cron 并保留旧数据 | 已验证（2026-12-12，用户批准） | [stage6-switchover.md](evidence/stage6-switchover.md) |
+| X14 | host-triage 控制面任务闭环（证据采集→规则→手动模型研判→报告/审计） | 已验证（CentOS 7.9 真机，insufficient 案例） | [stage3-control-plane-triage.md](evidence/stage3-control-plane-triage.md)；正常/可疑/证实案例与第二 OS 未做 |
 | X13 | 手动模型研判（advisory）：只读事实、结构校验、报告展示、不改变判定 | 已验证（云端真实调用 deepseek-flash） | [stage5-model-advisory.md](evidence/stage5-model-advisory.md) |
 | X12 | 真实多主机试点与范围决策 | 试点已完成并转常驻（Ubuntu 24.04 + CentOS 7.9，公网受限 mTLS；用户确认长期开放与 systemd 常驻）；EOL/范围决策待用户 | [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md) |
 

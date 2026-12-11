@@ -90,7 +90,7 @@ export async function analyzeTriageResult({ adapter, result }) {
       context,
     });
   } catch (error) {
-    if (lastText) {
+    if (lastText && process.env.TRIAGE_DEBUG_RAW === "1") {
       try {
         writeFileSync("/tmp/triage-model-failure.txt", lastText, { mode: 0o600 });
         writeFileSync("/tmp/triage-model-failure.json", JSON.stringify(lastMeta ?? {}), { mode: 0o600 });
