@@ -111,6 +111,11 @@ class AgentClient:
         task = claimed.get("task") or {}
         task_id = claimed.get("taskId") or task.get("taskId")
         envelope = claimed.get("envelope")
+        workflow = task.get("workflow") or claimed.get("workflow")
+        if workflow and workflow != "baseline":
+            # 本 Agent 只实现基线；alert/host-triage 由其它执行器处理，不能回传基线结果。
+            self.report(task_id, envelope, "failed", error_class="unsupported_workflow")
+            return {"ok": False, "idle": False, "error_class": "unsupported_workflow"}
         try:
             evidence = self.collector_factory()
             report = evaluate(evidence)

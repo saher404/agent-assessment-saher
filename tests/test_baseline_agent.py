@@ -91,3 +91,17 @@ class AgentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_rejects_unsupported_workflow(self):
+        transport = FakeTransport(
+            claim_body={"task": {"taskId": "task-3", "workflow": "host-triage"}, "envelope": "v1.y.z"}
+        )
+        agent = AgentClient(transport, host_id="lab-a", collector_factory=lambda: self.fail("不应采集"))
+        result = agent.run_once()
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error_class"], "unsupported_workflow")
+        report = transport.report_call()["body"]
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["errorClass"], "unsupported_workflow")
+        self.assertNotIn("result", report)
