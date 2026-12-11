@@ -404,6 +404,11 @@ def collect_case(
         raise CaseError(f"主机不在白名单: {host_id}")
     case_id = spec["case_id"]
     window = {"start": spec["window"]["start"], "end": spec["window"]["end"]}
+    clue = {
+        "type": spec["clue"]["type"],
+        "summary": str(spec["clue"]["summary"])[:200],
+        "source": spec["clue"].get("source", "operator"),
+    }
     case_schema = schema_module.load_schema(os.path.join(schema_dir, "triage-case.schema.json"))
     evidence_schema = schema_module.load_schema(os.path.join(schema_dir, "triage-evidence.schema.json"))
 
@@ -438,7 +443,10 @@ def collect_case(
         if latest:
             previous_signature = latest.get("content_signature")
             current_signature = _signature(packages)
-            if previous_signature == current_signature:
+            if (previous_signature == current_signature
+                    and latest.get("clue") == clue
+                    and latest.get("status") == status
+                    and latest.get("window") == window):
                 return {
                     "ok": True,
                     "case_id": case_id,
@@ -454,11 +462,7 @@ def collect_case(
             "revision": revision,
             "created_at": now,
             "window": window,
-            "clue": {
-                "type": spec["clue"]["type"],
-                "summary": str(spec["clue"]["summary"])[:200],
-                "source": spec["clue"].get("source", "operator"),
-            },
+            "clue": clue,
             "status": status,
             "evidence_groups": [
                 {

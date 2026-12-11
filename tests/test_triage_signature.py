@@ -47,3 +47,24 @@ class SignatureTests(unittest.TestCase):
             code, repeated = collect(root, variant)
             self.assertEqual(code, 0)
             self.assertTrue(repeated["idempotent"])
+
+    def test_clue_change_publishes_revision(self):
+        import tempfile
+        import json
+        import shutil
+        from tests.test_triage_collector import collect, FIXTURES
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as variant:
+            shutil.copytree(FIXTURES / "authorized-maintenance", variant, dirs_exist_ok=True)
+            code, first = collect(root, variant)
+            self.assertEqual(code, 0)
+            p = Path(variant) / "case.json"
+            spec = json.loads(p.read_text())
+            spec["clue"]["summary"] = "Additional investigation context"
+            p.write_text(json.dumps(spec))
+            code, second = collect(root, variant)
+            self.assertEqual(code, 0)
+            self.assertEqual(second["revision"], first["revision"] + 1)
+            code, again = collect(root, variant)
+            self.assertEqual(code, 0)
+            self.assertTrue(again["idempotent"])
