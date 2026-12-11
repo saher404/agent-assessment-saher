@@ -33,6 +33,7 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(backup.name, "control-plane-20261212T000000Z")
             if os.name == "posix":
                 self.assertEqual(oct(backup.stat().st_mode & 0o777), "0o700")
+                self.assertEqual(oct((backup / "control.db").stat().st_mode & 0o777), "0o600")
 
             copied = sqlite3.connect(str(backup / "control.db"))
             try:

@@ -89,6 +89,7 @@ def run_backup(db_path, out_dir, pki_dir=None, tokens_path=None, keep=7, now=Non
     db_target = os.path.join(target_dir, "control.db")
     files["control.db"] = {"sha256": None, "bytes": os.path.getsize(db_path), "kind": "sqlite"}
     integrity = backup_database(db_path, db_target)
+    os.chmod(db_target, 0o600)
     files["control.db"]["sha256"] = sha256_file(db_target)
     files["control.db"]["bytes"] = os.path.getsize(db_target)
 
