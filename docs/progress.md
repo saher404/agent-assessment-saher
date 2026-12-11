@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 3 进展：多主机案件聚合（2026-12-11）
+
+新增 `agent/triage/aggregate.mjs` 与 `tests/triage-aggregate.test.mjs`（6 条）：同案保留最高修订、共享来源代号建立主机关联、无共享来源显式不关联、风险取最大结论但**不输出单一 verdict**、不合并跨主机会话/账号、非法输入拒绝。Node 全量通过。聚合结果尚未落库/展示，跨主机时间线未实现。
+
 ### Stage 3 进展：跨轮假设跟踪（2026-12-11）
 
 规划契约新增可选 `hypotheses`（≤5，statement/status/evidence_refs）；代码校验证据子集与枚举，调查循环按陈述合并跨轮更新并记录到 trace，研判上下文携带最终假设。规划提示词补充用法。新增 4 条测试（合法、伪造引用、越界状态、跨轮合并）。Node 全量通过。

@@ -111,3 +111,13 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 - 规划输出可选 `hypotheses`（≤5 条）：`statement`（10–300 字）、`status`（`open/supported/refuted`）、`evidence_refs`（必须是本轮证据子集，否则 `fabricated_evidence`）。
 - 调查循环按 `statement` 合并跨轮更新，最终假设随研判上下文传入模型；`trace` 记录每轮假设陈述。
 - 假设只是分析辅助，不改变规则判定、案件状态或处置建议的人工批准要求。
+
+## Stage 3 多主机案件聚合（2026-12-11）
+
+`agent/triage/aggregate.mjs` 把同一线索下的多主机案件汇成调查视图：
+
+- 同一 `case_id` 只保留最高 revision；按 `host_id` 排序。
+- 仅按共享 `source_ref`（来源代号）建立主机间关联；无共享来源时明确写“关联未成立”。
+- 输出 `risk`（hosts 结论最大值映射为 high/medium/low/none），**不输出单一 verdict**；各主机结论独立成立。
+- 明确不合并跨主机的会话与账号归属；存在 `insufficient` 主机时提示聚合结论不覆盖其未解部分。
+- 未实现：跨主机时间线合并、共享账号/凭据推断、聚合结果落库与页面展示。
