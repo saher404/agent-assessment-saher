@@ -1,0 +1,212 @@
+// 控制面 HTTP API（Stage 1）：设备审批、任务发布/查询/取消、Agent 认领与上报。
+// 只监听调用方指定的回环端口；本模块不负责公网暴露、TLS 证书或静态资源。
+import http from "node:http";
+
+import { AuthError, TokenDirectory } from "./auth.mjs";
+import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./envelope.mjs";
+import { RegistryError } from "./registry.mjs";
+import { TaskError } from "./tasks.mjs";
+
+const MAX_BODY = 64 * 1024;
+
+const STATUS_BY_KIND = {
+  invalid_input: 400,
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  configuration: 500,
+};
+
+class HttpError extends Error {
+  constructor(status, kind, message) {
+    super(message);
+    this.status = status;
+    this.kind = kind;
+  }
+}
+
+function json(res, status, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(payload);
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new HttpError(413, "invalid_input", "请求体过大");
+    chunks.push(chunk);
+  }
+  if (chunks.length === 0) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "invalid_input", "请求体不是合法 JSON");
+  }
+}
+
+function bearer(req) {
+  const header = req.headers.authorization ?? "";
+  const match = /^Bearer\s+(.+)$/.exec(header);
+  return match ? match[1] : "";
+}
+
+export function createApiServer({
+  store,
+  tokens,
+  secret,
+  now = () => Date.now(),
+  nonces = new NonceCache({ now }),
+  leaseMs = 120000,
+  envelopeTtlMs = 5 * 60 * 1000,
+}) {
+  const directory = new TokenDirectory(tokens);
+
+  function identity(req) {
+    return directory.identify(bearer(req));
+  }
+
+  async function route(req, res) {
+    const url = new URL(req.url, "http://localhost");
+    const parts = url.pathname.split("/").filter(Boolean);
+    const method = req.method;
+
+    if (parts[0] === "healthz" && method === "GET") {
+      return json(res, 200, { ok: true });
+    }
+    if (parts[0] !== "api" || parts[1] !== "v1") {
+      throw new HttpError(404, "not_found", "未知路径");
+    }
+
+    // ---- 设备 ----
+    if (parts[2] === "devices" && parts.length === 3 && method === "GET") {
+      directory.authorize(identity(req), "device:read");
+      return json(res, 200, { devices: store.registry.list() });
+    }
+    if (parts[2] === "devices" && parts[3] === "request" && method === "POST") {
+      directory.authorize(identity(req), "device:request");
+      const body = await readJson(req);
+      return json(res, 201, store.requestDevice(body));
+    }
+    if (parts[2] === "devices" && parts[4] === "approve" && method === "POST") {
+      directory.authorize(identity(req), "device:approve", [parts[3]]);
+      const body = await readJson(req);
+      return json(res, 200, store.approveDevice(parts[3], { operator: body.operator ?? "operator" }));
+    }
+    if (parts[2] === "devices" && parts[4] === "revoke" && method === "POST") {
+      directory.authorize(identity(req), "device:revoke", [parts[3]]);
+      const body = await readJson(req);
+      return json(res, 200, store.revokeDevice(parts[3], { operator: body.operator ?? "operator", reason: body.reason }));
+    }
+
+    // ---- 任务（操作员/查看者） ----
+    if (parts[2] === "tasks" && parts.length === 3 && method === "POST") {
+      const who = identity(req);
+      const body = await readJson(req);
+      const hostIds = Array.isArray(body.hostIds) ? body.hostIds : [];
+      directory.authorize(who, "task:create", hostIds);
+      for (const hostId of hostIds) store.assertApproved(hostId);
+      const result = store.createTask({
+        workflow: body.workflow,
+        hostIds,
+        scope: body.scope ?? {},
+        policyVersion: body.policyVersion,
+        requestedBy: body.requestedBy ?? null,
+        budget: body.budget ?? {},
+        clientRequestId: body.clientRequestId ?? null,
+      });
+      return json(res, result.duplicate ? 200 : 201, { task: result.task, duplicate: result.duplicate });
+    }
+    if (parts[2] === "tasks" && parts.length === 3 && method === "GET") {
+      directory.authorize(identity(req), "task:read");
+      return json(res, 200, { tasks: store.listTasks({ hostId: url.searchParams.get("hostId") ?? undefined }) });
+    }
+    if (parts[2] === "tasks" && parts.length === 4 && method === "GET") {
+      directory.authorize(identity(req), "task:read");
+      const task = store.getTask(parts[3]);
+      if (!task) throw new HttpError(404, "not_found", "任务不存在");
+      return json(res, 200, task);
+    }
+    if (parts[2] === "tasks" && parts[4] === "cancel" && method === "POST") {
+      directory.authorize(identity(req), "task:cancel");
+      const task = store.cancelTask({ taskId: parts[3], actor: "operator" });
+      return json(res, 200, task);
+    }
+
+    // ---- Agent：认领与上报 ----
+    if (parts[2] === "agent" && parts[3] === "claim" && method === "POST") {
+      const who = identity(req);
+      const body = await readJson(req);
+      directory.authorize(who, "task:claim", [body.hostId]);
+      if (who.role !== "agent" || !who.hosts?.includes(body.hostId)) {
+        throw new HttpError(403, "forbidden", "Agent 身份与主机不匹配");
+      }
+      store.assertApproved(body.hostId);
+      const claimed = store.claimTask({ hostId: body.hostId, leaseMs });
+      const envelope = createEnvelope({
+        secret,
+        taskId: claimed.task.taskId,
+        hostId: body.hostId,
+        workflow: claimed.task.workflow,
+        policyVersion: claimed.task.policyVersion,
+        scope: claimed.task.scope,
+        now: now(),
+        ttlMs: envelopeTtlMs,
+      });
+      return json(res, 200, { task: claimed.task, envelope: envelope.token, expiresAt: envelope.payload.exp });
+    }
+    if (parts[2] === "agent" && parts[3] === "report" && method === "POST") {
+      const who = identity(req);
+      const body = await readJson(req);
+      directory.authorize(who, "task:report", [body.hostId]);
+      if (who.role !== "agent" || !who.hosts?.includes(body.hostId)) {
+        throw new HttpError(403, "forbidden", "Agent 身份与主机不匹配");
+      }
+      const payload = verifyEnvelope({ secret, token: body.envelope, expectedHostId: body.hostId, now: now() });
+      if (payload.taskId !== body.taskId) throw new HttpError(403, "forbidden", "envelope 与任务不匹配");
+      nonces.consume(payload);
+      const task = store.startTask({ taskId: body.taskId, hostId: body.hostId });
+      const updated = store.reportTask({
+        taskId: body.taskId,
+        hostId: body.hostId,
+        status: body.status,
+        errorClass: body.errorClass ?? null,
+        resultRef: body.resultRef ?? null,
+      });
+      return json(res, 200, { task: updated, startedFrom: task.status });
+    }
+
+    throw new HttpError(404, "not_found", "未知路径");
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      await route(req, res);
+    } catch (error) {
+      const status =
+        error instanceof HttpError
+          ? error.status
+          : STATUS_BY_KIND[error?.kind] ?? 500;
+      const kind =
+        error instanceof HttpError
+          ? error.kind
+          : error?.kind ?? "internal";
+      if (status >= 500) console.error(JSON.stringify({ event: "api_error", kind, message: String(error?.message ?? error) }));
+      json(res, status, { error: { kind, message: error instanceof HttpError || error?.kind ? error.message : "内部错误" } });
+    }
+  });
+  server.controlStore = store;
+  return server;
+}
+
+export async function listen(server, { host = "127.0.0.1", port = 0 } = {}) {
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, resolve);
+  });
+  const address = server.address();
+  return { host: address.address, port: address.port, baseUrl: `http://${address.address}:${address.port}` };
+}

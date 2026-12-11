@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 1 进展：控制面 HTTP API（2026-12-11）
+
+新增 `server/api.mjs` 与 `tests/control-api.test.mjs`（5 条端到端）：健康检查/未鉴权 401；设备申请-批准-列表与操作员主机范围越权；任务创建 RBAC、未批准主机拒绝、`clientRequestId` 幂等；Agent 只能认领本主机任务，envelope 绑定与重放拒绝；取消与终态 409。API 只监听调用方指定的回环地址，未接 TLS/公网。Node 全量 138/138。mTLS 证书仍待实现，Stage 1 进行中。
+
 ### Stage 1 进展：控制面持久化（2026-12-11）
 
 新增 `server/control-store.mjs` 与 `tests/control-store.test.mjs`（3 条）：设备/任务/审计落 SQLite；每次变更单事务；审计只追加一次、重启不重复；任务进度与 `clientRequestId` 幂等键跨重启保留；租约超时状态持久化。持久化复用已测试的注册表与任务状态机，单进程写入，多实例前需改为行级 CRUD。本机 Node 全量 133/133。HTTP API 与 mTLS 证书仍待实现，Stage 1 保持进行中。

@@ -4,7 +4,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const PERMISSIONS = {
-  operator: new Set(["device:approve", "device:revoke", "task:create", "task:read", "task:cancel"]),
+  operator: new Set([
+    "device:request",
+    "device:approve",
+    "device:revoke",
+    "device:read",
+    "task:create",
+    "task:read",
+    "task:cancel",
+  ]),
   viewer: new Set(["task:read"]),
   agent: new Set(["task:claim", "task:report"]),
 };

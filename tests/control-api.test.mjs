@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createApiServer, listen } from "../server/api.mjs";
+import { ControlStore } from "../server/control-store.mjs";
+
+const SECRET = "s".repeat(40);
+const TOKENS = [
+  { token: "operator-token-0001", role: "operator", hosts: ["lab-a"] },
+  { token: "viewer-token-000001", role: "viewer" },
+  { token: "agent-lab-a-token-01", role: "agent", hosts: ["lab-a"] },
+  { token: "agent-lab-b-token-01", role: "agent", hosts: ["lab-b"] },
+];
+
+async function withApi(fn) {
+  const store = new ControlStore();
+  const server = createApiServer({ store, tokens: TOKENS, secret: SECRET });
+  const { baseUrl } = await listen(server);
+  try {
+    await fn({ baseUrl, store });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    store.close();
+  }
+}
+
+async function call(baseUrl, method, path, { token, body } = {}) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+test("健康检查与未鉴权请求", async () => {
+  await withApi(async ({ baseUrl }) => {
+    assert.equal((await call(baseUrl, "GET", "/healthz")).status, 200);
+    assert.equal((await call(baseUrl, "GET", "/api/v1/devices")).status, 401);
+    assert.equal((await call(baseUrl, "GET", "/api/v1/tasks", { token: "bad-token-000000000" })).status, 401);
+    assert.equal((await call(baseUrl, "GET", "/nope")).status, 404);
+  });
+});
+
+test("设备申请、批准、列表与越权", async () => {
+  await withApi(async ({ baseUrl }) => {
+    const requested = await call(baseUrl, "POST", "/api/v1/devices/request", {
+      token: "operator-token-0001",
+      body: { hostId: "lab-a", platform: "ubuntu", agentVersion: "0.3.0", requestedBy: "ops" },
+    });
+    assert.equal(requested.status, 201);
+    assert.equal(requested.body.state, "pending");
+
+    const approved = await call(baseUrl, "POST", "/api/v1/devices/lab-a/approve", {
+      token: "operator-token-0001",
+      body: { operator: "oncall-a" },
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.state, "approved");
+
+    assert.equal((await call(baseUrl, "GET", "/api/v1/devices", { token: "operator-token-0001" })).status, 200);
+    assert.equal((await call(baseUrl, "GET", "/api/v1/devices", { token: "viewer-token-000001" })).status, 403);
+    assert.equal(
+      (await call(baseUrl, "POST", "/api/v1/devices/lab-b/approve", { token: "operator-token-0001", body: {} })).status,
+      403,
+      "操作员主机范围外不能批准设备"
+    );
+  });
+});
+
+test("任务发布：RBAC、未批准主机与幂等", async () => {
+  await withApi(async ({ baseUrl }) => {
+    await call(baseUrl, "POST", "/api/v1/devices/request", {
+      token: "operator-token-0001",
+      body: { hostId: "lab-a", platform: "ubuntu", agentVersion: "0.3.0" },
+    });
+    await call(baseUrl, "POST", "/api/v1/devices/lab-a/approve", { token: "operator-token-0001", body: {} });
+
+    const payload = {
+      workflow: "baseline",
+      hostIds: ["lab-a"],
+      policyVersion: "policy-v1",
+      clientRequestId: "req-1",
+    };
+    const created = await call(baseUrl, "POST", "/api/v1/tasks", { token: "operator-token-0001", body: payload });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.task.status, "queued");
+
+    const duplicate = await call(baseUrl, "POST", "/api/v1/tasks", { token: "operator-token-0001", body: payload });
+    assert.equal(duplicate.status, 200);
+    assert.equal(duplicate.body.duplicate, true);
+    assert.equal(duplicate.body.task.taskId, created.body.task.taskId);
+
+    assert.equal(
+      (await call(baseUrl, "POST", "/api/v1/tasks", { token: "viewer-token-000001", body: payload })).status,
+      403,
+      "viewer 不能创建任务"
+    );
+    assert.equal(
+      (await call(baseUrl, "POST", "/api/v1/tasks", {
+        token: "operator-token-0001",
+        body: { ...payload, hostIds: ["lab-b"], clientRequestId: "req-2" },
+      })).status,
+      403,
+      "超出主机范围"
+    );
+  });
+});
+
+test("Agent 认领与上报：主机绑定、envelope 防重放", async () => {
+  await withApi(async ({ baseUrl }) => {
+    await call(baseUrl, "POST", "/api/v1/devices/request", {
+      token: "operator-token-0001",
+      body: { hostId: "lab-a", platform: "ubuntu", agentVersion: "0.3.0" },
+    });
+    await call(baseUrl, "POST", "/api/v1/devices/lab-a/approve", { token: "operator-token-0001", body: {} });
+    const created = await call(baseUrl, "POST", "/api/v1/tasks", {
+      token: "operator-token-0001",
+      body: { workflow: "host-triage", hostIds: ["lab-a"], policyVersion: "p" },
+    });
+    const taskId = created.body.task.taskId;
+
+    assert.equal(
+      (await call(baseUrl, "POST", "/api/v1/agent/claim", { token: "agent-lab-b-token-01", body: { hostId: "lab-a" } })).status,
+      403,
+      "其他主机 Agent 不能认领"
+    );
+
+    const claimed = await call(baseUrl, "POST", "/api/v1/agent/claim", {
+      token: "agent-lab-a-token-01",
+      body: { hostId: "lab-a" },
+    });
+    assert.equal(claimed.status, 200);
+    assert.equal(claimed.body.task.taskId, taskId);
+    assert.ok(claimed.body.envelope.split(".").length === 3);
+
+    const reported = await call(baseUrl, "POST", "/api/v1/agent/report", {
+      token: "agent-lab-a-token-01",
+      body: { hostId: "lab-a", taskId, status: "succeeded", envelope: claimed.body.envelope, resultRef: "reports/a" },
+    });
+    assert.equal(reported.status, 200);
+    assert.equal(reported.body.task.status, "succeeded");
+
+    const replay = await call(baseUrl, "POST", "/api/v1/agent/report", {
+      token: "agent-lab-a-token-01",
+      body: { hostId: "lab-a", taskId, status: "succeeded", envelope: claimed.body.envelope },
+    });
+    assert.equal(replay.status, 403, "同一 envelope 不能重复使用");
+
+    const fetched = await call(baseUrl, "GET", `/api/v1/tasks/${taskId}`, { token: "operator-token-0001" });
+    assert.equal(fetched.body.status, "succeeded");
+  });
+});
+
+test("取消任务与终态拒绝", async () => {
+  await withApi(async ({ baseUrl }) => {
+    await call(baseUrl, "POST", "/api/v1/devices/request", {
+      token: "operator-token-0001",
+      body: { hostId: "lab-a", platform: "ubuntu", agentVersion: "0.3.0" },
+    });
+    await call(baseUrl, "POST", "/api/v1/devices/lab-a/approve", { token: "operator-token-0001", body: {} });
+    const created = await call(baseUrl, "POST", "/api/v1/tasks", {
+      token: "operator-token-0001",
+      body: { workflow: "alert", hostIds: ["lab-a"], policyVersion: "p" },
+    });
+    const taskId = created.body.task.taskId;
+    assert.equal((await call(baseUrl, "POST", `/api/v1/tasks/${taskId}/cancel`, { token: "operator-token-0001", body: {} })).status, 200);
+    assert.equal(
+      (await call(baseUrl, "POST", `/api/v1/tasks/${taskId}/cancel`, { token: "operator-token-0001", body: {} })).status,
+      409,
+      "终态任务不能重复取消"
+    );
+    assert.equal((await call(baseUrl, "GET", `/api/v1/tasks/${taskId}`, { token: "viewer-token-000001" })).body.status, "cancelled");
+  });
+});

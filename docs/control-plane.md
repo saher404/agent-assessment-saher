@@ -57,13 +57,30 @@
 | `server/auth.mjs` | 角色权限、主机范围、设备身份 |
 | `server/control-store.mjs` | SQLite 持久化（设备/任务/审计），重启恢复与幂等键保留 |
 | `tests/control-plane.test.mjs` | 7 条契约测试（注册、撤销、凭据绑定/过期/篡改、重放、RBAC、部分成功、取消/超时） |
+| `server/api.mjs` | 受鉴权 HTTP API：设备审批、任务发布/查询/取消、Agent 认领与上报 |
 | `tests/control-store.test.mjs` | 3 条持久化测试（设备/审计跨重启、任务进度与幂等键、租约超时落盘） |
+| `tests/control-api.test.mjs` | 5 条端到端测试（鉴权、设备审批越权、任务 RBAC/幂等、Agent 绑定与防重放、取消终态） |
+
+## 5.1 HTTP 接口（已实现，仅回环监听）
+
+| 方法/路径 | 权限 | 说明 |
+|---|---|---|
+| `GET /healthz` | 无 | 存活检查 |
+| `POST /api/v1/devices/request` | `device:request` | 申请注册，返回 pending |
+| `POST /api/v1/devices/{hostId}/approve\|revoke` | `device:approve/revoke` | 需覆盖目标主机 |
+| `GET /api/v1/devices` | `device:read` | 设备列表 |
+| `POST /api/v1/tasks` | `task:create` | 目标主机必须已批准且在凭据范围内；`clientRequestId` 幂等 |
+| `GET /api/v1/tasks[?hostId=]`、`GET /api/v1/tasks/{id}` | `task:read` | 查询 |
+| `POST /api/v1/tasks/{id}/cancel` | `task:cancel` | 仅未结束任务 |
+| `POST /api/v1/agent/claim` | `task:claim`（agent） | 认领发给本主机的任务并返回 envelope |
+| `POST /api/v1/agent/report` | `task:report`（agent） | 校验 envelope、防重放，再开始并上报结果 |
+
+服务默认只绑定 `127.0.0.1:0`（测试）或调用方指定回环端口；TLS、鉴权凭据轮换与公网暴露不在本模块内。
 
 持久化约定：每次变更在一个 `BEGIN IMMEDIATE` 事务内写库；审计只追加一次（进程内缓冲，写入后清空），重启后不会重复历史动作。当前实现假设单进程写入，多实例部署前必须改为行级 CRUD 与外部分布式锁。
 
 ## 6. 下一阶段（未完成）
 
-1. HTTP API：`POST /api/v1/tasks`、`GET /api/v1/tasks[/{id}]`、`POST /api/v1/tasks/{id}/cancel`、Agent claim/report；
-2. mTLS 证书签发/轮换/吊销与设备绑定的真实实现；
-3. 控制台 UI 与端到端测试；
-4. 与现有 `host-triage` 采集/报告链路对接（先本地模拟 Agent，再授权实机）。
+1. mTLS 证书签发/轮换/吊销与设备绑定的真实实现（当前 API 用 bearer token 模拟 Agent 身份）；
+2. 控制台 UI 与端到端测试；
+3. 与现有 `host-triage` 采集/报告链路对接（先本地模拟 Agent，再授权实机）。
