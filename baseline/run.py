@@ -1,0 +1,77 @@
+"""基线采集 CLI（Stage 2）：在本机只读采集并输出证据与判定摘要。
+
+用法：
+  python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json
+  python -m baseline.run --host-id devbox --print-summary
+
+约定：完整证据只写到 --out（受控主机），终端只打印平台、覆盖与规则计数，不含原始字段。
+"""
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+
+from baseline.collect import Collector
+from baseline.rules import evaluate
+from baseline.runner import RunnerError, subprocess_runner
+
+EXIT_OK = 0
+EXIT_INPUT = 2
+EXIT_INTEGRITY = 4
+
+
+def atomic_write(path, payload):
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    handle = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=directory, delete=False)
+    try:
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+        handle.close()
+        os.replace(handle.name, path)
+    finally:
+        if not handle.closed:
+            handle.close()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="本机只读基线采集与判定")
+    parser.add_argument("--host-id", required=True)
+    parser.add_argument("--out", default=None, help="完整证据输出（受控主机）")
+    parser.add_argument("--print-summary", action="store_true")
+    args = parser.parse_args(argv)
+
+    try:
+        evidence = Collector(subprocess_runner, host_id=args.host_id, clock=None).collect()
+    except RunnerError as error:
+        print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
+        return EXIT_INPUT
+
+    report = evaluate(evidence)
+    if args.out:
+        atomic_write(args.out, {"evidence": evidence, "report": report})
+
+    summary = {
+        "ok": True,
+        "host_id": args.host_id,
+        "platform": {
+            "id": (report.get("platform") or {}).get("id"),
+            "version": (report.get("platform") or {}).get("version"),
+            "family": (report.get("platform") or {}).get("family"),
+            "eol": report.get("eol"),
+        },
+        "coverage": evidence["coverage"],
+        "counts": report["counts"],
+        "findings": [{"rule_id": item["rule_id"], "status": item["status"]} for item in report["findings"]],
+    }
+    if args.print_summary or not args.out:
+        print(json.dumps(summary, ensure_ascii=False))
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    sys.exit(main())
