@@ -63,6 +63,12 @@ test("合法研判通过校验并返回调用信息", async () => {
   assert.equal(result.call.response_id, "resp-1");
 });
 
+test("前后带说明文字的 JSON 可被提取", async () => {
+  const wrapped = `分析如下：\n${JSON.stringify(VALID)}\n以上为建议。`;
+  const result = await reviewTask({ adapter: adapterReturning(wrapped), task: taskWith(), hostId: "lab-a" });
+  assert.equal(result.advisory.conclusion, "suspicious");
+});
+
 test("伪造规则引用被拒绝", async () => {
   const bad = { ...VALID, evidence_refs: ["SSH-999"] };
   await assert.rejects(

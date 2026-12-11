@@ -47,13 +47,43 @@ export function buildAdvisoryInput(task, hostId) {
   };
 }
 
+function extractJsonObject(text) {
+  const start = text.indexOf("{");
+  if (start === -1) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  return null;
+}
+
 function parseJson(text) {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    throw new AdvisoryError("invalid_output", "模型输出不是合法 JSON");
+  const candidates = [trimmed];
+  const extracted = extractJsonObject(trimmed);
+  if (extracted && extracted !== trimmed) candidates.push(extracted);
+  for (const candidate of candidates) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // 尝试下一个候选
+    }
   }
+  throw new AdvisoryError("invalid_output", "模型输出不是合法 JSON");
 }
 
 export function validateAdvisory(value, ruleIds) {
