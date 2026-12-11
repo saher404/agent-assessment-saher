@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 6 预案：停旧测试调度（2026-12-11）
+
+新增 [switchover-plan.md](switchover-plan.md)：记录两个测试 cron 的名称/scheduler/来源、停用前置条件（新系统真实运行、报告审计恢复、数据保留、用户批准）、仅移除 `scheduler.cron` 注册并 `build-project --check` + `agent-compose up` 的步骤、回滚命令与“不删数据、不 stop 容器、不改安全组”的边界。**未执行任何云端停用**；等待新系统部署与用户批准。
+
 ### Stage 5 进展：跨语言端到端（2026-12-11）
 
 新增 `tests/test_control_agent_e2e.py`（2 条）：本机启动 Node standalone（回环+临时 SQLite），Python Agent 完成设备审批→建任务→认领→采集→判定→回传→报告 Markdown；未审批设备建任务 403。`baseline/agent.py` 增加仅回环的 `bearer_transport` 供联调。本机 Python 全量 121（3 项 POSIX 跳过）；云端宿主无 node 时该用例如实跳过。
