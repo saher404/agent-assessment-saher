@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 2 进展：真实 Ubuntu 只读验证（2026-12-11）
+
+新增 `baseline/{runner,run}.py`（固定清单只读执行器 + 采集 CLI）与 6 条测试；在自有云开发机（Ubuntu 24.04）执行 `python3 -m baseline.run`：11/11 域覆盖、pass 9 / fail 3（SSH-001 PermitRootLogin=yes、KRN-002 ip_forward=1、FW-001 ufw 未启用），均为可解释的真实偏差，未整改。原始证据留在受控主机 `/tmp/devbox-evidence.json`，仓库只收脱敏摘要：见 [证据](evidence/stage2-devbox.md)。Debian/CentOS 7.9 真实主机仍待用户授权。
+
 ### 阶段性收口：全量回归与 README 更新（2026-12-11）
 
 Node 全量 **174/174**；Python **123**（本机含 2 项跨语言 E2E）。README 增加扩展模块一览、运行入口与当前测试计数，明确“真实主机接入/云端部署/停旧调度未执行”。路线图状态更新为：Stage 0–1 完成、Stage 2–5 模块级进行中、Stage 6 预案、Stage 7 待授权。

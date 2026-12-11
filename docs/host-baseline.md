@@ -73,10 +73,20 @@
 - 认领 404 → 空闲退出，不上报；403/401 → 返回错误类型，不上报；采集异常 → 上报 `failed` 且 `errorClass=internal`，不静默退出。
 - 规则出现 `fail` 不代表任务失败：任务状态只表示执行是否完成，判定在结果摘要中。
 
+## 5.1 本机采集 CLI
+
+```bash
+python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-summary
+```
+
+- 只接受 `baseline/collect.py` 固定命令清单；未知命令拒绝；缺失/超时/非零退出分别归 `missing`/`error`。
+- 完整证据只写 `--out`（受控主机）；终端摘要只含平台、覆盖、规则计数与规则状态，不含原始字段。
+- 已在 Ubuntu 24.04 开发机真实执行：11/11 域覆盖、pass 9 / fail 3（SSH-001 root 登录、KRN-002 ip_forward、FW-001 ufw 未启用），见 [证据](evidence/stage2-devbox.md)。
+
 ## 6. 已知限制
 
 - 覆盖上表 12 项；进程/启动项详情、文件哈希与内容变更、用户登录历史等域尚未实现。
-- 未做真实主机验证：当前仅为固定样本单元测试；接入真实 Ubuntu/CentOS 目标需用户授权。
+- 已在自有 Ubuntu 24.04 开发机完成只读真实验证（见证据）；Debian 与 CentOS 7.9 尚无真实主机证据。
 - 未实现例外（负责人/到期日）、历史趋势与差异对比、修复建议生成。
 - 不执行任何整改动作；结果只读。
 - CentOS 7.9 的 EOL 是事实，不是配置错误；报告需同时给出迁移建议（后续实现）。
