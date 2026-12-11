@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 7：CentOS systemd 常驻与证书加固（2026-12-12，用户批准）
+
+重签服务端证书加入 `IP:120.26.184.224`；`rejectUnauthorized: true` 生效（无证书握手失败、带证书 200）。CentOS 安装 `baseline-agent.service`（enabled+active，30 秒轮询、`python3 -u`），设备证书迁至 `/etc/agent-assessment` 并删除重复副本。新建任务 `task-e48581f1…` 由常驻 Agent 自动认领并在约 25 秒完成（succeeded）。CentOS 7 systemd 219 不支持 `ProtectSystem=strict`/`ReadOnlyPaths`，单元改用 `full`。文档与证据已更新。
+
 ### 加固：TLS 层强制客户端证书（2026-12-12，用户批准）
 
 `server/mtls.mjs` 改为 `rejectUnauthorized: true`：无客户端证书或非本 CA 签发在握手阶段失败；已签发未绑定设备仍为应用层 401。测试更新（无证书握手失败、外 CA 证书被拒）；Node 全量通过。

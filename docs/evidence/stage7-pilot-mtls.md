@@ -40,10 +40,20 @@ devbox(ubuntu 24.04): pass 10 / fail 3 / unknown 1
 bj-centos79(centos 7): pass 9 / fail 4 / unknown 1
 ```
 
+## 3.1 后续加固（同日执行）
+
+- 服务端证书重签并加入 `IP:120.26.184.224`（SAN：`127.0.0.1 / localhost / 120.26.184.224`），指纹 `f452fd54…291a`；
+- TLS 改为 `rejectUnauthorized: true`：无客户端证书握手失败（`alert certificate required`），带证书 `/healthz` 200；
+- CentOS 安装 `baseline-agent.service`（`systemctl enable --now`，`interval=30`，`python3 -u`）：
+  - 设备证书在 `/etc/agent-assessment`（0700/0600），删除了 `/root/agent-pki` 重复副本；
+  - 服务状态 `enabled` + `active`；journal 每 30 秒输出 `agent_run idle`；
+  - 新建任务 `task-e48581f1-74c6-4ca6-828b-3433c6b9d110`，Agent 在约 25 秒内自动认领并完成，状态 `succeeded`（centos 7 / pass 9 / fail 4 / unknown 1）。
+- CentOS 7 systemd 219 不支持 `ProtectSystem=strict`/`ReadOnlyPaths`，已改用 `full` 并记录；以 root 运行以读取 `/etc/shadow`。
+
 ## 4. 已知缺口
 
-- Agent 以 `--once` 手动运行，未安装 systemd 常驻；目标机重启后不会自动回连。
-- 服务端证书已重签并加入公网 IP SAN `120.26.184.224`（见后续加固记录）。
+- ~~Agent 以 `--once` 手动运行~~ 已安装 systemd 常驻并验证自动轮询；未做整机重启验证。
+- 服务端证书已含公网 IP SAN；TLS 层已强制客户端证书。
 - TLS 层已改为 `rejectUnauthorized: true`（见 2026-12-12 后续加固）；无证书/非本 CA 证书在握手阶段失败。
 - 未验证 IPv6 公网路径（主机无全局 IPv6）。
 - 安全组由用户控制台配置，本仓库无其变更记录；本次仅能通过外部探测间接验证。

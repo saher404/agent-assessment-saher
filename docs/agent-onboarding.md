@@ -1,6 +1,6 @@
 # 目标主机 Agent 接入（草案，未安装）
 
-状态：启动入口与证书流程已实现并测试；**未在任何目标主机安装常驻服务**。远程接入前必须先确认网络路径。
+状态：启动入口、证书流程与 systemd 单元已在 CentOS 7.9 测试机实际安装并验证（2026-12-12，用户批准）。
 
 ## 1. 网络前提
 
@@ -46,23 +46,34 @@ systemd 单元（示例，需按主机调整，**未安装**）：
 
 ```ini
 [Unit]
-Description=Baseline agent (read-only)
+Description=Baseline agent (read-only polling)
 After=network-online.target
+Wants=network-online.target
 
 [Service]
-User=baseline-agent
+Type=simple
 WorkingDirectory=/opt/agent-assessment
-ExecStart=/usr/bin/python3 -m baseline.agent_cli --control-url https://<host>:8788 \
+Environment=PYTHONPATH=/opt/agent-assessment
+ExecStart=/usr/bin/python3 -u -m baseline.agent_cli --control-url https://<host>:8788 \
   --host-id bj-centos79 --key /etc/agent-assessment/bj-centos79.key \
-  --cert /etc/agent-assessment/bj-centos79.pem --ca /etc/agent-assessment/ca.pem
-Restart=on-failure
+  --cert /etc/agent-assessment/bj-centos79.pem --ca /etc/agent-assessment/ca.pem --interval 30
+Restart=always
+RestartSec=5
 NoNewPrivileges=true
-ProtectSystem=strict
-ReadOnlyPaths=/etc /var/log /proc
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
 ```
+
+注意：
+
+- CentOS 7 的 systemd 219 **不支持** `ProtectSystem=strict` 与 `ReadOnlyPaths`（会告警并忽略），因此用 `full`；
+- Agent 以 root 运行：读取 `/etc/shadow` 做哈希与账号检查需要；单元已加 `NoNewPrivileges/ProtectSystem/ProtectHome/PrivateTmp`；
+- 必须 `python3 -u`，否则 journal 中看不到轮询日志（stdout 缓冲）。
+
 
 ## 5. 验证与回滚
 
