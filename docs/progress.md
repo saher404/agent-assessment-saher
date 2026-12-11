@@ -53,3 +53,7 @@
 ### Stage 0：发布中断恢复（2026-12-11）
 
 新增注入式回归：case.json 后崩溃、manifest 后崩溃、case.json 前崩溃三种时点。修复前重试不更新索引（publish_seq 停在 1）。修复后：重试自愈 manifest/index 且不重复记录（verify checked 仍为 8），publish_seq 单调递增（后续发布为 3）；case.json 前崩溃不留案件目录，重试得到 revision 1 / seq 1，verify 4 条。Python 全量 52/52。尚未部署运行服务，服务端 ListCases 对真正损坏 case.json 的 UNAVAILABLE 语义保持不变。
+
+### Stage 0 汇总（2026-12-11）
+
+主要数据一致性风险全部红绿回归：人工确认版本护栏、证据签名、来源/授权/会话去重、案件元数据幂等、发布中断恢复。云端隔离执行 Node 121/121、Python 52/52、build 一致。周期任务清单（两个测试性 cron）、停用/回滚预案已写入 [证据汇总](evidence/stage0-baseline.md)，尚未执行停用。剩余：日志保留范围/轮转判定、syslog 跨年与时区、模型错误正文、队首阻塞指标、finishReason 校验；Stage 0 保持进行中。
