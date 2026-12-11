@@ -56,11 +56,13 @@
 | `server/envelope.mjs` | 任务凭据签发/校验、nonce 防重放 |
 | `server/auth.mjs` | 角色权限、主机范围、设备身份 |
 | `server/control-store.mjs` | SQLite 持久化（设备/任务/审计），重启恢复与幂等键保留 |
+| `server/report.mjs` | 任务报告 JSON/Markdown 渲染，逐主机状态、计数、规则结论与 EOL |
 | `tests/control-plane.test.mjs` | 7 条契约测试（注册、撤销、凭据绑定/过期/篡改、重放、RBAC、部分成功、取消/超时） |
 | `server/api.mjs` | 受鉴权 HTTP API：设备审批、任务发布/查询/取消、Agent 认领与上报、证书轮换 |
 | `server/ca.mjs` | OpenSSL CA/服务端/设备证书签发与指纹计算 |
 | `server/mtls.mjs` | TLS 服务端：Agent 接口强制客户端证书，指纹交给 API 绑定设备 |
 | `tests/control-store.test.mjs` | 3 条持久化测试（设备/审计跨重启、任务进度与幂等键、租约超时落盘） |
+| `tests/control-report.test.mjs` | 3 条报告测试（JSON、Markdown/EOL、报告接口鉴权与 404） |
 | `tests/control-api.test.mjs` | 5 条端到端测试（鉴权、设备审批越权、任务 RBAC/幂等、Agent 绑定与防重放、取消终态） |
 | `tests/control-mtls.test.mjs` | 1 条真实 TLS 端到端（证书签发/信任、已批准可认领、撤销 403、未绑定 401、无证书访问 Agent 接口 401、操作员 bearer 可用） |
 
@@ -76,6 +78,7 @@
 | `POST /api/v1/tasks` | `task:create` | 目标主机必须已批准且在凭据范围内；`clientRequestId` 幂等 |
 | `GET /api/v1/tasks[?hostId=]`、`GET /api/v1/tasks/{id}` | `task:read` | 查询 |
 | `POST /api/v1/tasks/{id}/cancel` | `task:cancel` | 仅未结束任务 |
+| `GET /api/v1/tasks/{id}/report[?format=md]` | `task:read` | 生成 JSON/Markdown 任务报告（不触发采集） |
 | `POST /api/v1/agent/claim` | `task:claim`（agent） | 认领发给本主机的任务并返回 envelope |
 | `POST /api/v1/agent/report` | `task:report`（agent） | 校验 envelope、防重放，再开始并上报结果 |
 

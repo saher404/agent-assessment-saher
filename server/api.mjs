@@ -5,6 +5,7 @@ import http from "node:http";
 import { AuthError, TokenDirectory, deviceIdentity } from "./auth.mjs";
 import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./envelope.mjs";
 import { RegistryError } from "./registry.mjs";
+import { buildTaskReport, renderTaskMarkdown } from "./report.mjs";
 import { TaskError } from "./tasks.mjs";
 
 const MAX_BODY = 64 * 1024;
@@ -46,6 +47,11 @@ async function readJson(req) {
   } catch {
     throw new HttpError(400, "invalid_input", "请求体不是合法 JSON");
   }
+}
+
+function text(res, status, body, contentType) {
+  res.writeHead(status, { "content-type": contentType, "cache-control": "no-store" });
+  res.end(body);
 }
 
 function bearer(req) {
@@ -144,6 +150,16 @@ export function createHandler({
       const task = store.getTask(parts[3]);
       if (!task) throw new HttpError(404, "not_found", "任务不存在");
       return json(res, 200, task);
+    }
+    if (parts[2] === "tasks" && parts[4] === "report" && method === "GET") {
+      directory.authorize(identity(req), "task:read");
+      const task = store.getTask(parts[3]);
+      if (!task) throw new HttpError(404, "not_found", "任务不存在");
+      const report = buildTaskReport(task);
+      if ((url.searchParams.get("format") ?? "json") === "md") {
+        return text(res, 200, renderTaskMarkdown(report), "text/markdown; charset=utf-8");
+      }
+      return json(res, 200, report);
     }
     if (parts[2] === "tasks" && parts[4] === "cancel" && method === "POST") {
       directory.authorize(identity(req), "task:cancel");
