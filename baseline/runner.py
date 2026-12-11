@@ -27,8 +27,9 @@ def subprocess_runner(command, timeout=DEFAULT_TIMEOUT):
     try:
         completed = subprocess.run(
             list(command),
-            capture_output=True,
-            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
             timeout=timeout,
             check=False,
         )
