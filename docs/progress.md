@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 3：CentOS 7.9 真机日志来源验证（2026-12-12）
+
+在用户提供的 CentOS 7.9 上用 Python 3.6 调用 `HostSources.read()`：平台识别 `rhel`、使用 `/var/log/secure`（3748 行、status ok），journal 窗口内 651 条，前 500 行解析出 33 个白名单事件，维护记录未配置。顺带修复 `collector/triage_sources.py` 的 3.7+ 语法/参数（future annotations、text/capture_output），本机测试全量 159 仍通过。证据见 [stage3-centos-sources.md](evidence/stage3-centos-sources.md)。未安装常驻 Agent、未接入控制面。
+
 ### Stage 2/3：Agent 拒绝非基线 workflow（2026-12-12）
 
 控制面支持 `alert/baseline/host-triage` 三种任务，而 Python Agent 只实现基线。修正为：认领到非 `baseline` 任务时回传 `failed` + `errorClass=unsupported_workflow`，不采集、不伪造结果。新增 1 条测试；Python 全量 **159**（3 项环境跳过）。契约见 [host-baseline.md](host-baseline.md)。
