@@ -17,6 +17,7 @@ import {
   planTriage,
 } from "./model.mjs";
 import { buildTriageReport, flushTriageReports } from "./report.mjs";
+import { runInvestigation } from "./investigation.mjs";
 import { evaluateTriage, loadTriageRules } from "./rules.mjs";
 import { TriageStore } from "./store.mjs";
 
@@ -123,45 +124,40 @@ export async function runCase({
     packages.auth = { document: auth.document, sha256: auth.sha256 };
     rpcCalls.push(auth.call);
 
-    let evaluation = evaluateTriage({ caseDocument, packages, rules, loginHistory });
-    let lastPlan = null;
-    let lastCall = null;
-    let supplements = 0;
+    const investigation = await runInvestigation({
+      maxRounds: rules.maxSupplementRpc,
+      packages,
+      allowedActionsFor,
+      plan: async (input) => {
+        const planned = await planTriage({
+          adapter,
+          schema: planSchema,
+          systemPrompt: prompt,
+          caseDocument,
+          evaluation: input.evaluation,
+          evidenceIds: input.evidenceIds,
+          allowedActions: input.allowedActions,
+        });
+        modelCalls.push(planned.call);
+        return planned;
+      },
+      fetchGroup: async (group) => {
+        const fetched = await gateway.getCaseEvidence({
+          hostId,
+          caseId: summary.case_id,
+          revision: summary.revision,
+          group,
+        });
+        rpcCalls.push(fetched.call);
+        return { package: { document: fetched.document, sha256: fetched.sha256 }, call: fetched.call };
+      },
+      evaluate: () => evaluateTriage({ caseDocument, packages, rules, loginHistory }),
+    });
 
-    while (supplements < rules.maxSupplementRpc) {
-      const allowed = allowedActionsFor(packages);
-      const { plan, call } = await planTriage({
-        adapter,
-        schema: planSchema,
-        systemPrompt: prompt,
-        caseDocument,
-        evaluation,
-        evidenceIds: Object.values(packages).map((item) => item.document.package_id),
-        allowedActions: allowed,
-      });
-      lastPlan = plan;
-      lastCall = call;
-      modelCalls.push(call);
-
-      const group =
-        plan.action === "read_activity"
-          ? "activity"
-          : plan.action === "read_maintenance"
-            ? "maintenance"
-            : null;
-      if (!group || packages[group]) break;
-
-      const fetched = await gateway.getCaseEvidence({
-        hostId,
-        caseId: summary.case_id,
-        revision: summary.revision,
-        group,
-      });
-      packages[group] = { document: fetched.document, sha256: fetched.sha256 };
-      rpcCalls.push(fetched.call);
-      supplements += 1;
-      evaluation = evaluateTriage({ caseDocument, packages, rules, loginHistory });
-    }
+    const evaluation = investigation.evaluation;
+    const lastPlan = investigation.lastPlan;
+    const lastCall = investigation.lastCall;
+    const supplements = investigation.supplements;
 
     // 研判阶段：模型基于已提交事实做解释/假设/影响；失败不改变规则结论。
     let modelAnalysis = null;
@@ -241,6 +237,10 @@ export async function runCase({
       supplement_rpc: supplements,
       rpc_calls: rpcCalls.length,
       model_calls: modelCalls.length,
+      investigation: {
+        rounds: investigation.trace.length,
+        stop_reason: investigation.stopReason,
+      },
       model_analysis: modelAnalysis ? { ok: true } : { ok: false, error_class: analysisError?.error_class ?? null },
       reports,
     };

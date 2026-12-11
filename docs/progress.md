@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 3 开始：受限调查循环模块（2026-12-11）
+
+新增 `agent/triage/investigation.mjs` 与 `tests/triage-investigation.test.mjs`（7 条）：预算内逐轮规划、只接受 read_activity/read_maintenance、summarize/human_review/重复组/预算四种停止原因、越权动作不取数、取数失败保留已有证据、非法预算立即失败。应急工作流改为复用该模块，原有 triage-workflow 测试保持通过；任务摘要新增 `investigation.rounds/stop_reason`。尚未接入多主机路由与自主假设跟踪；模型结论契约保持现有 `triage-analysis`。
+
 ### Stage 5 进展：控制台页面（2026-12-11）
 
 新增 `server/web/{index.html,app.js,styles.css}`：登录（令牌仅 sessionStorage）、设备列表与批准/撤销、任务发布/列表/取消、Markdown 报告查看。API 增加固定白名单静态路由（`/`、`/assets/app.js`、`/assets/styles.css`），不按请求路径拼接文件系统路径。新增 `tests/control-web.test.mjs` 3 条：内容类型、页面无内嵌令牌、目录穿越与任意路径 404、静态资源不绕过 API 鉴权。Node 全量通过。未做 CSRF/cookie 会话、审计导出与分页；页面尚未在浏览器中人工验收。

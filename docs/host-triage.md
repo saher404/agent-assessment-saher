@@ -79,3 +79,12 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 ### 发布中断与恢复（2026-12-11）
 
 发布仍是多个原子写步骤，但重试会先自愈：若 case.json 已写而 manifest/index 未更新，重试补齐缺失的 manifest 记录（不重复追加）并把索引推进到该 revision，publish_seq 取索引与 case.json 的较大值再 +1，避免序号复用导致游标跳案。case.json 先于 revision 归档写入，归档缺失时由已提交 payload 重建；revision 目录不再预创建，崩溃在 case.json 之前不会留下 ListCases 可见的半成品案件目录。若证据已写而 case.json 未写，重试按同一 revision 覆盖原子文件。已发布历史证据仍不可变。
+
+## Stage 3 受限调查循环（2026-12-11）
+
+`agent/triage/investigation.mjs` 把原有“最多两次补证”的循环抽成可测试模块：
+
+- 模型每轮只能从 `allowed_actions` 选择 `read_activity` / `read_maintenance`；`summarize` / `human_review` 表示停止，其他动作即使模型返回也不会取数。
+- 预算由 `maxSupplementRpc` 决定；同一证据组不重复取；`trace` 记录每轮动作、原因、允许动作与取数组，`stop_reason` 为 `planner_stop` / `human_review` / `already_fetched` / `budget`。
+- 取数失败向上抛出，调用方保留已取得的证据并走原有 `incomplete` 语义；模块本身不做 IO。
+- 应急工作流已复用该模块，行为与既有测试一致；任务摘要新增 `investigation.rounds/stop_reason` 便于报告与审计。
