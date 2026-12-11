@@ -24,9 +24,22 @@
 
 `metrics` 提供 `input/kept/suppressed/suppressed_by_reason/groups/high_severity_input/high_severity_kept`，均为绝对数与分母可直接引用；不使用单一“降噪百分比”作为结论。
 
-## 4. 已知限制与下一步
+## 4. 导入 CLI
 
-- 未实现 CSV/JSON 文件导入命令行、持久化与幂等存储；当前输入为已解析行。
+```bash
+python -m alerts.cli --input alerts.json --out report.json
+python -m alerts.cli --input alerts.csv --format csv --maintenance windows.json --store decisions
+```
+
+- JSON 支持数组或 `{"alerts": [...]}`；CSV 用表头映射同名字段，空值视为 null。
+- 报告只含 `alert_id/指纹/处置/理由` 与指标，不含原始正文；输入 SHA-256 写入 `--store/manifest.jsonl`。
+- 相同输入（SHA-256 相同）且报告仍存在时直接返回已有结果（`idempotent=true`），不重复写 manifest。
+- 退出码：0 处理完成（允许部分行被拒）；2 输入不可读或 JSON 非法。
+- 原子写报告（临时文件 + `os.replace`）。
+
+## 5. 已知限制与下一步
+
+- 持久化仅为 manifest 级审计（输入指纹/计数/报告路径），未实现告警库、人工标签与重放查询。
 - 未实现规则级 allowlist、节流（throttle）与跨主机关联；关联仅按主机与时间窗。
 - 未接入模型研判（只允许对保留告警做解释与建议，不改变 `decision`）。
 - 未做留出集评测（误抑制率、漏升级、人工队列变化）；真实告警数据未入库。
