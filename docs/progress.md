@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 1/5：服务端证书可配置 SAN（2026-12-12）
+
+`issueServerCertificate` 增加 `extraSans`（`IP:`/`DNS:` 白名单、去重、默认保留回环），CLI 支持重复 `--san`；新增 `tests/ca-san.test.mjs`（4 条：默认/去重、非法 SAN 拒绝、证书含额外 SAN、mTLS 非回环需显式允许）。Node 全量 199。云部署文档补充容器 mTLS 绑定与远程接入的端口/SAN 前置条件。
+
 ### Stage 2：CentOS 7.9 真机只读基线（2026-12-12，用户提供测试机）
 
 用户提供华北2（北京）CentOS 7.9 测试机（`i-2zeezoit7p4nxpkyl0xy`）。为兼容系统自带 Python 3.6.8，修复 `subprocess.run` 的 3.7+ 参数（`capture_output/text` → `stdout/stderr/universal_newlines`）；真实执行结果：13/13 采集域 ok、平台识别 `centos 7 (rhel, eol=true)`、pass 10 / fail 4（OS-001 EOL、SSH-001 root 登录、SSH-002 密码登录、FW-001 firewalld 未运行）、FILE-002 首次 unknown 二次 pass。另修复 firewalld `--state` 返回 252/`not running` 被判为采集失败的问题，现识别为“未启用”。未安装软件、未接入 Agent、未整改。证据见 [stage2-centos.md](evidence/stage2-centos.md)。

@@ -120,6 +120,7 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 
 - `standalone` 设置 `CONTROL_MTLS_PORT` + `CONTROL_MTLS_{KEY,CERT,CA}` 时额外启动 mTLS 监听（默认 `127.0.0.1`）。
 - 证书签发：`node tools/issue-cert.mjs --out-dir ./pki --host-id lab-a`（设备）或 `--server`（服务端）；
+  服务端证书默认 SAN 为 `127.0.0.1/localhost`，远程接入用 `--san DNS:cp.example.internal --san IP:10.0.0.5` 追加；
   输出仅含指纹与路径，私钥不入库。
 - 接入流程：设备注册时带 `certificateFingerprint` → 审批 → Agent 用客户端证书调用 `/api/v1/agent/claim`；
   未绑定或未提供证书 → 401。

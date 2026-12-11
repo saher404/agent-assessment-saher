@@ -19,11 +19,15 @@ if (!outDir) {
 const caDir = arg("ca-dir", path.join(outDir, "ca"));
 const hostId = arg("host-id");
 const serverMode = process.argv.includes("--server");
+const extraSans = [];
+for (let index = 0; index < process.argv.length; index += 1) {
+  if (process.argv[index] === "--san" && process.argv[index + 1]) extraSans.push(process.argv[index + 1]);
+}
 
 mkdirSync(outDir, { recursive: true });
 const ca = createCa({ dir: caDir });
 const result = serverMode
-  ? issueServerCertificate({ ca, dir: path.join(outDir, "server") })
+  ? issueServerCertificate({ ca, dir: path.join(outDir, "server"), extraSans })
   : hostId
     ? issueDeviceCertificate({ ca, hostId, dir: path.join(outDir, hostId) })
     : null;

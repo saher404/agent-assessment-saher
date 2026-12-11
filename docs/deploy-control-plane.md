@@ -60,8 +60,11 @@ npm run start:control-plane                        # 仅 127.0.0.1:8787
 
 4. 对外访问（如需）：在反向代理后提供 HTTPS，并保持 `same-origin`；为 cookie 增加 `Secure` 需要 HTTPS 终止。
 
-5. Agent 接入：为每台目标机签发设备证书（`server/ca.mjs` 的流程，尚未有 CLI），用 mTLS 连接；控制面目前提供
-   HTTP/TLS 包装模块，但生产接线尚未完成，接入前需先补 `createMtlsServer` 的部署入口。
+5. Agent 接入：`node tools/issue-cert.mjs --out-dir /root/control-plane/pki --host-id <host>` 签发设备证书，
+   注册时带 `certificateFingerprint`，Agent 走 mTLS。
+   - 容器内 `CONTROL_MTLS_HOST=0.0.0.0` 才能被 docker-proxy 转发（宿主发布仍限制 `127.0.0.1`）；
+   - 若需远程 Agent 直连，必须先获批暴露端口/安全组，并用 `--san` 把对外 IP/DNS 写入服务端证书；
+   - 示例见 [stage5 证据](evidence/stage5-cloud-control-plane.md)。
 
 ## 3. 安全与运维清单
 

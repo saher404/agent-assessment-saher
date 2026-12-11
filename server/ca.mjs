@@ -48,7 +48,19 @@ export function createCa({ dir, commonName = "control-plane-ca" }) {
   return { keyPath, certPath, certPem: readFileSync(certPath, "utf8") };
 }
 
-export function issueServerCertificate({ ca, dir, commonName = "control-plane" }) {
+const SAN_PATTERN = /^(IP:[0-9a-fA-F:.]+|DNS:[A-Za-z0-9*.-]+)$/;
+
+export function normalizeSans(extraSans = []) {
+  const result = ["IP:127.0.0.1", "DNS:localhost"];
+  for (const raw of extraSans) {
+    const value = String(raw).trim();
+    if (!SAN_PATTERN.test(value)) throw new CaError("invalid_input", `非法 SAN: ${raw}`);
+    if (!result.includes(value)) result.push(value);
+  }
+  return result;
+}
+
+export function issueServerCertificate({ ca, dir, commonName = "control-plane", extraSans = [] }) {
   mkdirSync(dir, { recursive: true });
   const keyPath = path.join(dir, "server.key");
   const csrPath = path.join(dir, "server.csr");
@@ -58,7 +70,7 @@ export function issueServerCertificate({ ca, dir, commonName = "control-plane" }
   run(["req", "-new", "-key", keyPath, "-subj", `/CN=${commonName}`, "-out", csrPath]);
   writeFileSync(
     extPath,
-    "basicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n",
+    `basicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectAltName=${normalizeSans(extraSans).join(",")}\n`,
     "utf8"
   );
   run([
