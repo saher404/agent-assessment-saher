@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 2 进展：Agent 任务闭环（2026-12-11）
+
+新增 `baseline/agent.py` 与 `tests/test_baseline_agent.py`（5 条）：认领→采集→规则→上报；空闲不上报；403 不上报；采集异常上报 `failed/internal`；上报失败抛错。控制面 `report` 现可携带 ≤8KB 的结构化 `result` 并落库（`hosts[hostId].result`），新增 API 断言。结果只回传计数/平台/规则状态，不回传原始事实。Python 全量 76（3 项 POSIX 跳过）。真实 mTLS 客户端调用与真实主机采集待授权后验证。
+
 ### Stage 2 开始：跨发行版基线采集与规则（2026-12-11）
 
 新增 `baseline/{platforms,collect,rules}.py` 与 `tests/test_baseline.py`（11 条）：os-release 识别 Ubuntu/Debian/CentOS 7.9（CentOS 7 标记 EOL）；固定命令清单 + 可注入执行器；账户 shadow 不可读记为 partial；规则 8 条（OS/SSH×2/空口令/UID0/cron 权限/不安全服务/磁盘）输出 `pass/fail/unknown/not_applicable`，未知与采集失败不得判 pass；规则只读事实、不做 IO。契约见 [host-baseline.md](host-baseline.md)。Python 全量 71（3 项 POSIX 跳过）。真实 Ubuntu/CentOS 主机验证、进程/防火墙/文件哈希等域、例外与趋势尚未实现。

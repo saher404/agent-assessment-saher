@@ -82,6 +82,7 @@ export class TaskStore {
             finishedAt: null,
             errorClass: null,
             resultRef: null,
+            result: null,
           },
         ])
       ),
@@ -119,7 +120,7 @@ export class TaskStore {
     return this.get(taskId);
   }
 
-  report({ taskId, hostId, status, errorClass = null, resultRef = null }) {
+  report({ taskId, hostId, status, errorClass = null, resultRef = null, result = null }) {
     if (!["succeeded", "failed", "timed_out"].includes(status)) {
       throw new TaskError("invalid_input", `不支持的上报状态 ${status}`);
     }
@@ -131,6 +132,7 @@ export class TaskStore {
     host.status = status;
     host.errorClass = errorClass;
     host.resultRef = resultRef;
+    host.result = result;
     host.finishedAt = this.now();
     host.leaseUntil = null;
     task.updatedAt = host.finishedAt;

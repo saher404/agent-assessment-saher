@@ -140,10 +140,18 @@ test("Agent 认领与上报：主机绑定、envelope 防重放", async () => {
 
     const reported = await call(baseUrl, "POST", "/api/v1/agent/report", {
       token: "agent-lab-a-token-01",
-      body: { hostId: "lab-a", taskId, status: "succeeded", envelope: claimed.body.envelope, resultRef: "reports/a" },
+      body: {
+        hostId: "lab-a",
+        taskId,
+        status: "succeeded",
+        envelope: claimed.body.envelope,
+        resultRef: "reports/a",
+        result: { rules_version: "baseline-rules-v1", counts: { pass: 8 } },
+      },
     });
     assert.equal(reported.status, 200);
     assert.equal(reported.body.task.status, "succeeded");
+    assert.deepEqual(reported.body.task.hosts["lab-a"].result, { rules_version: "baseline-rules-v1", counts: { pass: 8 } });
 
     const replay = await call(baseUrl, "POST", "/api/v1/agent/report", {
       token: "agent-lab-a-token-01",

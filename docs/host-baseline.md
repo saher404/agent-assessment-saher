@@ -57,7 +57,16 @@
 
 `evaluate(evidence)` 输出：`rules_version`、`platform`、`coverage`、`findings[{rule_id,title,status,severity,detail,evidence}]`、`counts`、`eol`。每条 finding 带事实字段指针（`facts.*`），便于回溯证据。
 
-## 5. 已知限制
+## 5. Agent 流程
+
+`baseline/agent.py` 提供 Agent 侧闭环：`claim`（认领主机任务）→ 只读采集与规则判定 → `report` 回传结果摘要。
+
+- 传输层可注入；部署时用 `https_transport(...)` 携带设备客户端证书访问控制面。
+- 结果只含 `rules_version`、平台摘要（含 `eol`）、`counts` 与最多 20 条 `{rule_id,status}`，**不回传原始事实或日志**；控制面单次结果上限 8KB。
+- 认领 404 → 空闲退出，不上报；403/401 → 返回错误类型，不上报；采集异常 → 上报 `failed` 且 `errorClass=internal`，不静默退出。
+- 规则出现 `fail` 不代表任务失败：任务状态只表示执行是否完成，判定在结果摘要中。
+
+## 6. 已知限制
 
 - 只覆盖上表 8 项；进程/启动项/防火墙/关键文件哈希/内核参数等域尚未实现。
 - 未做真实主机验证：当前仅为固定样本单元测试；接入真实 Ubuntu/CentOS 目标需用户授权。

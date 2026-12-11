@@ -183,6 +183,16 @@ export function createHandler({
       const payload = verifyEnvelope({ secret, token: body.envelope, expectedHostId: body.hostId, now: now() });
       if (payload.taskId !== body.taskId) throw new HttpError(403, "forbidden", "envelope 与任务不匹配");
       nonces.consume(payload);
+      let result = null;
+      if (body.result !== undefined && body.result !== null) {
+        if (typeof body.result !== "object" || Array.isArray(body.result)) {
+          throw new HttpError(400, "invalid_input", "result 必须是对象");
+        }
+        if (JSON.stringify(body.result).length > 8192) {
+          throw new HttpError(413, "invalid_input", "result 超过 8KB");
+        }
+        result = body.result;
+      }
       const task = store.startTask({ taskId: body.taskId, hostId: body.hostId });
       const updated = store.reportTask({
         taskId: body.taskId,
@@ -190,6 +200,7 @@ export function createHandler({
         status: body.status,
         errorClass: body.errorClass ?? null,
         resultRef: body.resultRef ?? null,
+        result,
       });
       return json(res, 200, { task: updated, startedFrom: task.status });
     }
