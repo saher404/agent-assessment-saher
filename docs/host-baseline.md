@@ -101,6 +101,14 @@ python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-
 - 文件哈希参考：`python -m baseline.run --hash-reference /path/hashes.json` 首次生成，之后每次比较；
   参考文件只含路径与 SHA-256，不含文件内容，应放在受控路径。
 
+## 5.3 Agent 与控制面 mTLS
+
+- `https_transport` 使用设备客户端证书 + CA 校验访问控制面 mTLS 端口；主机名校验关闭（依赖 CA 与证书指纹绑定），
+  `certfile/keyfile` 参数顺序已修正并用真实证书验证。
+- 端到端测试 `tests/test_control_agent_mtls_e2e.py`：签发服务端/设备证书 → 注册绑定指纹 → 审批 → mTLS 认领 →
+  固定采集 → 回传 → 任务 `succeeded`；未绑定证书返回 `unauthenticated`。
+- 生产启用需在控制面挂载 PKI 目录并设置 `CONTROL_MTLS_*`，云端当前未启用。
+
 ## 6. 已知限制
 
 - 覆盖上表 14 项；进程启动项详情、用户登录历史、文件内容变更审计（仅哈希漂移）尚未实现。

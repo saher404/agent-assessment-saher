@@ -49,7 +49,7 @@ def https_transport(base_url, key_path, cert_path, ca_path, timeout=10):
     def call(method, path, body=None):
         url = urlparse(base_url)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        context.load_cert_chain(key_path, cert_path)
+        context.load_cert_chain(certfile=cert_path, keyfile=key_path)
         context.load_verify_locations(ca_path)
         context.check_hostname = False
         connection = http.client.HTTPSConnection(
