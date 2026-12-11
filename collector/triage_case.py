@@ -4,8 +4,6 @@
 三组不可变证据包（摘要外置），revision 递增，旧修订保留。
 """
 
-from __future__ import annotations
-
 import argparse
 import contextlib
 import hashlib

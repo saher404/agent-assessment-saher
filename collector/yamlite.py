@@ -12,8 +12,6 @@
 遇到这些写法立即抛 `YamlSubsetError`，避免"看起来解析了、其实语义不同"。
 """
 
-from __future__ import annotations
-
 import re
 from typing import Any, List, Tuple
 

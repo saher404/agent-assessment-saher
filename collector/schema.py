@@ -4,8 +4,6 @@
 避免出现"看起来校验了、其实被忽略"的假象。
 """
 
-from __future__ import annotations
-
 import json
 import re
 from typing import Any, Dict
