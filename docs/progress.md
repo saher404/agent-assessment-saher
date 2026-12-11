@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 1 进展：控制面持久化（2026-12-11）
+
+新增 `server/control-store.mjs` 与 `tests/control-store.test.mjs`（3 条）：设备/任务/审计落 SQLite；每次变更单事务；审计只追加一次、重启不重复；任务进度与 `clientRequestId` 幂等键跨重启保留；租约超时状态持久化。持久化复用已测试的注册表与任务状态机，单进程写入，多实例前需改为行级 CRUD。本机 Node 全量 133/133。HTTP API 与 mTLS 证书仍待实现，Stage 1 保持进行中。
+
 ### Stage 1 开始：控制面核心模型（2026-12-11）
 
 新增 `server/{registry,tasks,envelope,auth}.mjs` 与 `tests/control-plane.test.mjs`（7 条），并纳入 `npm run test:node`。覆盖：设备注册只能 pending、批准前拒绝、撤销后拒绝、审计；任务多主机状态机、幂等创建、部分成功、取消、租约超时；任务凭据绑定主机/工作流/策略版本、过期、篡改签名拒绝、nonce 防重放；RBAC 角色与主机范围。契约见 [control-plane.md](control-plane.md)。本地 Node 7/7 通过；HTTP API、SQLite 持久化与真实 mTLS 证书尚未实现，Stage 1 保持进行中。

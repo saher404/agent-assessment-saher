@@ -55,12 +55,15 @@
 | `server/tasks.mjs` | 多主机任务状态机、幂等创建、取消、租约超时 |
 | `server/envelope.mjs` | 任务凭据签发/校验、nonce 防重放 |
 | `server/auth.mjs` | 角色权限、主机范围、设备身份 |
+| `server/control-store.mjs` | SQLite 持久化（设备/任务/审计），重启恢复与幂等键保留 |
 | `tests/control-plane.test.mjs` | 7 条契约测试（注册、撤销、凭据绑定/过期/篡改、重放、RBAC、部分成功、取消/超时） |
+| `tests/control-store.test.mjs` | 3 条持久化测试（设备/审计跨重启、任务进度与幂等键、租约超时落盘） |
+
+持久化约定：每次变更在一个 `BEGIN IMMEDIATE` 事务内写库；审计只追加一次（进程内缓冲，写入后清空），重启后不会重复历史动作。当前实现假设单进程写入，多实例部署前必须改为行级 CRUD 与外部分布式锁。
 
 ## 6. 下一阶段（未完成）
 
-1. 持久化（SQLite 事务、迁移）与重启恢复；
-2. HTTP API：`POST /api/v1/tasks`、`GET /api/v1/tasks[/{id}]`、`POST /api/v1/tasks/{id}/cancel`、Agent claim/report；
-3. mTLS 证书签发/轮换/吊销与设备绑定的真实实现；
-4. 控制台 UI 与端到端测试；
-5. 与现有 `host-triage` 采集/报告链路对接（先本地模拟 Agent，再授权实机）。
+1. HTTP API：`POST /api/v1/tasks`、`GET /api/v1/tasks[/{id}]`、`POST /api/v1/tasks/{id}/cancel`、Agent claim/report；
+2. mTLS 证书签发/轮换/吊销与设备绑定的真实实现；
+3. 控制台 UI 与端到端测试；
+4. 与现有 `host-triage` 采集/报告链路对接（先本地模拟 Agent，再授权实机）。
