@@ -57,7 +57,7 @@ node tools/rules-replay.mjs --dir /path/to/real01
 
 契约写"仅绑定 127.0.0.1"，实现按 RFC 1122 的 `127.0.0.0/8` 判回环。本环境样本只出现 `127.0.0.1`，
 两种判定结果一致；若组织要求严格只允许 `127.0.0.1`，改 `isLoopbackIPv4` 一处即可。该差异记入
-[knowledge/cases.md](../knowledge/cases.md)。
+[knowledge/cases.md](../../knowledge/cases.md)。
 
 ## 6. 未决项
 

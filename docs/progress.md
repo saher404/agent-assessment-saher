@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### 文档质量：链接检查（2026-12-11）
+
+新增 `tools/check-doc-links.mjs` 与 `npm run test:docs`：校验 README 与 docs/ 下相对链接目标存在。首跑 152 条链接、发现 1 条失效（`docs/evidence/t04-rules.md` 的 `../knowledge/cases.md` 应为 `../../knowledge/cases.md`），已修正；复跑通过。本检查不联网，只忽略 http(s)/锚点/mailto。
+
 ### Stage 5 进展：控制台证书轮换入口（2026-12-11）
 
 已批准设备新增“轮换证书”按钮（输入新指纹后调用 `rotate-certificate`），与批准/撤销入口齐备；控制台测试保持 9/9。README/handoff 测试计数更新为 Node 187 / Python 157。

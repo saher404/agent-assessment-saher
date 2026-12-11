@@ -46,4 +46,5 @@ C. **真实主机试点**：提供 1 台 Ubuntu/Debian 与 1 台 CentOS 7.9 测�
 npm run test:node
 python -m unittest discover -s tests
 node tools/build-project.mjs --check
+npm run test:docs          # README/docs 相对链接存在性
 ```
