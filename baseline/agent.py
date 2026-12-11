@@ -20,6 +20,29 @@ class AgentError(Exception):
         self.kind = kind
 
 
+def bearer_transport(base_url, token, timeout=10):
+    """测试/本机联调用：明文回环 HTTP + bearer 令牌。生产应使用 https_transport。"""
+    url = urlparse(base_url)
+    if url.scheme != "http" or url.hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise AgentError("configuration", "bearer_transport 只允许回环 HTTP")
+
+    def call(method, path, body=None):
+        connection = http.client.HTTPConnection(url.hostname, url.port or 80, timeout=timeout)
+        payload = json.dumps(body) if body is not None else None
+        headers = {"content-type": "application/json", "authorization": f"Bearer {token}"} if payload else {
+            "authorization": f"Bearer {token}"
+        }
+        try:
+            connection.request(method, path, body=payload, headers=headers)
+            response = connection.getresponse()
+            text = response.read().decode("utf-8")
+            return response.status, (json.loads(text) if text else None)
+        finally:
+            connection.close()
+
+    return call
+
+
 def https_transport(base_url, key_path, cert_path, ca_path, timeout=10):
     """用设备客户端证书访问控制面；主机名校验关闭，依赖 CA 与证书指纹绑定。"""
 

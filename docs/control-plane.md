@@ -84,6 +84,14 @@
 
 服务默认只绑定 `127.0.0.1:0`（测试）或调用方指定回环端口；TLS、鉴权凭据轮换与公网暴露不在本模块内。
 
+## 5.1.0 端到端联调（Node 控制面 + Python Agent）
+
+`tests/test_control_agent_e2e.py` 在本机启动 `server/standalone.mjs`（回环、临时 SQLite），并用 Python
+`baseline/agent.py` 走完：设备申请/审批 → 创建 baseline 任务 → Agent 认领 → 固定采集器 → 规则判定 →
+回传结果 → 报告 Markdown 可读。未审批设备建任务返回 403。测试需要本机同时有 Node 与 Python；缺少 Node 时跳过。
+
+`baseline/agent.py` 另提供 `bearer_transport`（仅回环 HTTP，供联调）；生产仍应使用 `https_transport` 的客户端证书。
+
 ## 5.1.1 本机启动入口（`server/standalone.mjs`）
 
 ```bash
