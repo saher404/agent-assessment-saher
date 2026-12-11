@@ -72,7 +72,7 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 
 ### Stage 2/5 进展：Python Agent mTLS 端到端（2026-12-11）
 
-新增 `tests/test_control_agent_mtls_e2e.py`（2 条，本机实跑）：真实服务端/设备证书 → 绑定指纹注册 → 审批 → Python Agent 经 mTLS 认领 → 采集 → 回传 → 任务 succeeded；未绑定证书 `unauthenticated`。修复 `https_transport` 的 `certfile/keyfile` 传参颠倒（此前未被执行到）。Python 全量 **157**（3 项跳过）。云端未启用 mTLS。
+新增 `tests/test_control_agent_mtls_e2e.py`（2 条，本机实跑）：真实服务端/设备证书 → 绑定指纹注册 → 审批 → Python Agent 经 mTLS 认领 → 采集 → 回传 → 任务 succeeded；未绑定证书 `unauthenticated`。修复 `https_transport` 的 `certfile/keyfile` 传参颠倒（此前未被执行到）。Python 全量 **157**（3 项跳过）；Guest 容器（Python 3.11 + Node 22）内复跑 mTLS E2E **2/2 通过**。云端控制面仍只跑 HTTP，未启用 mTLS。
 
 ### Stage 1/5 进展：mTLS 启动器与证书 CLI（2026-12-11）
 
