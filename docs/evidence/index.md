@@ -33,6 +33,16 @@
 | P01 契约式提示词 | 已完成 | 基线与应急规划提示词重写（字段表、枚举、互斥、选择顺序、禁令、示例、自检）；新增提示词契约测试 | `node --test tests/prompt-contract.test.mjs` 3/3；提交 `9164b1d` | `agent/prompts/triage.md`、`agent/triage/prompts/triage.md` |
 | M01 两段式模型研判 | 已完成 | 新增分析 schema/提示词、`attempt_analysis` 迁移（002）、基线/应急研判阶段与报告章节；模型输出建议结论、假设、影响、建议，代码校验并保留判定权威 | Node 119/119、Python 38/38；云端基线 `model_analysis.ok=true`；应急 rev6 `proposed_verdict=insufficient`、`analysis_error=null`；提交 `296f41f` | `agent/prompts/analysis.md`、`agent/triage/prompts/analysis.md`、`schemas/*-analysis.schema.json` |
 
+
+## 扩展阶段证据（多主机）
+
+| 主题 | 证据 | 验证摘要 |
+|---|---|---|
+| 多主机扩展交接 | [handoff-expansion.md](../handoff-expansion.md) | 阶段完成度、缺口与待授权事项 |
+| Ubuntu 24.04 真实基线 | [stage2-devbox.md](stage2-devbox.md) | 13/13 域覆盖、14 条规则、进程路径与文件哈希漂移；pass 11 / fail 3（第二次） |
+| 告警降噪留出评测 | [stage4-alerts-eval.md](stage4-alerts-eval.md) | 8 条构造样本，误抑制 0/6、漏抑制 0/2、高危误抑制 0 |
+| 控制面云端只回环部署 | [stage5-cloud-control-plane.md](stage5-cloud-control-plane.md) | 127.0.0.1:8787、登录/页面/告警 200、容器重启后设备保留 |
+
 ## 已完成的前置核查
 
 | 项 | 结论 | 位置 |

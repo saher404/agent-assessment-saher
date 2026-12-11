@@ -118,3 +118,22 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | 10 分钟 | 展示调度、真实 Guest、能力目录、鉴权和审计 | 从报告反查一条 OctoBus 调用，说明直连后端会失去哪层授权和审计 |
 | 10 分钟 | 4 分钟基线整改，6 分钟应急案件研判 | 在原始证据上重跑一次对照，再展示缺独立授权材料时结论如何变化 |
 | 5 分钟 | 选 2–3 个实施时实际遇到的问题 | 给出故障证据、定位、修复、复测与仍存在的局限 |
+
+## 扩展阶段验收项（多主机，Stage 0–6）
+
+| 编号 | 验收项 | 状态 | 证据 / 说明 |
+|---|---|---|---|
+| X01 | 控制面设备注册/审批/撤销、任务状态机、幂等与租约 | 已验证 | `tests/control-*.test.mjs`；[control-plane.md](control-plane.md) |
+| X02 | 任务凭据签名/防重放、RBAC 与 host scope | 已验证 | `tests/control-api.test.mjs`、`tests/control-mtls.test.mjs` |
+| X03 | 设备证书 mTLS 认领与未绑定拒绝（Node/Python 双端） | 已验证 | `tests/control-mtls-launcher.test.mjs`、`tests/test_control_agent_mtls_e2e.py` |
+| X04 | 基线规则 14 条、未知不判 pass、角色/例外到期 | 已验证（Ubuntu 24.04 真实） | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md) |
+| X05 | Debian/CentOS 7.9 真实主机兼容与 EOL 决策 | 未验证 | 需用户提供授权测试机 |
+| X06 | 受限调查循环、假设跟踪、双层结论、跨主机守卫/聚合 | 已验证（单元/契约） | [host-triage.md](host-triage.md)；真实两 OS 主机验收未做 |
+| X07 | 告警归一化/降噪/决策库/研判/留出指标 | 已验证（构造样本） | [alerts.md](alerts.md)、[stage4-alerts-eval.md](evidence/stage4-alerts-eval.md) |
+| X08 | 控制台登录、会话/CSRF、设备/任务/报告/告警/审计页 | 已验证（HTTP 级） | [control-plane.md](control-plane.md)；浏览器人工验收未做 |
+| X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
+| X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
+| X11 | 停旧测试 cron 并保留旧数据 | 未执行（需批准） | [switchover-plan.md](switchover-plan.md) |
+| X12 | 真实多主机试点与范围决策 | 未执行（需授权） | [handoff-expansion.md](handoff-expansion.md) |
+
+结论：X01–X04、X06–X10 已验证；X05、X11、X12 需要用户授权或真实目标主机；X08 的人工浏览器验收仍列为待办。
