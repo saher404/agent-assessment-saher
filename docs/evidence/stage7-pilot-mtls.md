@@ -50,6 +50,18 @@ bj-centos79(centos 7): pass 9 / fail 4 / unknown 1
   - 新建任务 `task-e48581f1-74c6-4ca6-828b-3433c6b9d110`，Agent 在约 25 秒内自动认领并完成，状态 `succeeded`（centos 7 / pass 9 / fail 4 / unknown 1）。
 - CentOS 7 systemd 219 不支持 `ProtectSystem=strict`/`ReadOnlyPaths`，已改用 `full` 并记录；以 root 运行以读取 `/etc/shadow`。
 
+## 3.2 设备心跳（2026-12-12）
+
+控制面重启加载 `lastSeenAt` 后，常驻 CentOS Agent 在 30 秒轮询内刷新心跳：
+
+```text
+lab-a       approved  lastSeenAt=null          （旧测试设备，无 Agent）
+bj-centos79 approved  lastSeenAt=2026-12-11T18:35:34.470Z
+devbox      approved  lastSeenAt=null          （无常驻 Agent）
+```
+
+说明空闲轮询也计心跳；无 Agent 的设备保持空值，便于识别失联主机。
+
 ## 4. 已知缺口
 
 - ~~Agent 以 `--once` 手动运行~~ 已安装 systemd 常驻并验证自动轮询；未做整机重启验证。
