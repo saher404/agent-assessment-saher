@@ -1,6 +1,10 @@
 # 进度记录
 
+**2026-12-11 18:52 同步与首项修复更新**：用户授权自主同步后，云机 fetch 证实旧引用过期；16 个代码文件与 GitHub 完全一致，README 属历史版本。已用 stash `sync-preserve-20261211` 保留全部旧改动并 ff-only 到 f9dec72，无 reset/强推。随后在指定云机先复现旧 revision 可关闭新案件的问题，再将状态读取及 revision 校验移入写事务，要求正整数且匹配最新版本；目标 Node 回归 14/14 通过。提交 `ab007a7` 经 bundle 校验同步到本机并成功推送 GitHub（云机直接 push 超时，不以超时当成功）。见[同步与版本护栏证据](evidence/stage0-revision-guard.md)。之前关于等待同步授权/脏树阻塞的记录为历史，现已解除。未重新构建业务镜像、未修改运行中服务或停用 cron；Stage 0 其余风险继续推进。
+
 **2026-12-09 规划交接**　T00–T02 的开发产物作为已交付基础。下一项为 T03，新增应急工作以 IR-T1 至 IR-T4 跟踪。T01 留下的网关审计、模型引用校验、失败回传分别在 T03、T06、T07 验收。本条为计划更新，实际运行记录保留在下表。[当前实施计划](superpowers/plans/2026-12-08-implementation.md)
+
+**2026-12-11 后续扩展规划与 Stage 0（规划已批准；实施受阻）**　已批准多主机安全运营 Agent 扩展路线：告警研判与降噪、Ubuntu/Debian 与 CentOS 7.9 全主机基线、以现有 `host-triage` 为基础的多主机自主应急调查、Web 控制台。主计划、分阶段退出条件、文档维护与旧测试云任务停用政策见[多主机扩展路线图](roadmap-multi-host.md)。已只读核对指定云机目标与现有测试触发器：远端 `/root/agent-assessment` 工作树存在大量未提交和未跟踪改动（模型两段式研判相关文件等），分支 `main` ahead 2；因此依规范暂停远端写入，保护现有工作，不 checkout/pull/覆盖。云端 `baseline-scanner/baseline-scan` 与 `host-triage/host-triage-poll` 当前均 enabled，确认仍是测试性任务；本轮未停用或修改。本机只读回归：`node --test` 覆盖现有 11 个测试文件 → 119/119 pass；`python -m unittest discover -s tests` → 40 tests OK；`node tools/build-project.mjs --check` → 生成项目文件一致。此前针对应急核心的 Node 13/13、Python 12/12 也通过。现有测试尚未覆盖全部静态审阅风险，不据此关闭发布原子性/签名/冲突去重/过期 revision 确认等事项。用户报告已向 GitHub 推送，但只读查询远端当前 main 的 `git ls-remote` 超时，尚未证实云机能看到新提交；最近一次成功的云机只读快照仍显示 ahead 2 且有未提交/未跟踪文件。下一步先再次确认云机远端 refs 和 dirty worktree 的归属，再决定安全同步方式；在此之前不 pull、不覆盖，Stage 0 风险回归和最终候选版本证据尚待完成。未接入新远端主机、未部署控制面/前端、未执行云端写入。旧测试任务须待新链路验收后并经用户单独确认再停用，历史数据保留。
 
 格式与状态词见 [AGENTS.md](../AGENTS.md)。只把实际运行且符合退出条件的任务记为“已验证”；云机或模型凭据暂缺时，对应在线验收单列为待验。
 
