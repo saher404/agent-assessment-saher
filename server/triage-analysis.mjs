@@ -1,6 +1,6 @@
 // 控制面 host-triage 分析：复用现有 triage 规则与研判提示，不改变判定权。
 // 证据包来自目标机 Agent（只含白名单字段）；模型只在手动触发时调用。
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,10 +62,12 @@ export async function analyzeTriageResult({ adapter, result }) {
   const { caseDocument, evaluation, packages } = evaluateTriageResult(result);
   const evidenceIds = Object.values(packages).map((entry) => entry.document.package_id);
   const context = buildTriageAnalysisContext({ caseDocument, evaluation, evidenceIds });
+  let lastText = null;
   const bridged = {
     model: adapter.model,
     async generate(user, { system } = {}) {
       const response = await adapter.generate({ system, user, maxTokens: 6000 });
+      lastText = response.text;
       return {
         text: response.text,
         model: response.model,
@@ -76,11 +78,23 @@ export async function analyzeTriageResult({ adapter, result }) {
       };
     },
   };
-  const { analysis, call } = await analyzeTriage({
-    adapter: bridged,
-    schema: SCHEMA,
-    systemPrompt: PROMPT,
-    context,
-  });
-  return { caseDocument, evaluation, analysis, call, evidenceIds };
+  let parsed;
+  try {
+    parsed = await analyzeTriage({
+      adapter: bridged,
+      schema: SCHEMA,
+      systemPrompt: PROMPT,
+      context,
+    });
+  } catch (error) {
+    if (lastText) {
+      try {
+        writeFileSync("/tmp/triage-model-failure.txt", lastText, { mode: 0o600 });
+      } catch {
+        // 调试文件写入失败不影响主错误
+      }
+    }
+    throw error;
+  }
+  return { caseDocument, evaluation, analysis: parsed.analysis, call: parsed.call, evidenceIds };
 }

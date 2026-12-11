@@ -27,35 +27,39 @@ function stripCodeFence(text) {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
-function extractJsonObject(text) {
-  const start = text.indexOf("{");
-  if (start === -1) return null;
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let index = start; index < text.length; index += 1) {
-    const char = text[index];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
-    if (char === '"') inString = true;
-    else if (char === "{") depth += 1;
-    else if (char === "}") {
-      depth -= 1;
-      if (depth === 0) return text.slice(start, index + 1);
+function extractJsonObjects(text) {
+  const results = [];
+  for (let cursor = 0; cursor < text.length; cursor += 1) {
+    if (text[cursor] !== "{") continue;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = cursor; index < text.length; index += 1) {
+      const char = text[index];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') inString = true;
+      else if (char === "{") depth += 1;
+      else if (char === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          results.push(text.slice(cursor, index + 1));
+          cursor = index;
+          break;
+        }
+      }
     }
   }
-  return null;
+  return results;
 }
 
 function parseJsonText(result) {
   const raw = result.text ?? "";
-  const candidates = [stripCodeFence(raw)];
-  const extracted = extractJsonObject(raw);
-  if (extracted && extracted !== candidates[0]) candidates.push(extracted);
+  const candidates = [stripCodeFence(raw), ...extractJsonObjects(raw)];
   for (const candidate of candidates) {
     try {
       return JSON.parse(candidate);
