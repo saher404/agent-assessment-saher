@@ -20,7 +20,7 @@ export class DeviceRegistry {
     this.audit = [];
   }
 
-  request({ hostId, platform, agentVersion, requestedBy }) {
+  request({ hostId, platform, agentVersion, requestedBy, certificateFingerprint = null }) {
     if (typeof hostId !== "string" || !HOST_ID.test(hostId)) {
       throw new RegistryError("invalid_input", "hostId 不合法");
     }
@@ -43,6 +43,7 @@ export class DeviceRegistry {
       approvedAt: null,
       revokedAt: null,
       revokeReason: null,
+      certificateFingerprint,
     };
     this.devices.set(hostId, device);
     this._audit("request", hostId, requestedBy);
@@ -58,6 +59,33 @@ export class DeviceRegistry {
     device.approvedAt = this.now();
     this._audit("approve", hostId, operator);
     return { ...device };
+  }
+
+  // 证书轮换：只允许已批准设备绑定新指纹，旧指纹立即失效；撤销后的设备拒绝轮换。
+  rotateCertificate(hostId, { fingerprint, operator }) {
+    const device = this._get(hostId);
+    if (device.state !== "approved") {
+      throw new RegistryError("conflict", `设备 ${hostId} 状态为 ${device.state}，不能轮换证书`);
+    }
+    if (typeof fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(fingerprint)) {
+      throw new RegistryError("invalid_input", "fingerprint 必须是 64 位小写十六进制");
+    }
+    const owner = this.findByFingerprint(fingerprint);
+    if (owner && owner.hostId !== hostId) {
+      throw new RegistryError("conflict", "证书指纹已绑定其他设备");
+    }
+    device.certificateFingerprint = fingerprint;
+    device.certRotatedAt = this.now();
+    this._audit("rotate-certificate", hostId, operator, fingerprint);
+    return { ...device };
+  }
+
+  findByFingerprint(fingerprint) {
+    if (typeof fingerprint !== "string") return null;
+    for (const device of this.devices.values()) {
+      if (device.certificateFingerprint === fingerprint) return { ...device };
+    }
+    return null;
   }
 
   revoke(hostId, { operator, reason }) {

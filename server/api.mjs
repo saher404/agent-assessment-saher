@@ -1,8 +1,8 @@
 // 控制面 HTTP API（Stage 1）：设备审批、任务发布/查询/取消、Agent 认领与上报。
-// 只监听调用方指定的回环端口；本模块不负责公网暴露、TLS 证书或静态资源。
+// 只监听调用方指定的回环端口；TLS 由 mtls.mjs 包装，公网暴露不在本模块内。
 import http from "node:http";
 
-import { AuthError, TokenDirectory } from "./auth.mjs";
+import { AuthError, TokenDirectory, deviceIdentity } from "./auth.mjs";
 import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./envelope.mjs";
 import { RegistryError } from "./registry.mjs";
 import { TaskError } from "./tasks.mjs";
@@ -54,7 +54,7 @@ function bearer(req) {
   return match ? match[1] : "";
 }
 
-export function createApiServer({
+export function createHandler({
   store,
   tokens,
   secret,
@@ -66,6 +66,12 @@ export function createApiServer({
   const directory = new TokenDirectory(tokens);
 
   function identity(req) {
+    // mTLS 服务器把客户端证书指纹挂到 req；有指纹时只按设备身份，不退回 bearer。
+    if (req.deviceFingerprint) {
+      const device = store.registry.findByFingerprint(req.deviceFingerprint);
+      if (!device) throw new AuthError("unauthenticated", "客户端证书未绑定设备");
+      return deviceIdentity(device);
+    }
     return directory.identify(bearer(req));
   }
 
@@ -100,6 +106,15 @@ export function createApiServer({
       directory.authorize(identity(req), "device:revoke", [parts[3]]);
       const body = await readJson(req);
       return json(res, 200, store.revokeDevice(parts[3], { operator: body.operator ?? "operator", reason: body.reason }));
+    }
+    if (parts[2] === "devices" && parts[4] === "rotate-certificate" && method === "POST") {
+      directory.authorize(identity(req), "device:approve", [parts[3]]);
+      const body = await readJson(req);
+      return json(
+        res,
+        200,
+        store.registry.rotateCertificate(parts[3], { fingerprint: body.fingerprint, operator: body.operator ?? "operator" })
+      );
     }
 
     // ---- 任务（操作员/查看者） ----
@@ -182,22 +197,25 @@ export function createApiServer({
     throw new HttpError(404, "not_found", "未知路径");
   }
 
-  const server = http.createServer(async (req, res) => {
+  const handler = async (req, res) => {
     try {
       await route(req, res);
     } catch (error) {
-      const status =
-        error instanceof HttpError
-          ? error.status
-          : STATUS_BY_KIND[error?.kind] ?? 500;
-      const kind =
-        error instanceof HttpError
-          ? error.kind
-          : error?.kind ?? "internal";
-      if (status >= 500) console.error(JSON.stringify({ event: "api_error", kind, message: String(error?.message ?? error) }));
+      const status = error instanceof HttpError ? error.status : STATUS_BY_KIND[error?.kind] ?? 500;
+      const kind = error instanceof HttpError ? error.kind : error?.kind ?? "internal";
+      if (status >= 500) {
+        console.error(JSON.stringify({ event: "api_error", kind, message: String(error?.message ?? error) }));
+      }
       json(res, status, { error: { kind, message: error instanceof HttpError || error?.kind ? error.message : "内部错误" } });
     }
-  });
+  };
+
+  return { handler, route, store };
+}
+
+export function createApiServer(deps) {
+  const { handler, store } = createHandler(deps);
+  const server = http.createServer(handler);
   server.controlStore = store;
   return server;
 }

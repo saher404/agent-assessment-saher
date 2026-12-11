@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 1 进展：真实 mTLS 证书（2026-12-11）
+
+新增 `server/ca.mjs`（OpenSSL 生成 CA/服务端/设备证书、SHA-256 指纹）、`server/mtls.mjs`（TLS 服务端，Agent 接口必须带客户端证书）、`tests/control-mtls.test.mjs`（真实 TLS 端到端：已批准证书可认领并上报、撤销设备 403、未绑定证书 401、无证书访问 Agent 接口 401、操作员 bearer 可用）。注册表支持 `certificateFingerprint` 绑定、`rotateCertificate` 轮换与 `findByFingerprint`，API 增加轮换端点。未实现证书自动续期与 CRL/OCSP；私钥不落仓库。本机 Node 全量通过。Stage 1 收口条件已满足，转 Stage 2 前先同步云端证据。
+
 ### Stage 1 进展：控制面 HTTP API（2026-12-11）
 
 新增 `server/api.mjs` 与 `tests/control-api.test.mjs`（5 条端到端）：健康检查/未鉴权 401；设备申请-批准-列表与操作员主机范围越权；任务创建 RBAC、未批准主机拒绝、`clientRequestId` 幂等；Agent 只能认领本主机任务，envelope 绑定与重放拒绝；取消与终态 409。API 只监听调用方指定的回环地址，未接 TLS/公网。Node 全量 138/138。mTLS 证书仍待实现，Stage 1 进行中。
