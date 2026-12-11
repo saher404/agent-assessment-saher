@@ -66,6 +66,22 @@ npm run start:control-plane                        # 仅 127.0.0.1:8787
    - 若需远程 Agent 直连，必须先获批暴露端口/安全组，并用 `--san` 把对外 IP/DNS 写入服务端证书；
    - 示例见 [stage5 证据](evidence/stage5-cloud-control-plane.md)。
 
+## 2.1 浏览器直连（HTTPS 控制台，可选）
+
+控制面支持在 8787 之外再开一个 **HTTPS 控制台监听**（复用服务端证书，不要求客户端证书）：
+
+```bash
+# 容器内追加
+-e CONTROL_HTTPS_PORT=8443 -e CONTROL_HTTPS_HOST=0.0.0.0 \
+-e CONTROL_HTTPS_KEY=/pki/server/server.key -e CONTROL_HTTPS_CERT=/pki/server/server.pem
+-p 8443:8443
+```
+
+- 安全组只放行你自己的出口 IP（`/32`），不要 `0.0.0.0/0`；
+- 服务端证书由本项目 CA 签发，浏览器会提示“未知 CA”，需手动继续（或把 CA 加入信任）；
+- 登录仍使用操作员/查看者令牌；会话/CSRF 与 8787 相同；
+- 更稳妥的生产方案仍是反向代理 + 公网 CA 证书，或 SSH 隧道只在本机转发。
+
 ## 3. 安全与运维清单
 
 - 令牌与 `CONTROL_SECRET` 只放宿主受控文件（600），不进仓库、镜像层或日志；轮换后重启控制面。

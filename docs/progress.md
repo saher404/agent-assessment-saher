@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 5：HTTPS 控制台监听（2026-12-12）
+
+`standalone` 新增可选 `CONTROL_HTTPS_PORT`（复用服务端证书、不要求客户端证书，供浏览器直连）。新增 2 条测试（HTTPS 页面/健康检查、非回环与缺证书校验）；Node 全量通过。云端将启用 8443 并仅放行用户出口 IP；浏览器需接受本项目 CA 的“未知证书”提示。
+
 ### Stage 5：前端页面截图验证（2026-12-12）
 
 用云端备份数据恢复本机演示库（3 设备/5 任务/真实报告），经 Edge headless + CDP 登录并截取设备/任务/报告/告警/告警明细/审计六页：DOM 行数 3/5/1/6，任务报告与告警明细正常渲染，0 JS 异常。截图与步骤见 [stage5-ui-verification.md](evidence/stage5-ui-verification.md)；设备批准/撤销/轮换、任务发布/取消与 CSV 下载留待人工交互验收。
