@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,6 +58,7 @@ class CrossYearTests(unittest.TestCase):
         self.assertEqual(events[0]["observed_at"], "2026-01-01T00:30:00Z")
 
 
+@unittest.skipIf(os.name != "posix", "fake journalctl needs a POSIX shell")
 class JournalRetentionTests(unittest.TestCase):
     def fake(self, earliest_epoch):
         directory = tempfile.mkdtemp()
