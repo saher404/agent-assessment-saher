@@ -70,6 +70,14 @@ function caseDocumentOf(summary, hostId) {
   };
 }
 
+export function assertCaseHost(summary, hostId) {
+  if (summary && typeof summary.host_id === "string" && summary.host_id.length > 0 && summary.host_id !== hostId) {
+    const error = new Error(`案件 ${summary.case_id} 属于主机 ${summary.host_id}，不能由 ${hostId} 处理`);
+    error.kind = "forbidden";
+    throw error;
+  }
+}
+
 export async function runCase({
   gateway,
   adapter,
@@ -85,6 +93,18 @@ export async function runCase({
   now = nowIso(),
   appRunId,
 }) {
+  try {
+    assertCaseHost(summary, hostId);
+  } catch (error) {
+    return {
+      ok: false,
+      case_id: summary?.case_id ?? null,
+      revision: summary?.revision ?? null,
+      error_class: error.kind ?? "forbidden",
+      message: String(error.message ?? error),
+    };
+  }
+
   const attempt = store.beginAttempt({
     appRunId,
     hostId,

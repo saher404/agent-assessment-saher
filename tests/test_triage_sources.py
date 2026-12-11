@@ -94,3 +94,33 @@ class JournalRetentionTests(unittest.TestCase):
         read = sources._journal(WINDOW)
         self.assertEqual(read["status"], "ok")
         self.assertIsNone(sources._journal_earliest())
+
+
+class PlatformLogPathTests(unittest.TestCase):
+    def write_os_release(self, text):
+        directory = tempfile.mkdtemp()
+        path = Path(directory) / "os-release"
+        path.write_text(text, encoding="utf-8")
+        return str(path)
+
+    def test_centos_uses_secure_log(self):
+        osr = self.write_os_release('ID="centos"\nVERSION_ID="7"\n')
+        sources = HostSources(os_release_path=osr)
+        self.assertEqual(sources.platform_family, "rhel")
+        self.assertEqual(sources.auth_log_path, "/var/log/secure")
+
+    def test_debian_uses_auth_log(self):
+        osr = self.write_os_release('ID=debian\nVERSION_ID="12"\n')
+        sources = HostSources(os_release_path=osr)
+        self.assertEqual(sources.auth_log_path, "/var/log/auth.log")
+
+    def test_unknown_family_keeps_default_and_is_recorded(self):
+        osr = self.write_os_release("ID=arch\n")
+        sources = HostSources(os_release_path=osr)
+        self.assertEqual(sources.platform_family, "unknown")
+        self.assertEqual(sources.auth_log_path, "/var/log/auth.log")
+
+    def test_explicit_path_overrides_detection(self):
+        osr = self.write_os_release('ID="centos"\nVERSION_ID="7"\n')
+        sources = HostSources(os_release_path=osr, auth_log_path="/tmp/custom.log")
+        self.assertEqual(sources.auth_log_path, "/tmp/custom.log")

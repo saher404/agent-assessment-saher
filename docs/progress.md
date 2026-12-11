@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 3 进展：分平台日志与跨主机守卫（2026-12-11）
+
+应急采集按发行版选择 `/var/log/auth.log`（Debian）与 `/var/log/secure`（CentOS 7.9），证据包记录 `platform_family`；显式路径优先。Agent 处理案件前校验 `host_id`，不一致返回 `forbidden` 且不取数/不调模型/游标不前进。新增 Python 4 条（平台路径选择）与 Node 1 条（跨主机拒绝）测试。Node 全量、Python 82（3 项 POSIX 跳过）通过。尚未做多主机案件聚合与分平台证据组差异说明。
+
 ### Stage 3 进展：模型结论与处置契约（2026-12-11）
 
 `schemas/triage-analysis.schema.json` 新增必填 `conclusion_statement`，处置建议新增 `approval_required` 与 `evidence_refs`；`agent/triage/model.mjs` 校验处置引用子集与高风险动作必须人工批准；提示词同步更新，报告 Markdown 展示结论陈述。新增 `tests/triage-analysis-contract.test.mjs` 5 条（合法、缺批准拒绝、批准通过、伪造引用拒绝、缺结论拒绝）。Node 全量通过。多主机路由与假设跟踪仍未实现。

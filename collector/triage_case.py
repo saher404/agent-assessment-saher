@@ -292,6 +292,7 @@ def build_package(
         "revision": revision,
         "group": group,
         "window": {"start": window["start"], "end": window["end"]},
+        "platform_family": (reads.get("_meta") or {}).get("platform_family", "unknown"),
         "coverage_detail": {"status": coverage, "sources": source_meta},
         "clock": clock,
         "events": deduped,

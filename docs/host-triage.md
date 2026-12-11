@@ -98,3 +98,10 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 - 代码校验：处置建议引用未提供证据 → `fabricated_evidence`；涉及隔离/封禁/禁用/删除/杀进程/重启/下线/阻断/改密/重置等高风险动作而 `approval_required!=true` → `invalid_output`。
 
 模型结论仍只是建议，不改变代码 verdict 与案件 lifecycle；高风险动作只能建议，执行由授权人员单独批准。
+
+## Stage 3 多主机与分平台取证（2026-12-11）
+
+- 应急采集按 `os-release` 选择登录日志：Debian 家族 `/var/log/auth.log`，RHEL 家族（CentOS 7.9）`/var/log/secure`；未知发行版保留默认路径并在证据中记 `platform_family=unknown`，不假装覆盖完整。显式路径优先于自动探测。
+- 证据包新增可选 `platform_family` 字段，报告与复盘可区分取证来源。
+- Agent 处理案件前校验 `summary.host_id` 与执行主机一致；不一致直接拒绝（`forbidden`），不取数、不调模型、游标不前进，避免跨主机读取。
+- 局限：ListCases 摘要若未携带 `host_id`，该守卫为防御性 no-op；服务端 host 过滤仍是第一道边界。

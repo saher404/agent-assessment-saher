@@ -369,3 +369,25 @@ test("生成的项目文件并列注册两个角色且保留基线调度", () =>
   assert.ok(source.includes("host-triage-poll"));
   assert.ok(source.includes("baseline-guest:t08"));
 });
+
+
+test("跨主机案件被拒绝：不取数、不调模型、游标不前进", async () => {
+  await withStore(async ({ store, reportDir }) => {
+    const foreign = { ...SUMMARY, host_id: "lab-b" };
+    const gateway = new FakeGateway({ cases: [foreign] });
+    const adapter = workflowAdapter([plan("read_maintenance", [PACKAGES.auth.document.package_id])]);
+    const result = await runPoll({
+      gateway,
+      adapter,
+      store,
+      ...ASSETS,
+      hostId: HOST,
+      reportDir,
+      now: NOW,
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.blocked_case.error_class, "forbidden");
+    assert.equal(store.getCursor(HOST), null);
+    assert.equal(store.listReports({ hostId: HOST, caseId: CASE_ID }).length, 0);
+  });
+});

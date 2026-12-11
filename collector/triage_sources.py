@@ -482,17 +482,42 @@ class FixtureSources:
         return result
 
 
+DEFAULT_LOG_BY_FAMILY = {
+    "debian": "/var/log/auth.log",
+    "rhel": "/var/log/secure",
+}
+
+
+def detect_host_family(os_release_path: str = "/etc/os-release") -> str:
+    """按 os-release 判定日志家族；未知发行版返回 unknown，交由上层标记覆盖不足。"""
+    try:
+        with open(os_release_path, "r", encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return "unknown"
+    from baseline.platforms import detect_platform
+
+    return detect_platform(text).get("family", "unknown")
+
+
 class HostSources:
-    """真实宿主来源：journalctl、auth.log、维护授权文件。"""
+    """真实宿主来源：journalctl、auth.log/secure、维护授权文件。
+
+    CentOS 7.9 使用 /var/log/secure；默认按 os-release 选择，调用方也可显式指定路径。
+    """
 
     def __init__(
         self,
-        auth_log_path: str = "/var/log/auth.log",
+        auth_log_path: Optional[str] = None,
         maintenance_path: Optional[str] = None,
         journalctl: str = "journalctl",
         timeout: int = 20,
+        os_release_path: str = "/etc/os-release",
     ):
-        self.auth_log_path = auth_log_path
+        self.platform_family = detect_host_family(os_release_path)
+        self.auth_log_path = auth_log_path or DEFAULT_LOG_BY_FAMILY.get(
+            self.platform_family, "/var/log/auth.log"
+        )
         self.maintenance_path = maintenance_path
         self.journalctl = journalctl
         self.timeout = timeout
@@ -612,5 +637,9 @@ class HostSources:
             "journal": self._journal(window),
             "auth_log": self._auth_log(window),
             "maintenance": self._maintenance(window),
-            "_meta": {"local_offset_seconds": self.local_offset_seconds},
+            "_meta": {
+                "local_offset_seconds": self.local_offset_seconds,
+                "platform_family": self.platform_family,
+                "auth_log_path": self.auth_log_path,
+            },
         }
