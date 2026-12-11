@@ -300,13 +300,33 @@ $("task-form").addEventListener("submit", async (event) => {
     .value.split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+  const workflow = $("task-workflow").value;
+  const scope = {};
+  if (workflow === "host-triage") {
+    const caseId = (prompt("案件 ID（IR- 前缀）") || "").trim();
+    if (!caseId) return;
+    const toUtc = (date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
+    const now = new Date();
+    const start = (prompt("窗口开始（UTC，YYYY-MM-DDTHH:MM:SSZ）", toUtc(new Date(now.getTime() - 3600 * 1000))) || "").trim();
+    const end = (prompt("窗口结束（UTC，YYYY-MM-DDTHH:MM:SSZ）", toUtc(now)) || "").trim();
+    const accounts = (prompt("允许出现的账号（逗号分隔）", "root") || "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    scope.case_id = caseId;
+    scope.revision = 1;
+    scope.window = { start, end };
+    scope.groups = ["auth", "activity"];
+    scope.allowed_accounts = accounts;
+  }
   try {
     await api("/api/v1/tasks", {
       method: "POST",
       body: JSON.stringify({
-        workflow: $("task-workflow").value,
+        workflow,
         hostIds,
         policyVersion: $("task-policy").value.trim(),
+        scope,
       }),
     });
     await loadTasks();

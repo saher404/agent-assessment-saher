@@ -112,6 +112,16 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 - 调查循环按 `statement` 合并跨轮更新，最终假设随研判上下文传入模型；`trace` 记录每轮假设陈述。
 - 假设只是分析辅助，不改变规则判定、案件状态或处置建议的人工批准要求。
 
+## Stage 3 控制面接入（2026-12-12）
+
+- 控制面 `host-triage` 任务通过 `scope` 传递案件参数：
+  `{case_id, revision, window:{start,end}, groups:[auth,activity,maintenance], allowed_accounts:[...], maintenance_path?}`。
+- 目标机 Agent 用 `collector` 生成本地证据包（`baseline/triage_agent.py`），只含白名单事件；窗口 ≤24 小时，
+  单组事件上限 2000，未在 `allowed_accounts` 中的成功登录会被过滤（失败登录保留作线索）。
+- 控制面在报告阶段复用 `agent/triage/rules.mjs` 的 `evaluateTriage` 产出规则结论；手动“模型研判”复用
+  `analyzeTriage` + schema 校验，结果写入 `hosts[host].triageAnalysis`，报告含“模型研判（建议）”。
+- 模型建议不改变规则判定；控制台发布 `host-triage` 任务时会提示案件 ID、UTC 窗口与允许账号。
+
 ## Stage 3 多主机案件聚合（2026-12-11）
 
 `agent/triage/aggregate.mjs` 把同一线索下的多主机案件汇成调查视图：

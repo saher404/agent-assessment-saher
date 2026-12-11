@@ -11,6 +11,7 @@ import { RegistryError } from "./registry.mjs";
 import { buildTaskReport, renderTaskMarkdown } from "./report.mjs";
 import { RateLimiter } from "./ratelimit.mjs";
 import { reviewTask } from "./model-advisory.mjs";
+import { analyzeTriageResult } from "./triage-analysis.mjs";
 import {
   SESSION_COOKIE,
   SessionStore,
@@ -50,6 +51,7 @@ const STATUS_BY_KIND = {
   conflict: 409,
   configuration: 500,
   invalid_output: 502,
+  fabricated_evidence: 502,
   unavailable: 502,
   timeout: 504,
 };
@@ -273,6 +275,18 @@ export function createHandler({
       if (!modelAdapter) throw new HttpError(503, "configuration", "未配置模型通道");
       const hostId = body.hostId ?? task.hostIds.find((hostId) => task.hosts[hostId]?.status === "succeeded");
       if (!hostId) throw new HttpError(409, "conflict", "任务没有可研判的成功主机");
+      if (task.workflow === "host-triage") {
+        const hostResult = task.hosts[hostId]?.result;
+        const review = await analyzeTriageResult({ adapter: modelAdapter, result: hostResult });
+        store.saveTriageAnalysis({
+          taskId: task.taskId,
+          hostId,
+          analysis: review.analysis,
+          actor: who.role,
+          call: review.call,
+        });
+        return json(res, 200, { kind: "triage", hostId, analysis: review.analysis, call: review.call });
+      }
       const review = await reviewTask({ adapter: modelAdapter, task, hostId });
       store.saveAdvisory({
         taskId: task.taskId,

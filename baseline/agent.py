@@ -70,10 +70,11 @@ def https_transport(base_url, key_path, cert_path, ca_path, timeout=10):
 
 
 class AgentClient:
-    def __init__(self, transport, host_id, collector_factory, agent_version="0.4.0-stage2"):
+    def __init__(self, transport, host_id, collector_factory, agent_version="0.4.0-stage2", triage_factory=None):
         self.transport = transport
         self.host_id = host_id
         self.collector_factory = collector_factory
+        self.triage_factory = triage_factory
         self.agent_version = agent_version
 
     def _error_kind(self, body):
@@ -112,8 +113,22 @@ class AgentClient:
         task_id = claimed.get("taskId") or task.get("taskId")
         envelope = claimed.get("envelope")
         workflow = task.get("workflow") or claimed.get("workflow")
+        if workflow == "host-triage":
+            try:
+                if self.triage_factory is not None:
+                    evidence = self.triage_factory(task.get("scope") or {}, self.host_id)
+                else:
+                    from baseline.triage_agent import collect_triage
+
+                    evidence = collect_triage(task.get("scope") or {}, self.host_id)
+            except Exception as error:
+                kind = getattr(error, "kind", None) or "invalid_input"
+                self.report(task_id, envelope, "failed", error_class=kind)
+                return {"ok": False, "idle": False, "error_class": kind}
+            self.report(task_id, envelope, "succeeded", result=evidence)
+            return {"ok": True, "idle": False, "task_id": task_id, "mode": "triage"}
         if workflow and workflow != "baseline":
-            # 本 Agent 只实现基线；alert/host-triage 由其它执行器处理，不能回传基线结果。
+            # 其它工作流由对应执行器处理，不能回传基线结果。
             self.report(task_id, envelope, "failed", error_class="unsupported_workflow")
             return {"ok": False, "idle": False, "error_class": "unsupported_workflow"}
         try:

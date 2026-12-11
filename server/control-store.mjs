@@ -106,6 +106,20 @@ export class ControlStore {
     return task;
   }
 
+  saveTriageAnalysis({ taskId, hostId, analysis, actor, call = {} }) {
+    const task = this.tasks.attachTriageAnalysis({ taskId, hostId, analysis });
+    this.registry.audit.push({
+      at: this.registry.now(),
+      action: "triage_model_review",
+      hostId,
+      actor: actor ?? null,
+      detail: JSON.stringify(call),
+    });
+    this._saveTasks();
+    this._appendAudit();
+    return task;
+  }
+
   saveAdvisory({ taskId, hostId, advisory, actor, detail = {} }) {
     const task = this.tasks.attachAdvisory({ taskId, hostId, advisory });
     this.registry.audit.push({

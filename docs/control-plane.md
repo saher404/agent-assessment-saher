@@ -79,7 +79,7 @@
 | `GET /api/v1/tasks[?hostId=]`、`GET /api/v1/tasks/{id}` | `task:read` | 查询 |
 | `POST /api/v1/tasks/{id}/cancel` | `task:cancel` | 仅未结束任务 |
 | `GET /api/v1/tasks/{id}/report[?format=md]` | `task:read` | 生成 JSON/Markdown 任务报告（不触发采集） |
-| `POST /api/v1/tasks/{id}/review` | `task:review`（operator） | **手动触发**模型研判（advisory），写回任务与审计；不改变规则判定 |
+| `POST /api/v1/tasks/{id}/review` | `task:review`（operator） | **手动触发**：baseline 生成 advisory；host-triage 复用 triage 研判 schema，写回任务与审计 |
 | `GET /api/v1/audit[?limit&offset&format=csv]` | `task:read` | 审计分页（limit≤200）；CSV 导出附件 |
 | `GET /api/v1/alerts/reports` | `task:read` | 告警降噪报告列表（只读目录、字段白名单） |
 | `GET /api/v1/alerts/reports/{name}` | `task:read` | 单份报告明细（逐条白名单记录，最多 200 条） |

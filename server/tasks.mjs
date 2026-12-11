@@ -177,6 +177,15 @@ export class TaskStore {
     return changed;
   }
 
+  attachTriageAnalysis({ taskId, hostId, analysis }) {
+    const task = this._get(taskId);
+    const host = this._host(task, hostId);
+    if (host.status !== "succeeded") throw new TaskError("conflict", "只有成功任务可保存研判");
+    host.triageAnalysis = analysis;
+    task.updatedAt = this.now();
+    return this.get(taskId);
+  }
+
   attachAdvisory({ taskId, hostId, advisory }) {
     const task = this._get(taskId);
     const host = this._host(task, hostId);
