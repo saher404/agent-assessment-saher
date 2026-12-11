@@ -70,6 +70,14 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### P0-1：控制面模型研判（advisory）（2026-12-12）
+
+新增 `server/model-client.mjs`（OpenAI 兼容 chat/completions，超时/错误分类、不回显上游正文）、
+`server/model-advisory.mjs`（规则事实摘要、结构化校验、证据引用与处置审批校验）、
+`POST /api/v1/tasks/{id}/review`（operator `task:review`，仅 succeeded，手动触发）与任务
+`modelAdvisory`/审计 `model_review`；控制台成功任务新增“模型研判”按钮。新增 10 条测试；模型建议不改变判定。
+模型凭据从 daemon 环境写入 `/root/control-plane/model.env`（600），不进入仓库/日志。
+
 ### 路线图缺口分析（2026-12-12）
 
 新增 [roadmap-gap-analysis.md](roadmap-gap-analysis.md)：逐阶段已完成/缺口、跨阶段问题与 P0–P2 优先级。核心结论：Stage 3 尚未接入控制面任务（host-triage 任务会 `unsupported_workflow`），模型研判不在当前链路；Stage 4/5 缺真实盲测与人工交互验收；运维缺定时备份/日志轮转/证书续期。

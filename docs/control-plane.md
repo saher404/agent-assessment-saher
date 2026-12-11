@@ -79,6 +79,7 @@
 | `GET /api/v1/tasks[?hostId=]`、`GET /api/v1/tasks/{id}` | `task:read` | 查询 |
 | `POST /api/v1/tasks/{id}/cancel` | `task:cancel` | 仅未结束任务 |
 | `GET /api/v1/tasks/{id}/report[?format=md]` | `task:read` | 生成 JSON/Markdown 任务报告（不触发采集） |
+| `POST /api/v1/tasks/{id}/review` | `task:review`（operator） | **手动触发**模型研判（advisory），写回任务与审计；不改变规则判定 |
 | `GET /api/v1/audit[?limit&offset&format=csv]` | `task:read` | 审计分页（limit≤200）；CSV 导出附件 |
 | `GET /api/v1/alerts/reports` | `task:read` | 告警降噪报告列表（只读目录、字段白名单） |
 | `GET /api/v1/alerts/reports/{name}` | `task:read` | 单份报告明细（逐条白名单记录，最多 200 条） |
@@ -115,6 +116,16 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 - 只接受目录内 `*.json`（文件名白名单、≤2MB、最多 50 份）；列表不含逐条记录，详情最多 200 条。
 - 返回字段白名单化：`alert_id/fingerprint/severity/decision/reason/duplicate_of/group_id`；**不返回原始告警正文**。
 - 未配置目录时接口返回 404；非法名称返回 400。
+
+## 5.2.0 模型研判（advisory）
+
+- 环境变量：`MODEL_BASE_URL`（如 `https://api.deepseek.com`）、`MODEL_API_KEY`、`MODEL_NAME`（默认 `deepseek-flash`）、
+  `MODEL_TIMEOUT_MS`；未配置时接口返回 503，不影响其它功能。
+- `POST /api/v1/tasks/{id}/review {hostId?}` 仅对 `succeeded` 主机生效；模型只看到规则事实摘要（规则 ID/状态/覆盖/版本），
+  输出经结构校验（结论枚举、证据引用必须是已有规则、处置必须带 `requires_approval`），保存到任务
+  `hosts[host].modelAdvisory` 并写审计 `model_review`。
+- 只手动触发：轮询/调度不会调用模型，避免持续费用；模型建议不改变代码判定与生命周期。
+- 控制台任务行有“模型研判”按钮（成功任务可见）。
 
 ## 5.2.1 可选 mTLS 监听与证书签发
 

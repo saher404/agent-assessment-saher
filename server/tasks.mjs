@@ -177,6 +177,18 @@ export class TaskStore {
     return changed;
   }
 
+  attachAdvisory({ taskId, hostId, advisory }) {
+    const task = this._get(taskId);
+    const host = this._host(task, hostId);
+    if (host.status !== "succeeded") {
+      throw new TaskError("conflict", `主机状态为 ${host.status}，只有成功任务可保存研判`);
+    }
+    if (!advisory || typeof advisory !== "object") throw new TaskError("invalid_input", "研判结果必须是对象");
+    host.modelAdvisory = advisory;
+    task.updatedAt = this.now();
+    return this.get(taskId);
+  }
+
   get(taskId) {
     const task = this.tasks.get(taskId);
     return task ? structuredClone(task) : null;

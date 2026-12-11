@@ -14,7 +14,7 @@
 | 5 | 控制台（设备/任务/报告/告警）、cookie 会话 + CSRF、本机启动入口、跨语言 E2E | [deploy-control-plane.md](deploy-control-plane.md) |
 | 6 | 停旧测试调度预案（**未执行**） | [switchover-plan.md](switchover-plan.md) |
 
-测试：Node **203/203**、Python **168**（本机；3 项环境相关跳过）。
+测试：Node **213/213**、Python **168**（本机；3 项环境相关跳过）。
 
 ## 2. 明确未执行（需要授权）
 

@@ -10,6 +10,7 @@ import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./env
 import { RegistryError } from "./registry.mjs";
 import { buildTaskReport, renderTaskMarkdown } from "./report.mjs";
 import { RateLimiter } from "./ratelimit.mjs";
+import { reviewTask } from "./model-advisory.mjs";
 import {
   SESSION_COOKIE,
   SessionStore,
@@ -48,6 +49,9 @@ const STATUS_BY_KIND = {
   not_found: 404,
   conflict: 409,
   configuration: 500,
+  invalid_output: 502,
+  unavailable: 502,
+  timeout: 504,
 };
 
 class HttpError extends Error {
@@ -107,6 +111,7 @@ export function createHandler({
   alertsDir = null,
   sessions = new SessionStore(),
   rateLimiter = new RateLimiter(),
+  modelAdapter = null,
 }) {
   const directory = new TokenDirectory(tokens);
 
@@ -258,6 +263,25 @@ export function createHandler({
     if (parts[2] === "tasks" && parts.length === 3 && method === "GET") {
       directory.authorize(identity(req), "task:read");
       return json(res, 200, { tasks: store.listTasks({ hostId: url.searchParams.get("hostId") ?? undefined }) });
+    }
+    if (parts[2] === "tasks" && parts.length === 5 && parts[4] === "review" && method === "POST") {
+      const who = identity(req);
+      directory.authorize(who, "task:review");
+      const body = await readJson(req);
+      const task = store.getTask(parts[3]);
+      if (!task) throw new HttpError(404, "not_found", `任务 ${parts[3]} 不存在`);
+      if (!modelAdapter) throw new HttpError(503, "configuration", "未配置模型通道");
+      const hostId = body.hostId ?? task.hostIds.find((hostId) => task.hosts[hostId]?.status === "succeeded");
+      if (!hostId) throw new HttpError(409, "conflict", "任务没有可研判的成功主机");
+      const review = await reviewTask({ adapter: modelAdapter, task, hostId });
+      store.saveAdvisory({
+        taskId: task.taskId,
+        hostId,
+        advisory: review.advisory,
+        actor: who.role,
+        detail: review.call,
+      });
+      return json(res, 200, { hostId, advisory: review.advisory, call: review.call });
     }
     if (parts[2] === "tasks" && parts.length === 4 && method === "GET") {
       directory.authorize(identity(req), "task:read");

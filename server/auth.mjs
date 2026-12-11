@@ -12,6 +12,7 @@ export const PERMISSIONS = {
     "task:create",
     "task:read",
     "task:cancel",
+    "task:review",
   ]),
   viewer: new Set(["task:read"]),
   agent: new Set(["task:claim", "task:report"]),

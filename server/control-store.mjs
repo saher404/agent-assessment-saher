@@ -106,6 +106,20 @@ export class ControlStore {
     return task;
   }
 
+  saveAdvisory({ taskId, hostId, advisory, actor, detail = {} }) {
+    const task = this.tasks.attachAdvisory({ taskId, hostId, advisory });
+    this.registry.audit.push({
+      at: this.registry.now(),
+      action: "model_review",
+      hostId,
+      actor: actor ?? null,
+      detail: JSON.stringify(detail),
+    });
+    this._saveTasks();
+    this._appendAudit();
+    return task;
+  }
+
   cancelTask(input) {
     const task = this.tasks.cancel(input);
     this._saveTasks();

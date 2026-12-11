@@ -240,3 +240,76 @@ test("Agent 轮询记录最近心跳（空闲也记录）", async () => {
     assert.ok(after.body.devices[0].lastSeenAt, "空闲轮询也应更新 lastSeenAt");
   });
 });
+
+
+test("模型研判：operator 触发、写入任务与审计、viewer 与被拒任务", async () => {
+  const store = new ControlStore();
+  store.requestDevice({ hostId: "lab-a", platform: "ubuntu", agentVersion: "0.4.0" });
+  store.approveDevice("lab-a", { operator: "ops" });
+  const created = store.createTask({ workflow: "baseline", hostIds: ["lab-a"], policyVersion: "p" });
+  const taskId = created.task.taskId;
+  store.claimTask({ hostId: "lab-a" });
+  store.reportTask({
+    taskId,
+    hostId: "lab-a",
+    status: "succeeded",
+    result: {
+      platform: { id: "ubuntu", version: "24.04", eol: false },
+      counts: { pass: 1, fail: 1 },
+      rules_version: "baseline-rules-v1",
+      coverage: {},
+      findings: [{ rule_id: "SSH-001", status: "fail" }],
+    },
+  });
+  const adapter = {
+    model: "fake-model",
+    async generate() {
+      return {
+        text: JSON.stringify({
+          conclusion: "suspicious",
+          confidence: "medium",
+          summary: "SSH 允许 root 登录，需要人工确认是否属于既定管理方式。",
+          evidence_refs: ["SSH-001"],
+          advice: [{ action: "确认 root 登录策略", priority: "medium", rationale: "SSH-001 失败", requires_approval: true }],
+        }),
+        model: "fake-model",
+        responseId: "resp-1",
+        startedAt: "t0",
+        finishedAt: "t1",
+      };
+    },
+  };
+  const server = createApiServer({ store, tokens: TOKENS, secret: SECRET, modelAdapter: adapter });
+  const { baseUrl } = await listen(server);
+  try {
+    const reviewed = await call(baseUrl, "POST", `/api/v1/tasks/${taskId}/review`, {
+      token: TOKENS[0].token,
+      body: { hostId: "lab-a" },
+    });
+    assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
+    assert.equal(reviewed.body.advisory.conclusion, "suspicious");
+    assert.equal(reviewed.body.call.model, "fake-model");
+
+    const task = await call(baseUrl, "GET", `/api/v1/tasks/${taskId}`, { token: TOKENS[0].token });
+    assert.equal(task.body.hosts["lab-a"].modelAdvisory.conclusion, "suspicious");
+
+    const audit = await call(baseUrl, "GET", "/api/v1/audit?limit=20", { token: TOKENS[0].token });
+    assert.ok(audit.body.rows.some((row) => row.action === "model_review" && row.host_id === "lab-a"));
+
+    const viewer = await call(baseUrl, "POST", `/api/v1/tasks/${taskId}/review`, {
+      token: TOKENS[1].token,
+      body: {},
+    });
+    assert.equal(viewer.status, 403);
+
+    const queued = store.createTask({ workflow: "baseline", hostIds: ["lab-a"], policyVersion: "p" });
+    const rejected = await call(baseUrl, "POST", `/api/v1/tasks/${queued.task.taskId}/review`, {
+      token: TOKENS[0].token,
+      body: {},
+    });
+    assert.equal(rejected.status, 409);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    store.close();
+  }
+});

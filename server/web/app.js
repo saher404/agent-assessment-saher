@@ -184,6 +184,23 @@ async function loadAlerts() {
       }
     };
     actions.appendChild(view);
+    if (task.status === "succeeded") {
+      const review = document.createElement("button");
+      review.textContent = "模型研判";
+      review.onclick = async () => {
+        try {
+          const hostId = task.hostIds.find((host) => task.hosts[host]?.status === "succeeded");
+          const result = await api(`/api/v1/tasks/${task.taskId}/review`, {
+            method: "POST",
+            body: JSON.stringify({ hostId }),
+          });
+          $("report").textContent = JSON.stringify(result, null, 2);
+        } catch (error) {
+          showError(error.message);
+        }
+      };
+      actions.appendChild(review);
+    }
     tr.appendChild(actions);
     rows.appendChild(tr);
   }

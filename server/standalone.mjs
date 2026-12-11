@@ -5,6 +5,7 @@ import https from "node:https";
 
 import { createHandler } from "./api.mjs";
 import { createMtlsServer } from "./mtls.mjs";
+import { createModelClient } from "./model-client.mjs";
 import { ControlStore } from "./control-store.mjs";
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -119,6 +120,15 @@ export function buildConfig(env = process.env) {
     leaseMs: Number(env.CONTROL_LEASE_MS ?? 120000),
     alertsDir: env.CONTROL_ALERTS_DIR ?? null,
     mtls,
+    model:
+      env.MODEL_BASE_URL && env.MODEL_API_KEY
+        ? {
+            baseUrl: env.MODEL_BASE_URL,
+            apiKey: env.MODEL_API_KEY,
+            model: env.MODEL_NAME ?? "deepseek-flash",
+            timeoutMs: Number(env.MODEL_TIMEOUT_MS ?? 60000),
+          }
+        : null,
   };
 }
 
@@ -131,6 +141,7 @@ export async function startControlPlane(env = process.env) {
     secret: config.secret,
     leaseMs: config.leaseMs,
     alertsDir: config.alertsDir,
+    modelAdapter: config.model ? createModelClient(config.model) : null,
   });
   const server = (await import("node:http")).createServer(handler);
   await new Promise((resolve, reject) => {
