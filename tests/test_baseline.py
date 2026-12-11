@@ -189,6 +189,19 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(evidence["facts"]["firewall"]["manager"], "firewalld")
         self.assertTrue(evidence["facts"]["firewall"]["active"])
 
+    def test_firewalld_not_running_is_inactive_not_error(self):
+        overrides = {
+            ("cat", "/etc/os-release"): CENTOS_OS,
+            ("ufw", "status"): {"status": "missing", "stdout": "", "stderr": "not found"},
+            ("firewall-cmd", "--state"): {"status": "error", "stdout": "", "stderr": "not running", "returncode": 252},
+        }
+        evidence = clean_collector(runner_for(overrides), host_id="lab-c").collect()
+        self.assertEqual(evidence["coverage"]["firewall"], "ok")
+        self.assertEqual(evidence["facts"]["firewall"]["manager"], "firewalld")
+        self.assertFalse(evidence["facts"]["firewall"]["active"])
+        statuses = {item["rule_id"]: item["status"] for item in evaluate(evidence)["findings"]}
+        self.assertEqual(statuses["FW-001"], "fail")
+
     def test_profile_exception_downgrades_only_fail(self):
         from datetime import datetime, timezone
 

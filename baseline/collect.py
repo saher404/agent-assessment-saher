@@ -254,7 +254,12 @@ def parse_firewall(ufw_result, firewalld_result, family):
         result, manager = firewalld_result, "firewalld"
     else:
         return {"status": "unknown", "manager": "unknown", "active": None}
+    text = ((result.get("stdout") or "") + " " + (result.get("stderr") or "")).strip().lower()
     if not _ok(result):
+        # firewalld 未运行时 firewall-cmd --state 将 "not running" 写到 stderr 并返回 252；
+        # 这是可观察的真实状态（未启用），不是采集失败。
+        if manager == "firewalld" and "not running" in text:
+            return {"status": "ok", "manager": manager, "active": False}
         return {"status": result.get("status", "missing"), "manager": manager, "active": None}
     text = (result.get("stdout") or "").strip().lower()
     if manager == "ufw":
