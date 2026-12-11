@@ -11,7 +11,8 @@ export function createMtlsServer({ handler, keyPath, certPath, caPath }) {
       cert: readFileSync(certPath),
       ca: readFileSync(caPath),
       requestCert: true,
-      rejectUnauthorized: false,
+      // 暴露到公网时必须在 TLS 层拒绝非本 CA 签发的客户端证书，避免无证书连接进入应用层。
+      rejectUnauthorized: true,
       minVersion: "TLSv1.2",
     },
     (req, res) => {

@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### 加固：TLS 层强制客户端证书（2026-12-12，用户批准）
+
+`server/mtls.mjs` 改为 `rejectUnauthorized: true`：无客户端证书或非本 CA 签发在握手阶段失败；已签发未绑定设备仍为应用层 401。测试更新（无证书握手失败、外 CA 证书被拒）；Node 全量通过。
+
 ### Stage 7：两主机真实试点（2026-12-12，用户批准 8788 暴露）
 
 用户添加安全组 TCP 8788 授权后，控制面将 mTLS 发布到 `0.0.0.0:8788`（8787 仍回环），设备证书绑定并审批 `bj-centos79` 与 `devbox`。CentOS 经公网 mTLS 认领并完成 `task-011fe983…`（succeeded，centos 7 EOL，pass 9/fail 4/unknown 1）；随后两主机同一任务 `task-d4790f2d…` succeeded（ubuntu 24.04 pass 10/fail 3/unknown 1；centos pass 9/fail 4/unknown 1）。外部探测：本机 curl 8788/8787 均超时，主机无全局 IPv6。未安装 systemd 常驻；服务端证书未含公网 SAN；TLS 层仍接受无证书握手（应用层 401）。证据见 [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md)。

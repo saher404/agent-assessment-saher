@@ -123,7 +123,7 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
   服务端证书默认 SAN 为 `127.0.0.1/localhost`，远程接入用 `--san DNS:cp.example.internal --san IP:10.0.0.5` 追加；
   输出仅含指纹与路径，私钥不入库。
 - 接入流程：设备注册时带 `certificateFingerprint` → 审批 → Agent 用客户端证书调用 `/api/v1/agent/claim`；
-  未绑定或未提供证书 → 401。
+  TLS 层强制客户端证书：未提供证书或非本 CA 签发 → 握手失败；已签发但未绑定设备 → 应用层 401。
 - 已测试：真实证书的认领成功、未绑定证书 401、缺证书 401、缺配置拒绝启动。
 - 云端尚未启用该监听；启用需挂载 PKI 目录并重启容器。
 

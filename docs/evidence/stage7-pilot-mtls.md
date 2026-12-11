@@ -43,8 +43,8 @@ bj-centos79(centos 7): pass 9 / fail 4 / unknown 1
 ## 4. 已知缺口
 
 - Agent 以 `--once` 手动运行，未安装 systemd 常驻；目标机重启后不会自动回连。
-- 服务端证书未含公网 IP SAN；Python Agent 关闭主机名校验所以可用，但 curl/openssl 严格校验会失败。
-- TLS 层当前接受无客户端证书的握手（应用层对 `/api/v1/agent` 返回 401）；未改为 `rejectUnauthorized: true`。
+- 服务端证书已重签并加入公网 IP SAN `120.26.184.224`（见后续加固记录）。
+- TLS 层已改为 `rejectUnauthorized: true`（见 2026-12-12 后续加固）；无证书/非本 CA 证书在握手阶段失败。
 - 未验证 IPv6 公网路径（主机无全局 IPv6）。
 - 安全组由用户控制台配置，本仓库无其变更记录；本次仅能通过外部探测间接验证。
 

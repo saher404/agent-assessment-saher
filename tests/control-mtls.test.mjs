@@ -135,23 +135,21 @@ test("mTLS：设备证书绑定、撤销与未绑定证书拒绝", { skip }, asy
       });
       assert.equal(unbound.status, 401);
 
-      // 无客户端证书访问 Agent 接口：TLS 层拒绝
-      const anonymous = await tlsRequest(baseUrl, {
-        method: "POST",
-        path: "/api/v1/agent/claim",
-        body: { hostId: "lab-a" },
-      });
-      assert.equal(anonymous.status, 401);
-      assert.equal((await tlsRequest(baseUrl, { path: "/healthz" })).status, 200);
+      // 无客户端证书：TLS 层拒绝（含 /healthz）
+      await assert.rejects(
+        tlsRequest(baseUrl, { method: "POST", path: "/api/v1/agent/claim", body: { hostId: "lab-a" } })
+      );
+      await assert.rejects(tlsRequest(baseUrl, { path: "/healthz" }));
 
-      // 操作员 bearer 可在 TLS 上创建任务（不携带设备证书）
-      const createdByOperator = await tlsRequest(baseUrl, {
-        method: "POST",
-        path: "/api/v1/tasks",
-        token: "operator-token-0001",
-        body: { workflow: "alert", hostIds: ["lab-a"], policyVersion: "p" },
-      });
-      assert.equal(createdByOperator.status, 201, JSON.stringify(createdByOperator.body));
+      // 无证书的 bearer 也不能进入 mTLS 端口；操作员应走回环 HTTP/控制台
+      await assert.rejects(
+        tlsRequest(baseUrl, {
+          method: "POST",
+          path: "/api/v1/tasks",
+          token: TOKENS[0].token,
+          body: { workflow: "alert", hostIds: ["lab-a"], policyVersion: "p" },
+        })
+      );
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

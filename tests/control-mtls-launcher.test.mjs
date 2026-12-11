@@ -123,8 +123,26 @@ test("mTLS 启动器：设备证书认领任务，未绑定证书被拒", { skip
       });
       assert.equal(unbound.status, 401);
 
-      const missing = await request(instance.mtlsUrl, { method: "POST", path: "/api/v1/agent/claim", body: { hostId: "lab-a" } });
-      assert.equal(missing.status, 401);
+      // 无客户端证书：TLS 层拒绝（连接被重置/握手失败），不再进入应用层
+      await assert.rejects(
+        request(instance.mtlsUrl, { method: "POST", path: "/api/v1/agent/claim", body: { hostId: "lab-a" } }),
+        (error) => /socket hang up|ECONNRESET|alert|handshake/i.test(String(error.code ?? error.message))
+      );
+
+      // 其它 CA 签发的证书同样在 TLS 层被拒
+      const foreignCa = createCa({ dir: path.join(directory, "foreign-ca") });
+      const foreignDevice = issueDeviceCertificate({ ca: foreignCa, hostId: "lab-b", dir: path.join(directory, "foreign") });
+      await assert.rejects(
+        request(instance.mtlsUrl, {
+          method: "POST",
+          path: "/api/v1/agent/claim",
+          key: foreignDevice.keyPath,
+          cert: foreignDevice.certPath,
+          ca: foreignCa.certPath,
+          body: { hostId: "lab-b" },
+        }),
+        (error) => true
+      );
     } finally {
       await instance.close();
     }
