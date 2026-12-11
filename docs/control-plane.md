@@ -135,6 +135,8 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 - `DELETE /api/v1/session` 使会话失效并清除 cookie；会话仅存内存，控制面重启后需重新登录。
 - 控制台登录已改为会话模式，令牌不写入 sessionStorage/URL；仅 CSRF 令牌保存在 sessionStorage。
 - 未实现：Secure cookie（需 HTTPS）、会话持久化、多实例共享会话。
+- 速率限制（`server/ratelimit.mjs`）：登录按客户端 10 次/分钟；写请求按客户端+路径 120 次/分钟；
+  超限返回 `429 rate_limited` 并带 `Retry-After`。单进程内存计数，多实例需换共享存储。
 
 ## 5.2 控制台页面（`server/web/`）
 

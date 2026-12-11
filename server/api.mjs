@@ -9,6 +9,7 @@ import { AuthError, TokenDirectory, deviceIdentity } from "./auth.mjs";
 import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./envelope.mjs";
 import { RegistryError } from "./registry.mjs";
 import { buildTaskReport, renderTaskMarkdown } from "./report.mjs";
+import { RateLimiter } from "./ratelimit.mjs";
 import {
   SESSION_COOKIE,
   SessionStore,
@@ -50,10 +51,11 @@ const STATUS_BY_KIND = {
 };
 
 class HttpError extends Error {
-  constructor(status, kind, message) {
+  constructor(status, kind, message, headers = {}) {
     super(message);
     this.status = status;
     this.kind = kind;
+    this.headers = headers;
   }
 }
 
@@ -104,6 +106,7 @@ export function createHandler({
   envelopeTtlMs = 5 * 60 * 1000,
   alertsDir = null,
   sessions = new SessionStore(),
+  rateLimiter = new RateLimiter(),
 }) {
   const directory = new TokenDirectory(tokens);
 
@@ -134,6 +137,13 @@ export function createHandler({
     const method = req.method;
 
     if (parts[2] === "session" && parts.length === 3 && method === "POST") {
+      const key = req.socket?.remoteAddress ?? "unknown";
+      const verdict = rateLimiter.check(key, "login");
+      if (!verdict.allowed) {
+        throw new HttpError(429, "rate_limited", `登录尝试过多，${verdict.retryAfterSeconds} 秒后重试`, {
+          "retry-after": String(verdict.retryAfterSeconds),
+        });
+      }
       const body = await readJson(req);
       const who = directory.identify(body.token);
       const created = sessions.create(who);
@@ -332,6 +342,13 @@ export function createHandler({
     try {
       // cookie 会话的写请求必须带与内存会话一致的 CSRF 令牌；Bearer/mTLS 不受影响。
       if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && new URL(req.url, "http://localhost").pathname !== "/api/v1/session") {
+      const key = req.socket?.remoteAddress ?? "unknown";
+      const verdict = rateLimiter.check(`${key}:${new URL(req.url, "http://localhost").pathname}`, "write");
+      if (!verdict.allowed) {
+        throw new HttpError(429, "rate_limited", `请求过多，${verdict.retryAfterSeconds} 秒后重试`, {
+          "retry-after": String(verdict.retryAfterSeconds),
+        });
+      }
         const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
         const session = sessions.get(sessionId);
         if (session) {
@@ -352,7 +369,7 @@ export function createHandler({
         error instanceof HttpError || error instanceof AlertViewError || error?.kind
           ? error.message
           : "内部错误";
-      json(res, status, { error: { kind, message } });
+      json(res, status, { error: { kind, message } }, error instanceof HttpError ? error.headers : {});
     }
   };
 
