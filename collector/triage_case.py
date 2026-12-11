@@ -316,6 +316,96 @@ def _signature(packages: Dict[str, Dict[str, Any]]) -> str:
     return sha256_hex(canonical_bytes(payload))
 
 
+def _manifest_keys(path: str) -> set:
+    keys = set()
+    if not os.path.exists(path):
+        return keys
+    with open(path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            keys.add((record.get("kind"), record.get("revision"), record.get("path")))
+    return keys
+
+
+def _repair_interrupted_publish(
+    root: str,
+    paths: Dict[str, str],
+    host_id: str,
+    case_id: str,
+    latest: Dict[str, Any],
+    index: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Publish is a sequence of atomic writes; a crash can leave case.json ahead of manifest/index.
+
+    Retrying must register the already-written revision instead of silently reusing a publish_seq,
+    otherwise the service cursor can skip a case. Repair is idempotent: records already present in
+    the append-only manifest are not appended twice.
+    """
+    revision = int(latest["revision"])
+    publish_seq = int(latest.get("publish_seq", 0))
+    current = index.get("latest") or {}
+    if current.get("revision") == revision and int(index.get("publish_seq", 0)) >= publish_seq:
+        return index
+    existing = _manifest_keys(paths["manifest"])
+    records: List[Dict[str, Any]] = []
+    for group in latest.get("evidence_groups", []):
+        relative = f"evidence/{host_id}/{case_id}/{revision}/{group['group']}.json"
+        if ("evidence", revision, relative) not in existing:
+            records.append(
+                {
+                    "kind": "evidence",
+                    "case_id": case_id,
+                    "revision": revision,
+                    "group": group["group"],
+                    "path": relative,
+                    "sha256": group["sha256"],
+                }
+            )
+    case_relative = f"cases/{host_id}/{case_id}/revisions/{revision:04d}.json"
+    case_path = os.path.join(root, case_relative)
+    if not os.path.exists(case_path):
+        # Crash after case.json but before its revision archive: rebuild from the committed payload.
+        with open(os.path.join(paths["case_dir"], "case.json"), "rb") as handle:
+            _atomic_write(case_path, handle.read())
+    with open(case_path, "rb") as handle:
+        case_sha = sha256_hex(handle.read())
+    if ("case", revision, case_relative) not in existing:
+        records.append(
+            {
+                "kind": "case",
+                "case_id": case_id,
+                "revision": revision,
+                "path": case_relative,
+                "sha256": case_sha,
+            }
+        )
+    if records:
+        _append_manifest(paths, records)
+    repaired = dict(index)
+    repaired.update(
+        {
+            "triage_schema_version": 1,
+            "host_id": host_id,
+            "publish_seq": max(int(index.get("publish_seq", 0)), publish_seq),
+            "latest": {
+                "case_id": case_id,
+                "revision": revision,
+                "path": case_relative,
+                "sha256": case_sha,
+            },
+            "cases": sorted(set(index.get("cases", [])) | {case_id}),
+        }
+    )
+    _atomic_write(os.path.join(paths["index"], f"{host_id}.json"), canonical_bytes(repaired))
+    return repaired
+
+
 def _ensure_layout(root: str, host_id: str, case_id: str) -> Dict[str, str]:
     paths = {
         "case_dir": os.path.join(root, "cases", host_id, case_id),
@@ -325,7 +415,7 @@ def _ensure_layout(root: str, host_id: str, case_id: str) -> Dict[str, str]:
         "locks": os.path.join(root, "locks"),
         "manifest": os.path.join(root, "manifest.jsonl"),
     }
-    for key in ("revisions", "evidence", "index", "locks"):
+    for key in ("evidence", "index", "locks"):
         os.makedirs(paths[key], exist_ok=True)
     return paths
 
@@ -418,8 +508,11 @@ def collect_case(
     with hold_lock(root, host_id):
         paths = _ensure_layout(root, host_id, case_id)
         index = _read_json(os.path.join(paths["index"], f"{host_id}.json")) or {}
-        publish_seq = int(index.get("publish_seq", 0)) + 1
         latest = _read_json(os.path.join(paths["case_dir"], "case.json"))
+        if latest:
+            index = _repair_interrupted_publish(root, paths, host_id, case_id, latest, index)
+        last_published = int(latest.get("publish_seq", 0)) if latest else 0
+        publish_seq = max(int(index.get("publish_seq", 0)), last_published) + 1
         revision = int(latest["revision"]) + 1 if latest else 1
 
         reads = sources.read(window)
@@ -499,8 +592,9 @@ def collect_case(
             )
         case_payload = canonical_bytes(case_document)
         case_relative = os.path.join("cases", host_id, case_id, "revisions", f"{revision:04d}.json")
-        _atomic_write(os.path.join(root, case_relative), case_payload)
+        # case.json first: a crash before it leaves no case directory for ListCases to trip over.
         _atomic_write(os.path.join(paths["case_dir"], "case.json"), case_payload)
+        _atomic_write(os.path.join(root, case_relative), case_payload)
         manifest_records.append(
             {
                 "kind": "case",

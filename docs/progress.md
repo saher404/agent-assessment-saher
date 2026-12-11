@@ -49,3 +49,7 @@
 ### Stage 0：audit 会话冲突归并（2026-12-11）
 
 固定测试先复现两类错误：不同 audit 会话被合并、auth.log 优先输入时丢失已知 audit 会话。修复为按业务字段分组后优先处理具体会话，冲突会话不合并；缺失会话只能与唯一且不同来源的兼容记录合并，多候选时保留未归属记录。输入顺序两种排列均验证；Python 全量 49/49。歧义记录可能提高保守计数，不能将其当独立攻击证据；未来需原始来源记录 ID/boot ID 进一步提升关联强度。未修改历史证据，未部署运行服务。
+
+### Stage 0：发布中断恢复（2026-12-11）
+
+新增注入式回归：case.json 后崩溃、manifest 后崩溃、case.json 前崩溃三种时点。修复前重试不更新索引（publish_seq 停在 1）。修复后：重试自愈 manifest/index 且不重复记录（verify checked 仍为 8），publish_seq 单调递增（后续发布为 3）；case.json 前崩溃不留案件目录，重试得到 revision 1 / seq 1，verify 4 条。Python 全量 52/52。尚未部署运行服务，服务端 ListCases 对真正损坏 case.json 的 UNAVAILABLE 语义保持不变。
