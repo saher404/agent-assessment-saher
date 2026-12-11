@@ -129,6 +129,27 @@ class CliTests(unittest.TestCase):
             self.assertEqual(records["a2"]["reason"], "maintenance_window")
             self.assertEqual(records["a3"]["decision"], "kept", "高危不因维护窗口抑制")
 
+    def test_db_import_persists_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = write(directory, "alerts.json", json.dumps(ALERTS))
+            out = str(Path(directory) / "report.json")
+            db = str(Path(directory) / "alerts.db")
+            code, summary = run_cli(["--input", source, "--out", out, "--db", db])
+            self.assertEqual(code, 0, summary)
+            self.assertFalse(summary["idempotent"])
+
+            from alerts.store import AlertStore
+
+            store = AlertStore(db)
+            self.assertEqual(store.get_alert("a1")["decision"], "kept")
+            self.assertEqual(store.get_alert("a2")["decision"], "suppressed")
+            store.close()
+
+            code, again = run_cli(["--input", source, "--out", out, "--db", db])
+            self.assertEqual(code, 0)
+            self.assertTrue(again["idempotent"])
+            self.assertEqual(again["report"], out)
+
     def test_missing_input_returns_2(self):
         code, summary = run_cli(["--input", "does-not-exist.json"])
         self.assertEqual(code, 2)

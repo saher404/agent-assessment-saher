@@ -22,6 +22,7 @@ import tempfile
 from pathlib import Path
 
 from alerts.normalize import ingest
+from alerts.store import AlertStore
 from alerts.suppress import reduce_alerts
 
 EXIT_OK = 0
@@ -107,6 +108,7 @@ def main(argv=None):
     parser.add_argument("--maintenance", default=None, help="维护窗口 JSON 数组")
     parser.add_argument("--config", default=None, help="降噪配置 JSON 对象")
     parser.add_argument("--store", default=None, help="manifest 目录（幂等与审计）")
+    parser.add_argument("--db", default=None, help="SQLite 决策库（保存决策与原始告警）")
     args = parser.parse_args(argv)
 
     try:
@@ -115,6 +117,14 @@ def main(argv=None):
         print(json.dumps({"ok": False, "error": f"无法读取输入: {error}"}, ensure_ascii=False))
         return EXIT_INPUT
     input_sha = hashlib.sha256(raw_bytes).hexdigest()
+
+    store = AlertStore(args.db) if args.db else None
+    if store:
+        existing = store.get_batch(input_sha)
+        if existing and existing.get("report") and os.path.exists(existing["report"]):
+            store.close()
+            print(json.dumps({"ok": True, "idempotent": True, "report": existing["report"]}, ensure_ascii=False))
+            return EXIT_OK
 
     if args.store:
         manifest = os.path.join(args.store, "manifest.jsonl")
@@ -135,6 +145,19 @@ def main(argv=None):
     report = build_report(alerts, maintenance, config)
     report["input"] = {"path": args.input, "sha256": input_sha, "rows": len(rows)}
     report["rejected"] = rejected
+
+    if store:
+        outcome = store.import_decisions(
+            sha256=input_sha,
+            alerts=alerts,
+            records=report["records"],
+            rejected=len(rejected),
+            report=args.out,
+        )
+        store.close()
+        if outcome["idempotent"]:
+            print(json.dumps({"ok": True, "idempotent": True, "report": args.out}, ensure_ascii=False))
+            return EXIT_OK
 
     if args.out:
         atomic_write(args.out, report)

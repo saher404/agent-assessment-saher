@@ -29,6 +29,7 @@
 ```bash
 python -m alerts.cli --input alerts.json --out report.json
 python -m alerts.cli --input alerts.csv --format csv --maintenance windows.json --store decisions
+python -m alerts.cli --input alerts.json --out report.json --db decisions/alerts.db
 ```
 
 - JSON 支持数组或 `{"alerts": [...]}`；CSV 用表头映射同名字段，空值视为 null。
@@ -36,6 +37,7 @@ python -m alerts.cli --input alerts.csv --format csv --maintenance windows.json 
 - 相同输入（SHA-256 相同）且报告仍存在时直接返回已有结果（`idempotent=true`），不重复写 manifest。
 - 退出码：0 处理完成（允许部分行被拒）；2 输入不可读或 JSON 非法。
 - 原子写报告（临时文件 + `os.replace`）。
+- `--db` 把本批决策写入 SQLite 决策库；同一输入 SHA-256 已存在且报告仍可读时直接返回 `idempotent=true`，不重复落库。
 
 ## 5. 决策库（`alerts/store.py`）
 
@@ -48,7 +50,7 @@ python -m alerts.cli --input alerts.csv --format csv --maintenance windows.json 
 
 ## 6. 已知限制与下一步
 
-- CLI 尚未接入决策库；当前 CLI 只写 manifest 与报告，决策库由模块调用方写入。
+- 决策库已可由 CLI 写入；但人工标签/撤销尚无 CLI 命令，只能通过模块调用。
 - 未实现规则级 allowlist、节流（throttle）与跨主机关联；关联仅按主机与时间窗。
 - 未接入模型研判（只允许对保留告警做解释与建议，不改变 `decision`）。
 - 未做留出集评测（误抑制率、漏升级、人工队列变化）；真实告警数据未入库。

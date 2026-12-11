@@ -107,6 +107,14 @@ class AlertStore:
         self.db.commit()
         return {"imported": inserted, "idempotent": False}
 
+    def get_batch(self, sha256):
+        row = self.db.execute(
+            "SELECT sha256, imported_at, accepted, rejected, report FROM batches WHERE sha256 = ?", (sha256,)
+        ).fetchone()
+        if not row:
+            return None
+        return dict(zip(["sha256", "imported_at", "accepted", "rejected", "report"], row))
+
     def get_alert(self, alert_id):
         row = self.db.execute("SELECT * FROM alerts WHERE alert_id = ?", (alert_id,)).fetchone()
         if not row:
