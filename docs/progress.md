@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 7：两主机真实试点（2026-12-12，用户批准 8788 暴露）
+
+用户添加安全组 TCP 8788 授权后，控制面将 mTLS 发布到 `0.0.0.0:8788`（8787 仍回环），设备证书绑定并审批 `bj-centos79` 与 `devbox`。CentOS 经公网 mTLS 认领并完成 `task-011fe983…`（succeeded，centos 7 EOL，pass 9/fail 4/unknown 1）；随后两主机同一任务 `task-d4790f2d…` succeeded（ubuntu 24.04 pass 10/fail 3/unknown 1；centos pass 9/fail 4/unknown 1）。外部探测：本机 curl 8788/8787 均超时，主机无全局 IPv6。未安装 systemd 常驻；服务端证书未含公网 SAN；TLS 层仍接受无证书握手（应用层 401）。证据见 [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md)。
+
 ### 最终全量验收（2026-12-12）
 
 Node **199/199**、Python **164**（3 项环境跳过）、文档链接 185/185、生成一致性通过。云端复核：control-plane healthz 200、mTLS 无证书 401、`scheduler ls` 为空、旧基线报告 474 份/应急报告 28 份保留。交接文档更新为 2026-12-12 快照。剩余 X12/Stage 3 真实验收/公网 TLS 需用户授权网络暴露与试点。

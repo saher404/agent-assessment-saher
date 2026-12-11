@@ -134,6 +134,6 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
 | X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
 | X11 | 停旧测试 cron 并保留旧数据 | 已验证（2026-12-12，用户批准） | [stage6-switchover.md](evidence/stage6-switchover.md) |
-| X12 | 真实多主机试点与范围决策 | 未执行（需授权） | [handoff-expansion.md](handoff-expansion.md) |
+| X12 | 真实多主机试点与范围决策 | 试点已完成（Ubuntu 24.04 + CentOS 7.9，经公网受限 mTLS）；范围/EOL 决策待用户 | [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md) |
 
 结论：X01–X04、X06–X10 已验证；X05、X11、X12 需要用户授权或真实目标主机；X08 的人工浏览器验收仍列为待办。
