@@ -324,7 +324,20 @@ export async function runPoll({
     });
     results.push(result);
     if (!result.ok) {
-      return { ok: false, idle: false, cursor: cursorRow?.last_publish_seq ?? 0, results };
+      // The head case is retried on the next poll by design; make that visible instead of silent.
+      const blocked = {
+        case_id: result.case_id ?? summary.case_id,
+        revision: result.revision ?? summary.revision,
+        error_class: result.error_class ?? "internal",
+      };
+      console.error(JSON.stringify({ event: "case_blocked_at_head", ...blocked }));
+      return {
+        ok: false,
+        idle: false,
+        cursor: cursorRow?.last_publish_seq ?? 0,
+        blocked_case: blocked,
+        results,
+      };
     }
   }
   return { ok: true, idle: false, results };

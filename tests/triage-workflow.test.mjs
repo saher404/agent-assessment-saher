@@ -283,6 +283,8 @@ test("取证失败：记录失败且不推进游标，重试后成功", async ()
     });
     assert.equal(failed.ok, false);
     assert.equal(failed.results[0].error_class, "unavailable");
+    assert.equal(failed.blocked_case.case_id, CASE_ID);
+    assert.equal(failed.blocked_case.error_class, "unavailable");
     assert.equal(store.getCursor(HOST), null);
     assert.equal(store.listReports({ hostId: HOST, caseId: CASE_ID }).length, 0);
 

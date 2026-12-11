@@ -55,3 +55,40 @@ class CrossYearTests(unittest.TestCase):
         line = "Jan  1 00:30:00 lab-a sshd[100]: Accepted publickey for root from 203.0.113.5 port 5555 ssh2"
         events = parse_auth_log_line(line, "lab-a", 2026, 0, 1)
         self.assertEqual(events[0]["observed_at"], "2026-01-01T00:30:00Z")
+
+
+class JournalRetentionTests(unittest.TestCase):
+    def fake(self, earliest_epoch):
+        directory = tempfile.mkdtemp()
+        path = Path(directory) / "journalctl"
+        path.write_text(
+            "#!/bin/sh\n"
+            'case "$*" in\n'
+            "  *--output=json*) exit 0 ;;\n"
+            f"  *) echo \"{earliest_epoch}.000000 host unit: msg\" ;;\n"
+            "esac\n",
+            encoding="utf-8",
+        )
+        path.chmod(0o755)
+        return str(path)
+
+    def test_retained_after_window_start_marks_rotated(self):
+        sources = HostSources(journalctl=self.fake(1796781600))  # 2026-12-09T02:00:00Z
+        read = sources._journal(WINDOW)
+        self.assertEqual(read["status"], "rotated")
+        self.assertTrue(any("保留起点" in note for note in read["notes"]))
+
+    def test_retained_before_window_start_is_ok(self):
+        sources = HostSources(journalctl=self.fake(1796764800))  # 2026-12-09T00:00:00Z
+        read = sources._journal(WINDOW)
+        self.assertEqual(read["status"], "ok")
+
+    def test_unavailable_retention_keeps_ok(self):
+        directory = tempfile.mkdtemp()
+        path = Path(directory) / "journalctl"
+        path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        path.chmod(0o755)
+        sources = HostSources(journalctl=str(path))
+        read = sources._journal(WINDOW)
+        self.assertEqual(read["status"], "ok")
+        self.assertIsNone(sources._journal_earliest())

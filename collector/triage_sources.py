@@ -499,6 +499,34 @@ class HostSources:
         offset = datetime.now(timezone.utc).astimezone().utcoffset()
         self.local_offset_seconds = int(offset.total_seconds()) if offset else 0
 
+    def _journal_earliest(self) -> Optional[str]:
+        """Return the first retained journal timestamp, or None when it cannot be determined."""
+        command = [self.journalctl, "--no-pager", "--output=short-unix"]
+        try:
+            process = subprocess.Popen(
+                command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
+            )
+        except OSError:
+            return None
+        try:
+            line = process.stdout.readline() if process.stdout else ""
+        finally:
+            if process.stdout:
+                process.stdout.close()
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        line = (line or "").strip()
+        if not line:
+            return None
+        try:
+            epoch = float(line.split()[0])
+        except (ValueError, IndexError):
+            return None
+        return format_utc(datetime.fromtimestamp(epoch, tz=timezone.utc))
+
     def _journal(self, window) -> Dict[str, Any]:
         since = int(parse_utc(window["start"]).timestamp())
         until = int(parse_utc(window["end"]).timestamp())
@@ -521,6 +549,12 @@ class HostSources:
                 "records": [],
                 "notes": [f"journalctl 退出码 {completed.returncode}"],
             }
+        notes = []
+        status = "ok"
+        earliest = self._journal_earliest()
+        if earliest and earliest > window["start"]:
+            status = "rotated"
+            notes.append(f"journal 保留起点 {earliest} 晚于窗口起点")
         records = []
         for line in completed.stdout.splitlines():
             line = line.strip()
@@ -530,7 +564,7 @@ class HostSources:
                 records.append(json.loads(line))
             except json.JSONDecodeError:
                 continue
-        return {"status": "ok", "records": records, "notes": []}
+        return {"status": status, "records": records, "notes": notes}
 
     def _auth_log(self, window) -> Dict[str, Any]:
         if not os.path.exists(self.auth_log_path):
