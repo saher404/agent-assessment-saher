@@ -202,6 +202,31 @@ export function createHandler({
       return json(res, 200, readAlertReport(alertsDir, parts[4]));
     }
 
+    // ---- 审计（只读，分页/CSV 导出） ----
+    if (parts[2] === "audit" && parts.length === 3 && method === "GET") {
+      directory.authorize(identity(req), "task:read");
+      const rawLimit = Number(url.searchParams.get("limit") ?? 100);
+      const rawOffset = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 200) : 100;
+      const offset = Number.isFinite(rawOffset) ? Math.max(Math.trunc(rawOffset), 0) : 0;
+      const rows = store.listAudit();
+      const page = rows.slice(offset, offset + limit);
+      if (url.searchParams.get("format") === "csv") {
+        const escape = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+        const lines = [
+          ["at", "action", "host_id", "actor", "detail"].map(escape).join(","),
+          ...page.map((row) => [row.at, row.action, row.host_id, row.actor, row.detail].map(escape).join(",")),
+        ];
+        res.writeHead(200, {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="audit-${offset}-${limit}.csv"`,
+          "cache-control": "no-store",
+        });
+        return res.end(`${lines.join("\n")}\n`);
+      }
+      return json(res, 200, { total: rows.length, offset, limit, rows: page });
+    }
+
     // ---- 任务（操作员/查看者） ----
     if (parts[2] === "tasks" && parts.length === 3 && method === "POST") {
       const who = identity(req);

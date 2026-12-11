@@ -172,6 +172,21 @@ async function loadAlerts() {
   }
 }
 
+async function loadAudit() {
+  const { rows } = await api("/api/v1/audit?limit=50");
+  const body = $("audit-rows");
+  body.textContent = "";
+  for (const row of rows) {
+    const tr = document.createElement("tr");
+    for (const value of [row.at, row.action, row.host_id ?? "-", row.actor ?? "-", row.detail ?? ""]) {
+      const td = document.createElement("td");
+      td.textContent = String(value);
+      tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+}
+
 function showApp() {
   $("login").hidden = true;
   $("logout").hidden = false;
@@ -180,6 +195,7 @@ function showApp() {
   loadDevices().catch((error) => showError(error.message));
   loadTasks().catch((error) => showError(error.message));
   loadAlerts().catch((error) => showError(error.message));
+  loadAudit().catch((error) => showError(error.message));
 }
 
 $("login-form").addEventListener("submit", async (event) => {
@@ -215,7 +231,7 @@ $("logout").addEventListener("click", async () => {
 
 for (const button of document.querySelectorAll("nav button")) {
   button.addEventListener("click", () => {
-    for (const section of ["devices", "tasks", "alerts"]) {
+    for (const section of ["devices", "tasks", "alerts", "audit"]) {
       $(section).hidden = section !== button.dataset.tab;
     }
   });
@@ -224,6 +240,7 @@ for (const button of document.querySelectorAll("nav button")) {
 $("refresh-devices").addEventListener("click", () => loadDevices().catch((error) => showError(error.message)));
 $("refresh-tasks").addEventListener("click", () => loadTasks().catch((error) => showError(error.message)));
 $("refresh-alerts").addEventListener("click", () => loadAlerts().catch((error) => showError(error.message)));
+$("refresh-audit").addEventListener("click", () => loadAudit().catch((error) => showError(error.message)));
 
 $("device-form").addEventListener("submit", async (event) => {
   event.preventDefault();

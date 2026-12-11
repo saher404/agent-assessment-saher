@@ -79,6 +79,7 @@
 | `GET /api/v1/tasks[?hostId=]`、`GET /api/v1/tasks/{id}` | `task:read` | 查询 |
 | `POST /api/v1/tasks/{id}/cancel` | `task:cancel` | 仅未结束任务 |
 | `GET /api/v1/tasks/{id}/report[?format=md]` | `task:read` | 生成 JSON/Markdown 任务报告（不触发采集） |
+| `GET /api/v1/audit[?limit&offset&format=csv]` | `task:read` | 审计分页（limit≤200）；CSV 导出附件 |
 | `GET /api/v1/alerts/reports` | `task:read` | 告警降噪报告列表（只读目录、字段白名单） |
 | `GET /api/v1/alerts/reports/{name}` | `task:read` | 单份报告明细（逐条白名单记录，最多 200 条） |
 | `POST /api/v1/agent/claim` | `task:claim`（agent） | 认领发给本主机的任务并返回 envelope |

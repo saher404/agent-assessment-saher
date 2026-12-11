@@ -29,6 +29,7 @@
         <button data-tab="devices">设备</button>
         <button data-tab="tasks">任务</button>
         <button data-tab="alerts">告警</button>
+        <button data-tab="audit">审计</button>
       </nav>
 
       <section id="devices" class="panel">
@@ -74,6 +75,17 @@
         </table>
         <h3>报告</h3>
         <pre id="report"></pre>
+      </section>
+
+      <section id="audit" class="panel" hidden>
+        <h2>审计</h2>
+        <p class="muted">设备/任务/告警操作记录；CSV 导出走当前登录会话。</p>
+        <button id="refresh-audit">刷新</button>
+        <a id="download-audit" href="/api/v1/audit?format=csv&limit=200">导出 CSV</a>
+        <table>
+          <thead><tr><th>时间</th><th>动作</th><th>主机</th><th>操作者</th><th>详情</th></tr></thead>
+          <tbody id="audit-rows"></tbody>
+        </table>
       </section>
 
       <section id="alerts" class="panel" hidden>

@@ -185,3 +185,35 @@ test("取消任务与终态拒绝", async () => {
     assert.equal((await call(baseUrl, "GET", `/api/v1/tasks/${taskId}`, { token: "viewer-token-000001" })).body.status, "cancelled");
   });
 });
+
+
+test("审计分页与 CSV 导出", async () => {
+  await withApi(async ({ baseUrl }) => {
+    const operator = TOKENS[0].token;
+    await call(baseUrl, "POST", "/api/v1/devices/request", {
+      token: operator,
+      body: { hostId: "lab-a", platform: "ubuntu", agentVersion: "0.3.0" },
+    });
+    await call(baseUrl, "POST", "/api/v1/devices/lab-a/approve", { token: operator, body: {} });
+
+    const page = await call(baseUrl, "GET", "/api/v1/audit?limit=1&offset=0", { token: operator });
+    assert.equal(page.status, 200);
+    assert.ok(page.body.total >= 1, JSON.stringify(page.body));
+    assert.equal(page.body.rows.length, 1);
+    assert.equal(page.body.limit, 1);
+
+    const clamped = await call(baseUrl, "GET", "/api/v1/audit?limit=10000", { token: operator });
+    assert.equal(clamped.body.limit, 200);
+
+    const csvResponse = await fetch(`${baseUrl}/api/v1/audit?format=csv&limit=2`, {
+      headers: { authorization: `Bearer ${operator}` },
+    });
+    assert.equal(csvResponse.status, 200);
+    assert.match(csvResponse.headers.get("content-type"), /text\/csv/);
+    const csv = await csvResponse.text();
+    assert.ok(csv.startsWith('"at","action","host_id","actor","detail"'));
+    assert.equal(csv.trim().split("\n").length, 3);
+
+    assert.equal((await call(baseUrl, "GET", "/api/v1/audit")).status, 401);
+  });
+});
