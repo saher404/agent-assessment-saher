@@ -84,7 +84,7 @@ export function createLiveAdapter({
       if (!response.ok) {
         throw new ModelError(
           response.status === 401 || response.status === 403 ? "unauthorized" : "unavailable",
-          `模型通道 HTTP ${response.status}: ${text.slice(0, 200)}`,
+          `模型通道 HTTP ${response.status}`,
           { callId, startedAt, finishedAt, model }
         );
       }
@@ -97,6 +97,16 @@ export function createLiveAdapter({
           startedAt,
           finishedAt,
           model,
+        });
+      }
+      // Upstream error/completion status must not be treated as usable output.
+      if (typeof payload.status === "string" && payload.status !== "completed") {
+        throw new ModelError("invalid_output", `模型响应未完成: ${payload.status}`, {
+          callId,
+          model: payload.model ?? model,
+          responseId: payload.id ?? "",
+          startedAt,
+          finishedAt,
         });
       }
       return {

@@ -162,3 +162,46 @@ test("真实适配器：401 归类为 unauthorized", async () => {
 test("schema 载入 fail-closed", () => {
   assert.throws(() => assertSchema({ type: "object", format: "date-time" }));
 });
+
+test("真实适配器：错误响应正文不进入异常消息", async () => {
+  const fetchImpl = async () => ({
+    ok: false,
+    status: 500,
+    text: async () => "upstream-body-with-secret-token-value",
+  });
+  const adapter = createLiveAdapter({ baseUrl: "http://facade", apiKey: "token", fetchImpl });
+  await assert.rejects(planWith(adapter), (error) => {
+    assert.equal(error.kind, "unavailable");
+    assert.ok(!String(error.message).includes("upstream-body"));
+    assert.ok(!String(error.message).includes("secret-token-value"));
+    return true;
+  });
+});
+
+test("真实适配器：未完成状态即使文本可解析也拒绝", async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    text: async () =>
+      JSON.stringify({
+        id: "resp-failed",
+        status: "failed",
+        output: [
+          {
+            content: [
+              {
+                type: "output_text",
+                text: '{"action":"summarize","reason":"ok","evidence_ids":["lab-a-000004"],"missing":[]}',
+              },
+            ],
+          },
+        ],
+      }),
+  });
+  const adapter = createLiveAdapter({ baseUrl: "http://facade", apiKey: "token", fetchImpl });
+  await assert.rejects(planWith(adapter), (error) => {
+    assert.equal(error.kind, "invalid_output");
+    assert.ok(String(error.message).includes("failed"));
+    return true;
+  });
+});
