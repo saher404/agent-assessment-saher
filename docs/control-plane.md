@@ -1,0 +1,66 @@
+# 多主机控制面契约（Stage 1）
+
+状态：**进行中**。本文件定义设备、任务与任务凭据的确定性模型；HTTP API、持久化与真实 mTLS 传输尚未实现，因此当前结论只适用于模块级测试，不能用于生产。
+
+## 1. 设备注册与生命周期
+
+- 设备身份为主机级 `hostId`（`^[a-z0-9][a-z0-9-]{1,62}$`），平台限于 `ubuntu|debian|centos`（CentOS 7.9 以兼容模式接入，EOL 风险在报告中单列）。
+- 首次注册只能进入 `pending`；必须有持 `device:approve` 权限的操作员显式批准，禁止自动纳管。
+- `revoked` 设备不可再认领任务；审批、撤销、请求均写入审计记录（动作、主机、操作者、时间）。
+- 生产接入时由 mTLS 证书指纹绑定 `hostId`，证书轮换/吊销与注册状态联动；当前模块尚未实现证书签发。
+
+## 2. 任务模型
+
+| 字段 | 说明 |
+|---|---|
+| `workflow` | `alert` / `baseline` / `host-triage` |
+| `hostIds` | 至少一台、去重后的已授权主机 |
+| `policyVersion` | 本次使用的策略/规则版本，进入报告与审计 |
+| `scope` | 授权范围（时间窗、证据组、预算等） |
+| `clientRequestId` | 幂等键；相同值返回已有任务，不重复创建 |
+| `budget` | 调用/时长上限，由执行侧强制 |
+
+逐主机状态：`queued → dispatched → running → succeeded|failed|timed_out|cancelled`。
+任务整体状态：`queued / dispatched / running / partial / succeeded / failed / cancelled / timed_out`。
+
+- 任一主机运行中 → `running`；部分主机成功、其余失败或超时 → `partial`，不把整批误报为成功。
+- 全部成功才 `succeeded`；全部失败/超时才 `failed`/`timed_out`。
+- 取消只能作用于未结束任务；已结束任务拒绝重复取消。
+- `expire()` 依据租约把 `dispatched/running` 过期主机记为 `timed_out`，不会自动跳过未完成主机。
+
+## 3. 任务凭据（envelope）
+
+- HMAC-SHA256 签名；载荷含 `taskId/hostId/workflow/policyVersion/scope/nonce/iat/exp`。
+- 校验：签名（常量时间比较）、版本、绑定 `hostId`、未过期；`NonceCache` 保证同一凭据只能用一次。
+- 密钥长度至少 32 字符，由部署侧注入；不进入仓库、报告或日志。
+- 目标 Agent 只能使用发给自己的 envelope；不得据此访问其他主机或 OctoBus 管理凭据。
+
+## 4. 身份与授权
+
+| 角色 | 权限 |
+|---|---|
+| `operator` | `device:approve`、`device:revoke`、`task:create`、`task:read`、`task:cancel` |
+| `viewer` | `task:read` |
+| `agent` | `task:claim`、`task:report`（仅绑定自己的主机） |
+
+- 操作员可限定 `hosts` 范围；越范围请求拒绝。
+- 凭据只以 SHA-256 摘要参与比较，避免直接比较明文。
+- 生产实现须用 OIDC/session 或等价机制替换静态 token，并补 CSRF、速率限制与审计导出。
+
+## 5. 已实现的模块与测试
+
+| 文件 | 内容 |
+|---|---|
+| `server/registry.mjs` | 注册/批准/撤销、状态与审计 |
+| `server/tasks.mjs` | 多主机任务状态机、幂等创建、取消、租约超时 |
+| `server/envelope.mjs` | 任务凭据签发/校验、nonce 防重放 |
+| `server/auth.mjs` | 角色权限、主机范围、设备身份 |
+| `tests/control-plane.test.mjs` | 7 条契约测试（注册、撤销、凭据绑定/过期/篡改、重放、RBAC、部分成功、取消/超时） |
+
+## 6. 下一阶段（未完成）
+
+1. 持久化（SQLite 事务、迁移）与重启恢复；
+2. HTTP API：`POST /api/v1/tasks`、`GET /api/v1/tasks[/{id}]`、`POST /api/v1/tasks/{id}/cancel`、Agent claim/report；
+3. mTLS 证书签发/轮换/吊销与设备绑定的真实实现；
+4. 控制台 UI 与端到端测试；
+5. 与现有 `host-triage` 采集/报告链路对接（先本地模拟 Agent，再授权实机）。
