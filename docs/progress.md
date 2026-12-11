@@ -72,7 +72,7 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 
 ### Stage 2 进展：关键文件哈希漂移（2026-12-11）
 
-新增 `baseline/hashes.py`（SHA-256、参考基线读写、diff）与规则 `FILE-002`：无参考 → unknown；首次 `--hash-reference` 生成参考；之后变化/缺失 → fail（只报告路径与计数，不含内容）。新增 6 条测试；规则总数 14；Python 全量 155（3 项跳过）。真实云机复跑待同步。
+新增 `baseline/hashes.py`（SHA-256、参考基线读写、diff）与规则 `FILE-002`：无参考 → unknown；首次 `--hash-reference` 生成参考；之后变化/缺失 → fail（只报告路径与计数，不含内容）。新增 6 条测试；规则总数 14；Python 全量 155（3 项跳过）。真实云机复跑：13/13 域覆盖；首次生成参考 unknown、第二次 FILE-002 pass（pass 11 / fail 3）。
 
 ### Stage 2 进展：进程可执行路径域（2026-12-11）
 
