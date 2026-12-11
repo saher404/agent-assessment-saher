@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 5：控制面云端重启持久化验证（2026-12-11）
+
+通过 API 创建设备并批准后重启 `control-plane` 容器：旧 cookie 401（会话内存态）、重新登录后设备仍为 `approved`；容器恢复 `127.0.0.1:8787`。证据追加到 [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md)。
+
 ### Stage 5：控制面云端只回环部署（2026-12-11，用户授权）
 
 按用户授权在云机以现有 `baseline-guest:t08` 启动 `control-plane` 容器（未构建独立镜像，Docker Hub 直连受限）：仅 `127.0.0.1:8787` 发布、`--restart always`、数据/令牌/代码只读挂载。验证：healthz 200、登录 201、cookie 读设备 200、首页 200；`ss` 仅回环监听。未开放公网、未改安全组、未停旧 cron、未接真实主机。证据见 [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md)。

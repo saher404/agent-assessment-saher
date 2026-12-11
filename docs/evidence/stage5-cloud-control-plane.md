@@ -27,6 +27,16 @@ GET /                             → 200（含“安全运营控制台”）
 ss -lntp | grep 8787              → 仅 127.0.0.1:8787（docker-proxy）
 ```
 
+## 2.1 容器重启后的持久化（2026-12-11）
+
+1. 通过 API 创建设备 `lab-a`（pending）并批准（201/200）；
+2. `docker restart control-plane`；
+3. 旧 cookie 返回 401（会话为内存态，符合设计）；重新登录后 `GET /api/v1/devices` → 200，设备仍为
+   `lab-a: approved`；
+4. 容器状态 `Up ... 127.0.0.1:8787->8787/tcp`。
+
+结论：SQLite 持久化与重启恢复有效；会话不跨重启，需重新登录。
+
 ## 3. 未做的事
 
 - 未发布公网端口、未配置反向代理/HTTPS、未启用 Secure cookie；
