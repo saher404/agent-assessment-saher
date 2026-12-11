@@ -127,6 +127,11 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 - 已测试：真实证书的认领成功、未绑定证书 401、缺证书 401、缺配置拒绝启动。
 - 云端尚未启用该监听；启用需挂载 PKI 目录并重启容器。
 
+## 5.2.2 浏览器冒烟
+
+`tools/browser-smoke.mjs` 通过 Edge/Chrome 的 CDP 在真实浏览器里验证：页面标题与页签、登录 201、cookie 读 200、
+无 CSRF 写 403、带 CSRF 写 201。用法见 [stage5 浏览器证据](evidence/stage5-browser-smoke.md)。
+
 ## 5.3 浏览器会话与 CSRF
 
 - 令牌目录拒绝重复令牌、非法 `hosts`、少于 16 字符的令牌；`hosts` 省略表示全部主机。
