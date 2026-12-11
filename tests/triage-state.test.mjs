@@ -262,3 +262,26 @@ test("stale revision confirmation is rejected", () => {
     assert.equal(store.listManualActions({ hostId: HOST, caseId: CASE_ID }).length, 0);
   });
 });
+
+
+test("manual revision guard rejects invalid and future revisions without mutations", () => {
+  withStore((store) => {
+    record(store, { revision: 2, publishSeq: 2, verdict: "suspected" });
+    for (const action of ["confirm", "reopen"]) {
+      for (const basedOnRevision of [undefined, null, 0, -1, 1.5, "2", NaN, Infinity, 1, 3]) {
+        assert.throws(() => store.recordManualAction({
+          hostId: HOST, caseId: CASE_ID, action, operatorRef: "oncall-a",
+          reason: "revision validation", basedOnRevision,
+        }), /revision/i);
+        assert.equal(store.getCaseState({ hostId: HOST, caseId: CASE_ID }).status, "open");
+        assert.equal(store.listManualActions({ hostId: HOST, caseId: CASE_ID }).length, 0);
+      }
+    }
+    const closed = store.recordManualAction({
+      hostId: HOST, caseId: CASE_ID, action: "confirm", operatorRef: "oncall-a",
+      reason: "reviewed current revision", basedOnRevision: 2,
+    });
+    assert.equal(closed.status, "closed");
+    assert.equal(store.listManualActions({ hostId: HOST, caseId: CASE_ID }).length, 1);
+  });
+});
