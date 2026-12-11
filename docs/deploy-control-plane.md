@@ -68,13 +68,14 @@ npm run start:control-plane                        # 仅 127.0.0.1:8787
 
 ## 2.1 浏览器直连（HTTPS 控制台，可选）
 
-控制面支持在 8787 之外再开一个 **HTTPS 控制台监听**（复用服务端证书，不要求客户端证书）：
+控制面支持在 8787 之外再开一个 **HTTPS 控制台监听**（复用服务端证书，不要求客户端证书）。
+端口可自选，当前云端使用 **46443**（避免 8443 等常见扫描端口）：
 
 ```bash
 # 容器内追加
--e CONTROL_HTTPS_PORT=8443 -e CONTROL_HTTPS_HOST=0.0.0.0 \
+-e CONTROL_HTTPS_PORT=46443 -e CONTROL_HTTPS_HOST=0.0.0.0 \
 -e CONTROL_HTTPS_KEY=/pki/server/server.key -e CONTROL_HTTPS_CERT=/pki/server/server.pem
--p 8443:8443
+-p 46443:46443
 ```
 
 - 安全组只放行你自己的出口 IP（`/32`），不要 `0.0.0.0/0`；
