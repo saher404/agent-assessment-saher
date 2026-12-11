@@ -65,7 +65,7 @@ export async function analyzeTriageResult({ adapter, result }) {
   const bridged = {
     model: adapter.model,
     async generate(user, { system } = {}) {
-      const response = await adapter.generate({ system, user, maxTokens: 2500 });
+      const response = await adapter.generate({ system, user, maxTokens: 6000 });
       return {
         text: response.text,
         model: response.model,

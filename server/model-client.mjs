@@ -61,13 +61,15 @@ export function createModelClient({
         throw new ModelClientError("invalid_output", "模型响应不是 JSON");
       }
       const content = payload?.choices?.[0]?.message?.content;
+      const finishReason = payload?.choices?.[0]?.finish_reason ?? null;
       if (typeof content !== "string" || content.length === 0) {
-        throw new ModelClientError("invalid_output", "模型响应缺少 content");
+        throw new ModelClientError("invalid_output", `模型响应缺少 content（finish_reason=${finishReason ?? "unknown"}）`);
       }
       return {
         text: content,
         model: payload.model ?? model,
         responseId: payload.id ?? null,
+        finishReason,
         usage: payload.usage ?? null,
         startedAt,
         finishedAt: new Date().toISOString(),
