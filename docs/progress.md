@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 4 进展：留出样例与防漂移测试（2026-12-11）
+
+新增 `evaluation/alerts/` 构造留出集（8 条：重复对、维护窗口、高危、跨规则）与真值/维护窗口，`tests/test_alert_holdout.py` 3 条锁定指标：误抑制 0/6、漏抑制 0/2、高危误抑制 0、准确率 1.0、分组 4。指标与限制写入 [证据](evidence/stage4-alerts-eval.md)。Python 全量 145（3 项跳过）。仍是构造样本，不是真实告警盲测。
+
 ### Stage 2 进展：主机角色与例外（2026-12-11）
 
 新增 `baseline/exceptions.py`、示例 `knowledge/baseline-profiles.example.json` 与 12 条测试：例外只降级 fail 为 `excepted`，unknown 不被掩盖；必须带 reason/owner/到期日，未知规则/重复/非法日期拒绝；过期保留 fail 并标记 `exception_expired`。`evaluate(profile=)` 与 CLI `--profile-file` 已接入，报告含 `exceptions.applied/expired/notes`。Python 全量 142（3 项跳过）。

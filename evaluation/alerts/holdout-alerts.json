@@ -1,0 +1,82 @@
+[
+  {
+    "alert_id": "d1",
+    "source": "edr",
+    "rule_id": "R-DUP",
+    "observed_at": "2026-12-11T00:00:00Z",
+    "host_id": "lab-a",
+    "severity": "medium",
+    "source_scope": "public",
+    "title": "duplicate sample"
+  },
+  {
+    "alert_id": "d2",
+    "source": "edr",
+    "rule_id": "R-DUP",
+    "observed_at": "2026-12-11T00:04:00Z",
+    "host_id": "lab-a",
+    "severity": "medium",
+    "source_scope": "public",
+    "title": "duplicate sample"
+  },
+  {
+    "alert_id": "m1",
+    "source": "edr",
+    "rule_id": "R-MAINT",
+    "observed_at": "2026-12-11T01:05:00Z",
+    "host_id": "lab-b",
+    "severity": "medium",
+    "source_scope": "private",
+    "title": "maintenance medium"
+  },
+  {
+    "alert_id": "m2",
+    "source": "edr",
+    "rule_id": "R-MAINT-HIGH",
+    "observed_at": "2026-12-11T01:06:00Z",
+    "host_id": "lab-b",
+    "severity": "high",
+    "source_scope": "private",
+    "title": "maintenance high"
+  },
+  {
+    "alert_id": "k1",
+    "source": "hids",
+    "rule_id": "R-REAL-1",
+    "observed_at": "2026-12-11T02:00:00Z",
+    "host_id": "lab-c",
+    "severity": "medium",
+    "source_scope": "public",
+    "title": "real finding one"
+  },
+  {
+    "alert_id": "k2",
+    "source": "hids",
+    "rule_id": "R-REAL-2",
+    "observed_at": "2026-12-11T02:10:00Z",
+    "host_id": "lab-c",
+    "severity": "medium",
+    "source_scope": "public",
+    "title": "real finding two"
+  },
+  {
+    "alert_id": "x1",
+    "source": "edr",
+    "rule_id": "R-HIGH-DUP",
+    "observed_at": "2026-12-11T03:00:00Z",
+    "host_id": "lab-d",
+    "severity": "high",
+    "source_scope": "public",
+    "title": "high duplicate one"
+  },
+  {
+    "alert_id": "x2",
+    "source": "edr",
+    "rule_id": "R-HIGH-DUP",
+    "observed_at": "2026-12-11T03:02:00Z",
+    "host_id": "lab-d",
+    "severity": "high",
+    "source_scope": "public",
+    "title": "high duplicate two"
+  }
+]

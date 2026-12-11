@@ -1,0 +1,18 @@
+{
+  "input": 8,
+  "rejected": [],
+  "labeled": 8,
+  "truth_suppress": 2,
+  "truth_keep": 6,
+  "false_suppression": [],
+  "false_suppression_rate": 0.0,
+  "missed_suppression": [],
+  "missed_suppression_rate": 0.0,
+  "high_severity_false_suppression": [],
+  "decision_accuracy": 1.0,
+  "suppressed_by_reason": {
+    "duplicate_window": 1,
+    "maintenance_window": 1
+  },
+  "groups": 4
+}

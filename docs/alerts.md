@@ -65,7 +65,8 @@ python -m alerts.cli --input alerts.json --out report.json --db decisions/alerts
 - 输出：`false_suppression`（真实应保留却被抑制，最危险）、`missed_suppression`（可抑制却保留，人工队列成本）、
   `high_severity_false_suppression`、`decision_accuracy`，每项带分母（`truth_keep/truth_suppress/labeled`）。
 - 未标注告警不计入准确率；非法行进入 `rejected` 且不参与指标。
-- 当前测试用固定样本；尚未建立留出集与真实告警盲测。
+- 固定留出样例与指标见 [证据](evidence/stage4-alerts-eval.md)（构造数据，8 条：误抑制 0/6、漏抑制 0/2、高危误抑制 0）；`tests/test_alert_holdout.py` 防漂移。
+- 尚未建立真实告警盲测集。
 
 ## 8. 已知限制与下一步
 
