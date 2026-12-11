@@ -106,7 +106,7 @@ def load_case_spec(path: str) -> Dict[str, Any]:
 def _event_id(event: Dict[str, Any]) -> str:
     key = "|".join(
         str(event.get(field) or "")
-        for field in ("host_id", "observed_at", "event_type", "result", "account_ref", "session_ref", "command_class")
+        for field in ("host_id", "observed_at", "event_type", "result", "account_ref", "session_ref", "command_class", "source_ref", "target", "granted_to", "audit_session_ref")
     )
     return f"evt-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}"
 
@@ -125,6 +125,10 @@ def _dedupe(events: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
             event.get("account_ref"),
             session_key,
             event.get("command_class"),
+            event.get("host_id"),
+            event.get("source_ref"),
+            event.get("target"),
+            event.get("granted_to"),
         )
         if key in merged:
             duplicates += 1
