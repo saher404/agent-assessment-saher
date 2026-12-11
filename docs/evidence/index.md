@@ -42,6 +42,7 @@
 | Ubuntu 24.04 真实基线 | [stage2-devbox.md](stage2-devbox.md) | 13/13 域覆盖、14 条规则、进程路径与文件哈希漂移；pass 11 / fail 3（第二次） |
 | 告警降噪留出评测 | [stage4-alerts-eval.md](stage4-alerts-eval.md) | 8 条构造样本，误抑制 0/6、漏抑制 0/2、高危误抑制 0 |
 | 控制面云端只回环部署 | [stage5-cloud-control-plane.md](stage5-cloud-control-plane.md) | 127.0.0.1:8787、登录/页面/告警 200、容器重启后设备保留 |
+| 模型研判实测 | [stage5-model-advisory.md](stage5-model-advisory.md) | deepseek-flash 真实调用 1589 tokens，advisory 写回任务/报告/审计 |
 | 前端页面截图验证 | [stage5-ui-verification.md](stage5-ui-verification.md) | 六页渲染、任务报告与告警明细、0 JS 异常 |
 | 控制台浏览器冒烟 | [stage5-browser-smoke.md](stage5-browser-smoke.md) | Edge headless：登录 201、cookie 读 200、CSRF 403/201、页签齐全 |
 | CentOS 7.9 真实基线 | [stage2-centos.md](stage2-centos.md) | 13/13 域、pass 10 / fail 4（EOL、SSH×2、防火墙）、哈希二次比对通过 |

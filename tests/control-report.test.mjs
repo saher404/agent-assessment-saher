@@ -136,3 +136,47 @@ test("报告接口：JSON、Markdown 与未知任务", async () => {
     store.close();
   }
 });
+
+
+test("任务报告包含模型研判建议", () => {
+  const store = new ControlStore();
+  try {
+    store.requestDevice({ hostId: "lab-a", platform: "ubuntu", agentVersion: "0.4.0" });
+    store.approveDevice("lab-a", { operator: "ops" });
+    const created = store.createTask({ workflow: "baseline", hostIds: ["lab-a"], policyVersion: "p" });
+    const taskId = created.task.taskId;
+    store.claimTask({ hostId: "lab-a" });
+    store.reportTask({
+      taskId,
+      hostId: "lab-a",
+      status: "succeeded",
+      result: {
+        platform: { id: "ubuntu", version: "24.04", eol: false },
+        counts: { pass: 1, fail: 1 },
+        rules_version: "baseline-rules-v1",
+        coverage: {},
+        findings: [{ rule_id: "SSH-001", status: "fail" }],
+      },
+    });
+    store.saveAdvisory({
+      taskId,
+      hostId: "lab-a",
+      advisory: {
+        conclusion: "suspicious",
+        confidence: "medium",
+        summary: "SSH 允许 root 登录，需要人工确认。",
+        evidence_refs: ["SSH-001"],
+        advice: [{ action: "确认 root 登录策略", priority: "medium", rationale: "SSH-001 失败", requires_approval: true }],
+      },
+      actor: "operator",
+      detail: { model: "fake" },
+    });
+    const report = buildTaskReport(store.getTask(taskId));
+    assert.equal(report.hosts[0].model_advisory.conclusion, "suspicious");
+    const markdown = renderTaskMarkdown(report);
+    assert.ok(markdown.includes("模型研判（建议）"));
+    assert.ok(markdown.includes("需人工批准"));
+  } finally {
+    store.close();
+  }
+});

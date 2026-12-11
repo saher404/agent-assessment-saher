@@ -76,7 +76,7 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 `server/model-advisory.mjs`（规则事实摘要、结构化校验、证据引用与处置审批校验）、
 `POST /api/v1/tasks/{id}/review`（operator `task:review`，仅 succeeded，手动触发）与任务
 `modelAdvisory`/审计 `model_review`；控制台成功任务新增“模型研判”按钮。新增 10 条测试；模型建议不改变判定。
-模型凭据从 daemon 环境写入 `/root/control-plane/model.env`（600），不进入仓库/日志。
+模型凭据从 daemon 环境写入 `/root/control-plane/model.env`（600），不进入仓库/日志。云端真实调用成功：`deepseek-flash`、response `93bcb29b…`、1589 tokens、结论 suspicious、5 条建议；首轮非纯 JSON 已用括号提取器修复。报告 Markdown 增加“模型研判（建议）”小节；验收 X13 已记录。证据见 [stage5-model-advisory.md](evidence/stage5-model-advisory.md)。
 
 ### 路线图缺口分析（2026-12-12）
 

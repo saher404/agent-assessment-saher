@@ -13,6 +13,7 @@ export function buildTaskReport(task) {
       platform: result?.platform ?? null,
       counts: result?.counts ?? null,
       findings: result?.findings ?? null,
+      model_advisory: host.modelAdvisory ?? null,
       coverage: result?.coverage ?? null,
       eol: Boolean(result?.platform?.eol),
     };
@@ -68,6 +69,18 @@ export function renderTaskMarkdown(report) {
         lines.push(`| ${item.rule_id} | ${item.status} |`);
       }
       lines.push("");
+    }
+    if (host.model_advisory) {
+      const advisory = host.model_advisory;
+      lines.push("");
+      lines.push(`### 模型研判（建议） · ${host.host_id}`);
+      lines.push(`- 结论：\`${advisory.conclusion}\`（置信度 \`${advisory.confidence}\`）`);
+      lines.push(`- 摘要：${advisory.summary}`);
+      if (advisory.evidence_refs?.length) lines.push(`- 证据引用：${advisory.evidence_refs.join(", ")}`);
+      for (const item of advisory.advice ?? []) {
+        lines.push(`- [${item.priority}] ${item.action}（${item.requires_approval ? "需人工批准" : "无需批准"}）：${item.rationale}`);
+      }
+      lines.push("> 模型建议仅供参考，不改变规则判定与生命周期。");
     }
   }
   return lines.join("\n");
