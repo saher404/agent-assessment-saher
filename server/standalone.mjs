@@ -48,8 +48,10 @@ export function buildConfig(env = process.env) {
     throw new StartupError("CONTROL_SECRET 至少 32 字符（用于任务凭据签名）");
   }
   const host = env.CONTROL_HOST ?? "127.0.0.1";
-  if (!LOOPBACK.has(host)) {
-    throw new StartupError(`本机启动入口只允许回环地址，收到 ${host}`);
+  // 容器内需要监听 0.0.0.0 才能被宿主转发；宿主发布必须限制在回环（见 compose 草稿）。
+  const allowNonLoopback = env.CONTROL_ALLOW_NON_LOOPBACK === "1";
+  if (!LOOPBACK.has(host) && !allowNonLoopback) {
+    throw new StartupError(`非回环监听需要显式 CONTROL_ALLOW_NON_LOOPBACK=1，收到 ${host}`);
   }
   const port = Number(env.CONTROL_PORT ?? 8787);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {

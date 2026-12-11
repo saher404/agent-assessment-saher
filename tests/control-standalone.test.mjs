@@ -24,8 +24,15 @@ test("缺少密钥或令牌时拒绝启动", () => {
 test("只允许回环地址", () => {
   assert.throws(
     () => buildConfig({ CONTROL_SECRET: SECRET, CONTROL_TOKENS: JSON.stringify(TOKENS), CONTROL_HOST: "0.0.0.0" }),
-    (error) => /只允许回环/.test(error.message)
+    (error) => /非回环监听/.test(error.message)
   );
+  const container = buildConfig({
+    CONTROL_SECRET: SECRET,
+    CONTROL_TOKENS: JSON.stringify(TOKENS),
+    CONTROL_HOST: "0.0.0.0",
+    CONTROL_ALLOW_NON_LOOPBACK: "1",
+  });
+  assert.equal(container.host, "0.0.0.0");
   const config = buildConfig({ CONTROL_SECRET: SECRET, CONTROL_TOKENS: JSON.stringify(TOKENS) });
   assert.equal(config.host, "127.0.0.1");
   assert.equal(config.dbPath, ":memory:");

@@ -105,7 +105,7 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 ```
 
 - 强制校验：缺少密钥、缺少令牌、密钥不足 32 字符、非回环 `CONTROL_HOST` 均拒绝启动（退出码 2）。
-- 仅 HTTP 回环，不提供 TLS/反向代理/公网暴露；生产部署需额外接入。
+- 默认仅 HTTP 回环；容器部署需显式 `CONTROL_ALLOW_NON_LOOPBACK=1`（宿主仍只发布 `127.0.0.1`），见[部署手册](deploy-control-plane.md)。
 - 关闭时释放端口；`CONTROL_DB` 文件库重启后设备/任务/审计保留。
 
 ## 5.1.2 告警报告只读视图

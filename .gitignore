@@ -30,3 +30,6 @@ Thumbs.db
 # Python 缓存
 __pycache__/
 *.pyc
+control.db
+control-tokens.json
+alerts-reports/

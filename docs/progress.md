@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 5/6 准备：控制面部署草稿与手册（2026-12-11）
+
+新增 `deploy/control-plane.Dockerfile`、`deploy/control-plane.compose.yml`（草稿，**未构建/未在云机验证**）与 [部署手册](deploy-control-plane.md)：本机演示步骤、云端构建/编排/回环发布、mTLS 与反向代理缺口、令牌/备份/证书清单。`standalone` 增加显式 `CONTROL_ALLOW_NON_LOOPBACK=1`（容器内监听需要，宿主仍只发布 127.0.0.1）；测试覆盖默认拒绝与显式允许；compose YAML 经解析校验。`.gitignore` 增加本地演示数据库/令牌/报告目录。云端部署与端口变更均未执行。
+
 ### Stage 5 进展：cookie 会话与 CSRF（2026-12-11）
 
 新增 `server/session.mjs` 与 `tests/control-session.test.mjs`（5 条）：登录换取 HttpOnly/SameSite=Strict 会话、返回 CSRF 令牌；cookie 写请求缺/错 CSRF 返回 403，Bearer 不受影响；登出失效；30 分钟后过期。控制台改为会话登录（不再存令牌），新增退出按钮。Node 全量通过。仍无 Secure cookie（需 HTTPS）、会话持久化与多实例共享。

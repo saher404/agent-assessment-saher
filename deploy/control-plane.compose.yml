@@ -1,0 +1,31 @@
+# 控制面容器编排（草稿，未在云机验证）。
+# 仅绑定宿主回环，不直接暴露公网；对外发布需经反向代理/TLS 与访问控制。
+name: control-plane
+
+services:
+  control-plane:
+    build:
+      context: ..
+      dockerfile: deploy/control-plane.Dockerfile
+    image: baseline-control-plane:stage5
+    container_name: control-plane
+    restart: always
+    environment:
+      CONTROL_SECRET: ${CONTROL_SECRET:?CONTROL_SECRET is required}
+      CONTROL_TOKENS_FILE: /run/secrets/control-tokens.json
+      CONTROL_DB: /data/control.db
+      CONTROL_ALERTS_DIR: /data/alerts
+      CONTROL_PORT: 8787
+      # 容器内监听 0.0.0.0 仅供宿主 127.0.0.1 端口转发；不要额外发布公网端口。
+      CONTROL_HOST: 0.0.0.0
+      CONTROL_ALLOW_NON_LOOPBACK: "1"
+    volumes:
+      - ${CONTROL_DATA_DIR:-./data/control-plane}:/data
+      - ${CONTROL_TOKENS_FILE_HOST:?CONTROL_TOKENS_FILE_HOST is required}:/run/secrets/control-tokens.json:ro
+    ports:
+      - 127.0.0.1:8787:8787
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
