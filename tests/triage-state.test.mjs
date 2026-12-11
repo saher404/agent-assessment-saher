@@ -248,3 +248,17 @@ test("真实规则报告落库与文件生成", () => {
     assert.ok(readFileSync(written[0], "utf8").includes(`"report_id": "tr-${CASE_ID}-1-${RULES_VERSION}"`));
   });
 });
+
+
+test("stale revision confirmation is rejected", () => {
+  withStore((store) => {
+    record(store, { revision: 1, publishSeq: 1, verdict: "explained" });
+    record(store, { revision: 2, publishSeq: 2, verdict: "suspected" });
+    assert.throws(() => store.recordManualAction({
+      hostId: HOST, caseId: CASE_ID, action: "confirm",
+      operatorRef: "oncall-a", reason: "reviewed old revision", basedOnRevision: 1,
+    }), /revision/i);
+    assert.equal(store.getCaseState({ hostId: HOST, caseId: CASE_ID }).status, "open");
+    assert.equal(store.listManualActions({ hostId: HOST, caseId: CASE_ID }).length, 0);
+  });
+});

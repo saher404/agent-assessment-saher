@@ -309,12 +309,18 @@ export class TriageStore {
     if (action !== "confirm" && action !== "reopen") {
       throw new Error("action 只能是 confirm 或 reopen");
     }
-    const state = this.getCaseState({ hostId, caseId });
-    if (!state) throw new Error("案件状态不存在");
+    if (!Number.isSafeInteger(basedOnRevision) || basedOnRevision < 1) {
+      throw new Error("basedOnRevision must be a positive integer revision");
+    }
     const toStatus = action === "confirm" ? "closed" : "open";
     const actionId = `ma-${randomUUID()}`;
     this.db.exec("BEGIN IMMEDIATE");
     try {
+      const state = this.getCaseState({ hostId, caseId });
+      if (!state) throw new Error("案件状态不存在");
+      if (state.latest_revision !== basedOnRevision) {
+        throw new Error("revision conflict: review the latest case revision");
+      }
       this.db
         .prepare(
           `INSERT INTO triage_manual_actions
