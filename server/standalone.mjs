@@ -62,6 +62,7 @@ export function buildConfig(env = process.env) {
     port,
     dbPath: env.CONTROL_DB ?? ":memory:",
     leaseMs: Number(env.CONTROL_LEASE_MS ?? 120000),
+    alertsDir: env.CONTROL_ALERTS_DIR ?? null,
   };
 }
 
@@ -73,6 +74,7 @@ export async function startControlPlane(env = process.env) {
     tokens: config.tokens,
     secret: config.secret,
     leaseMs: config.leaseMs,
+    alertsDir: config.alertsDir,
   });
   const server = (await import("node:http")).createServer(handler);
   await new Promise((resolve, reject) => {

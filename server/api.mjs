@@ -9,6 +9,7 @@ import { AuthError, TokenDirectory, deviceIdentity } from "./auth.mjs";
 import { EnvelopeError, NonceCache, createEnvelope, verifyEnvelope } from "./envelope.mjs";
 import { RegistryError } from "./registry.mjs";
 import { buildTaskReport, renderTaskMarkdown } from "./report.mjs";
+import { AlertViewError, listAlertReports, readAlertReport } from "./alerts-view.mjs";
 import { TaskError } from "./tasks.mjs";
 
 const MAX_BODY = 64 * 1024;
@@ -89,6 +90,7 @@ export function createHandler({
   nonces = new NonceCache({ now }),
   leaseMs = 120000,
   envelopeTtlMs = 5 * 60 * 1000,
+  alertsDir = null,
 }) {
   const directory = new TokenDirectory(tokens);
 
@@ -145,6 +147,18 @@ export function createHandler({
         200,
         store.registry.rotateCertificate(parts[3], { fingerprint: body.fingerprint, operator: body.operator ?? "operator" })
       );
+    }
+
+    // ---- 告警报告（只读视图） ----
+    if (parts[2] === "alerts" && parts[3] === "reports" && parts.length === 4 && method === "GET") {
+      directory.authorize(identity(req), "task:read");
+      if (!alertsDir) throw new HttpError(404, "not_found", "未配置告警报告目录");
+      return json(res, 200, { reports: listAlertReports(alertsDir) });
+    }
+    if (parts[2] === "alerts" && parts[3] === "reports" && parts.length === 5 && method === "GET") {
+      directory.authorize(identity(req), "task:read");
+      if (!alertsDir) throw new HttpError(404, "not_found", "未配置告警报告目录");
+      return json(res, 200, readAlertReport(alertsDir, parts[4]));
     }
 
     // ---- 任务（操作员/查看者） ----
@@ -257,7 +271,11 @@ export function createHandler({
       if (status >= 500) {
         console.error(JSON.stringify({ event: "api_error", kind, message: String(error?.message ?? error) }));
       }
-      json(res, status, { error: { kind, message: error instanceof HttpError || error?.kind ? error.message : "内部错误" } });
+      const message =
+        error instanceof HttpError || error instanceof AlertViewError || error?.kind
+          ? error.message
+          : "内部错误";
+      json(res, status, { error: { kind, message } });
     }
   };
 

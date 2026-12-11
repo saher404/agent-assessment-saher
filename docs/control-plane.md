@@ -79,6 +79,8 @@
 | `GET /api/v1/tasks[?hostId=]`、`GET /api/v1/tasks/{id}` | `task:read` | 查询 |
 | `POST /api/v1/tasks/{id}/cancel` | `task:cancel` | 仅未结束任务 |
 | `GET /api/v1/tasks/{id}/report[?format=md]` | `task:read` | 生成 JSON/Markdown 任务报告（不触发采集） |
+| `GET /api/v1/alerts/reports` | `task:read` | 告警降噪报告列表（只读目录、字段白名单） |
+| `GET /api/v1/alerts/reports/{name}` | `task:read` | 单份报告明细（逐条白名单记录，最多 200 条） |
 | `POST /api/v1/agent/claim` | `task:claim`（agent） | 认领发给本主机的任务并返回 envelope |
 | `POST /api/v1/agent/report` | `task:report`（agent） | 校验 envelope、防重放，再开始并上报结果 |
 
@@ -106,11 +108,18 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 - 仅 HTTP 回环，不提供 TLS/反向代理/公网暴露；生产部署需额外接入。
 - 关闭时释放端口；`CONTROL_DB` 文件库重启后设备/任务/审计保留。
 
+## 5.1.2 告警报告只读视图
+
+- 通过 `CONTROL_ALERTS_DIR` 指定 CLI 产出的报告目录；控制面只读、不写回、不重新判定。
+- 只接受目录内 `*.json`（文件名白名单、≤2MB、最多 50 份）；列表不含逐条记录，详情最多 200 条。
+- 返回字段白名单化：`alert_id/fingerprint/severity/decision/reason/duplicate_of/group_id`；**不返回原始告警正文**。
+- 未配置目录时接口返回 404；非法名称返回 400。
+
 ## 5.2 控制台页面（`server/web/`）
 
 | 路径 | 内容 |
 |---|---|
-| `/` | 单页控制台：登录、设备审批、任务发布/查看、报告查看 |
+| `/` | 单页控制台：登录、设备审批、任务发布/查看、任务报告与告警降噪报告查看 |
 | `/assets/app.js`、`/assets/styles.css` | 前端脚本与样式 |
 
 - 静态路由是**固定白名单**（`STATIC_FILES`），不按请求路径拼文件系统路径，`/assets/../`、`/index.html` 等一律 404。

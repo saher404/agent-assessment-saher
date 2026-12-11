@@ -124,12 +124,59 @@ async function loadTasks() {
   }
 }
 
+async function loadAlerts() {
+  const { reports } = await api("/api/v1/alerts/reports");
+  const rows = $("alert-rows");
+  rows.textContent = "";
+  for (const report of reports) {
+    const tr = document.createElement("tr");
+    const cells = [
+      report.name,
+      report.input ?? "-",
+      report.kept ?? "-",
+      report.suppressed ?? "-",
+      Object.entries(report.suppressed_by_reason || {})
+        .map(([reason, count]) => `${reason}:${count}`)
+        .join(", ") || "-",
+    ];
+    for (const value of cells) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    }
+    const actions = document.createElement("td");
+    const view = document.createElement("button");
+    view.textContent = "查看";
+    view.onclick = async () => {
+      try {
+        const detail = await api(`/api/v1/alerts/reports/${encodeURIComponent(report.name)}`);
+        $("alert-detail").textContent = JSON.stringify(
+          detail.records.map((item) => ({
+            alert_id: item.alert_id,
+            severity: item.severity,
+            decision: item.decision,
+            reason: item.reason,
+          })),
+          null,
+          2
+        );
+      } catch (error) {
+        showError(error.message);
+      }
+    };
+    actions.appendChild(view);
+    tr.appendChild(actions);
+    rows.appendChild(tr);
+  }
+}
+
 function showApp() {
   $("login").hidden = true;
   $("app").hidden = false;
   setStatus("已登录");
   loadDevices().catch((error) => showError(error.message));
   loadTasks().catch((error) => showError(error.message));
+  loadAlerts().catch((error) => showError(error.message));
 }
 
 $("login-form").addEventListener("submit", (event) => {
@@ -141,7 +188,7 @@ $("login-form").addEventListener("submit", (event) => {
 
 for (const button of document.querySelectorAll("nav button")) {
   button.addEventListener("click", () => {
-    for (const section of ["devices", "tasks"]) {
+    for (const section of ["devices", "tasks", "alerts"]) {
       $(section).hidden = section !== button.dataset.tab;
     }
   });
@@ -149,6 +196,7 @@ for (const button of document.querySelectorAll("nav button")) {
 
 $("refresh-devices").addEventListener("click", () => loadDevices().catch((error) => showError(error.message)));
 $("refresh-tasks").addEventListener("click", () => loadTasks().catch((error) => showError(error.message)));
+$("refresh-alerts").addEventListener("click", () => loadAlerts().catch((error) => showError(error.message)));
 
 $("device-form").addEventListener("submit", async (event) => {
   event.preventDefault();

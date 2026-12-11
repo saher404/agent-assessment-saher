@@ -25,6 +25,7 @@
       <nav>
         <button data-tab="devices">设备</button>
         <button data-tab="tasks">任务</button>
+        <button data-tab="alerts">告警</button>
       </nav>
 
       <section id="devices" class="panel">
@@ -70,6 +71,18 @@
         </table>
         <h3>报告</h3>
         <pre id="report"></pre>
+      </section>
+
+      <section id="alerts" class="panel" hidden>
+        <h2>告警降噪报告</h2>
+        <p class="muted">只读展示服务端告警报告目录中的结果；不在此页面导入或修改告警。</p>
+        <button id="refresh-alerts">刷新</button>
+        <table>
+          <thead><tr><th>报告</th><th>输入</th><th>保留</th><th>抑制</th><th>原因</th></tr></thead>
+          <tbody id="alert-rows"></tbody>
+        </table>
+        <h3>明细</h3>
+        <pre id="alert-detail"></pre>
       </section>
     </main>
 
