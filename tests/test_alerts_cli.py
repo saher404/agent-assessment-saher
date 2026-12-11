@@ -150,6 +150,36 @@ class CliTests(unittest.TestCase):
             self.assertTrue(again["idempotent"])
             self.assertEqual(again["report"], out)
 
+    def test_evaluate_mode_outputs_denominators(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = write(directory, "alerts.json", json.dumps(ALERTS))
+            truth = write(
+                directory,
+                "truth.json",
+                json.dumps({"a1": "keep", "a2": "suppress", "a3": "keep"}),
+            )
+            out = str(Path(directory) / "metrics.json")
+            code, summary = run_cli(["--input", source, "--truth", truth, "--out", out])
+            self.assertEqual(code, 0, summary)
+            self.assertEqual(summary["mode"], "evaluate")
+            metrics = summary["metrics"]
+            self.assertEqual(metrics["labeled"], 3)
+            self.assertEqual(metrics["truth_keep"], 2)
+            self.assertEqual(metrics["truth_suppress"], 1)
+            self.assertEqual(metrics["false_suppression"], [])
+            self.assertEqual(metrics["missed_suppression"], [])
+            self.assertNotIn("records", metrics)
+            on_disk = json.loads(Path(out).read_text(encoding="utf-8"))
+            self.assertEqual(on_disk["truth_suppress"], 1)
+
+    def test_evaluate_mode_rejects_bad_truth(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = write(directory, "alerts.json", json.dumps(ALERTS))
+            bad = write(directory, "truth.json", "[]")
+            code, summary = run_cli(["--input", source, "--truth", bad])
+            self.assertEqual(code, 2)
+            self.assertFalse(summary["ok"])
+
     def test_missing_input_returns_2(self):
         code, summary = run_cli(["--input", "does-not-exist.json"])
         self.assertEqual(code, 2)

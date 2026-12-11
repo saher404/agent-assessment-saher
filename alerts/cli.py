@@ -21,6 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from alerts.evaluate import evaluate as evaluate_labeled
 from alerts.normalize import ingest
 from alerts.store import AlertStore
 from alerts.suppress import reduce_alerts
@@ -109,6 +110,7 @@ def main(argv=None):
     parser.add_argument("--config", default=None, help="降噪配置 JSON 对象")
     parser.add_argument("--store", default=None, help="manifest 目录（幂等与审计）")
     parser.add_argument("--db", default=None, help="SQLite 决策库（保存决策与原始告警）")
+    parser.add_argument("--truth", default=None, help="人工真值 JSON（alert_id -> suppress|keep），启用评测模式")
     args = parser.parse_args(argv)
 
     try:
@@ -140,6 +142,22 @@ def main(argv=None):
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(json.dumps({"ok": False, "error": f"输入不可用: {error}"}, ensure_ascii=False))
         return EXIT_INPUT
+
+    if args.truth:
+        try:
+            truth = load_json(args.truth, {})
+        except (OSError, json.JSONDecodeError) as error:
+            print(json.dumps({"ok": False, "error": f"真值不可用: {error}"}, ensure_ascii=False))
+            return EXIT_INPUT
+        if not isinstance(truth, dict) or not truth:
+            print(json.dumps({"ok": False, "error": "真值必须是非空对象"}, ensure_ascii=False))
+            return EXIT_INPUT
+        metrics = evaluate_labeled(rows, truth, maintenance_windows=maintenance, config=config)
+        metrics.pop("records", None)
+        if args.out:
+            atomic_write(args.out, metrics)
+        print(json.dumps({"ok": True, "mode": "evaluate", "metrics": metrics}, ensure_ascii=False))
+        return EXIT_OK
 
     alerts, rejected = ingest(rows)
     report = build_report(alerts, maintenance, config)

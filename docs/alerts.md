@@ -38,6 +38,8 @@ python -m alerts.cli --input alerts.json --out report.json --db decisions/alerts
 - 退出码：0 处理完成（允许部分行被拒）；2 输入不可读或 JSON 非法。
 - 原子写报告（临时文件 + `os.replace`）。
 - `--db` 把本批决策写入 SQLite 决策库；同一输入 SHA-256 已存在且报告仍可读时直接返回 `idempotent=true`，不重复落库。
+- `--truth truth.json` 启用评测模式（`alert_id -> suppress|keep`），输出带分母的误抑制/漏抑制指标；
+  `--out` 写指标 JSON（不含逐条 records）；真值非对象或为空时退出码 2。
 
 ## 5. 决策库（`alerts/store.py`）
 

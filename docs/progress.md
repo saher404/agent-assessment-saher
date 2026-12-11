@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 4 收尾：CLI 评测模式（2026-12-11）
+
+`alerts/cli.py` 新增 `--truth`：用人工真值直接输出带分母的误抑制/漏抑制指标并可选写 `--out`，不写逐条 records；真值非法返回 2。新增 2 条测试（指标写入与分母、坏真值拒绝），CLI 共 9 条。Python 全量 123（3 项 POSIX 跳过）。仍无按整案留出的盲测集。
+
 ### Stage 6 预案：停旧测试调度（2026-12-11）
 
 新增 [switchover-plan.md](switchover-plan.md)：记录两个测试 cron 的名称/scheduler/来源、停用前置条件（新系统真实运行、报告审计恢复、数据保留、用户批准）、仅移除 `scheduler.cron` 注册并 `build-project --check` + `agent-compose up` 的步骤、回滚命令与“不删数据、不 stop 容器、不改安全组”的边界。**未执行任何云端停用**；等待新系统部署与用户批准。
