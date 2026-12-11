@@ -313,3 +313,36 @@ test("模型研判：operator 触发、写入任务与审计、viewer 与被拒�
     store.close();
   }
 });
+
+
+test("triage 结果上限放宽到 256KB，基线仍为 8KB", async () => {
+  await withApi(async ({ baseUrl }) => {
+    const operator = TOKENS[0].token;
+    const agentToken = TOKENS[2].token;
+    await call(baseUrl, "POST", "/api/v1/devices/request", {
+      token: operator,
+      body: { hostId: "lab-a", platform: "ubuntu", agentVersion: "0.4.0" },
+    });
+    await call(baseUrl, "POST", "/api/v1/devices/lab-a/approve", { token: operator, body: {} });
+
+    async function reportWith(workflow, padding) {
+      const created = await call(baseUrl, "POST", "/api/v1/tasks", {
+        token: operator,
+        body: { workflow, hostIds: ["lab-a"], policyVersion: "p", scope: workflow === "host-triage" ? { case_id: "IR-1" } : {} },
+      });
+      const taskId = created.body.task.taskId;
+      const claimed = await call(baseUrl, "POST", "/api/v1/agent/claim", { token: agentToken, body: { hostId: "lab-a" } });
+      assert.equal(claimed.status, 200);
+      const result = { kind: workflow === "host-triage" ? "triage_evidence" : "baseline", padding: "a".repeat(padding) };
+      return call(baseUrl, "POST", "/api/v1/agent/report", {
+        token: agentToken,
+        body: { hostId: "lab-a", taskId, status: "succeeded", envelope: claimed.body.envelope, result },
+      });
+    }
+
+    const baseline = await reportWith("baseline", 9000);
+    assert.equal(baseline.status, 413);
+    const triage = await reportWith("host-triage", 20000);
+    assert.equal(triage.status, 200, JSON.stringify(triage.body));
+  });
+});

@@ -358,8 +358,11 @@ export function createHandler({
         if (typeof body.result !== "object" || Array.isArray(body.result)) {
           throw new HttpError(400, "invalid_input", "result 必须是对象");
         }
-        if (JSON.stringify(body.result).length > 8192) {
-          throw new HttpError(413, "invalid_input", "result 超过 8KB");
+        const serialized = JSON.stringify(body.result);
+        const taskForLimit = store.getTask(body.taskId);
+        const limit = taskForLimit?.workflow === "host-triage" ? 262144 : 8192;
+        if (serialized.length > limit) {
+          throw new HttpError(413, "invalid_input", `result 超过 ${Math.floor(limit / 1024)}KB`);
         }
         result = body.result;
       }
