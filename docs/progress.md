@@ -69,3 +69,7 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 ### Stage 0：journal 保留范围与队首阻塞指标（2026-12-11）
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
+
+### Stage 0 完成（2026-12-11）
+
+退出条件核对：数据一致性/发布恢复/来源覆盖/观测性风险均有先红后绿回归；测试性 cron 清单与停用/回滚预案写入 [证据汇总](evidence/stage0-baseline.md)；全程无未授权云端变更（未部署、未停任务、未动真实案件）。验证：云端 Node 123/123、Python 60/60、build --check 一致；本机 Python 60（3 项 POSIX 专用跳过）。唯一保留限制：历史窗口时区按采集时偏移，已在报告与证据中标注。Stage 0 收口，下一步 Stage 1：统一任务模型、设备注册/证书与模拟 Agent 契约测试。
