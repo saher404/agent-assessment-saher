@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 5：前端页面截图验证（2026-12-12）
+
+用云端备份数据恢复本机演示库（3 设备/5 任务/真实报告），经 Edge headless + CDP 登录并截取设备/任务/报告/告警/告警明细/审计六页：DOM 行数 3/5/1/6，任务报告与告警明细正常渲染，0 JS 异常。截图与步骤见 [stage5-ui-verification.md](evidence/stage5-ui-verification.md)；设备批准/撤销/轮换、任务发布/取消与 CSV 下载留待人工交互验收。
+
 ### 整体状态梳理（2026-12-12）
 
 按路线图重新校准状态：Stage 0/1/6 完成，Stage 2 已验证（Ubuntu 24.04 + CentOS 7.9，Debian 未单独实测），Stage 3 进行中（能力与 CentOS 日志来源已验证，真实两 OS 案件验收待做），Stage 4 进行中（降噪/评测/控制台告警已实现，真实盲测待做），Stage 5 进行中（控制台、安全、心跳、E2E、部署、无头浏览器冒烟完成，人工交互验收与公网 HTTPS 待做），Stage 7 试点完成并转常驻。云端复核：healthz 200、仅 8788 公网、mTLS 强制客户端证书、`bj-centos79` 心跳 `2026-12-11T18:38:05Z`、调度器为空、备份 `2026-12-11T183737Z` 在线。测试：Node 201/201、Python 168（3 项环境跳过）、文档链接 190/190。
