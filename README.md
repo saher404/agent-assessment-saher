@@ -136,7 +136,7 @@ docker build -f deploy/Guest.Dockerfile -t baseline-guest:t08 .
 
 ## 考官登录（SSH）
 
-考官验收走公钥 SSH 入口；Workbench CLI 只用于开发连接。以下为 2026-12-10 在实例上核对的值：
+考官验收走公钥 SSH 入口；Workbench CLI 只用于开发连接。以下为 2026-12-10 至 2026-12-11 在实例上核对的值：
 
 | 项 | 值 |
 |---|---|
@@ -145,6 +145,7 @@ docker build -f deploy/Guest.Dockerfile -t baseline-guest:t08 .
 | 端口 | `22` |
 | 主机密钥指纹（ED25519） | `SHA256:MKs9wvgPmaJzs4S076D49o5M9JiGv7Ia7GxMw90MFqM` |
 | 主机密钥指纹（RSA，备用） | `SHA256:OqZ4oHFiNCvNpjxVPMMk4ooHo18C0YFcxPpZsPfYSxE` |
+| 考官公钥指纹（ED25519） | `SHA256:w59gf6u379xQnpdNqYMxtb/MNs4+gvKeG02A1o1B0m4` |
 | 认证方式 | 仅公钥（口令认证关闭） |
 | 开放时段 | 与考官约定；实例常驻运行 |
 
@@ -156,8 +157,9 @@ ssh-keyscan -p 22 120.26.184.224 | ssh-keygen -lf -
 ssh -p 22 -i <考官私钥> root@120.26.184.224
 ```
 
-接入状态（T10 进行中）：考官公钥加入 `/root/.ssh/authorized_keys`、安全组仅放行考官来源的
-22/TCP，属 T10 接入步骤；完成前该入口只对已登记密钥开放。
+接入状态（T10 进行中）：考官公钥已于 2026-12-11 加入 `/root/.ssh/authorized_keys`
+（ED25519，指纹见上表）；安全组来源限制仍待按考官来源 CIDR 配置。配置并验证前，
+该入口是否可从考官网络建立连接尚未确认。
 
 ## 使用
 
