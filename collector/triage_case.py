@@ -112,38 +112,41 @@ def _event_id(event: Dict[str, Any]) -> str:
 
 
 def _dedupe(events: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
-    merged: Dict[Tuple[Any, ...], Dict[str, Any]] = {}
-    duplicates = 0
+    buckets: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
+    fields = ("host_id", "event_type", "result", "observed_at", "account_ref",
+              "command_class", "source_ref", "target", "granted_to")
     for event in events:
-        # journald 的 sudo 带 audit session，auth.log 的转发没有；同一事件按其余字段合并。
-        session = event.get("session_ref")
-        session_key = "" if not session or str(session).startswith("audit-") else session
-        key = (
-            event["event_type"],
-            event["result"],
-            event["observed_at"],
-            event.get("account_ref"),
-            session_key,
-            event.get("command_class"),
-            event.get("host_id"),
-            event.get("source_ref"),
-            event.get("target"),
-            event.get("granted_to"),
-        )
-        if key in merged:
-            duplicates += 1
-            existing = merged[key]
-            for name in event.get("sources", []):
-                if name not in existing["sources"]:
-                    existing["sources"].append(name)
-            existing["sources"].sort()
-        else:
-            merged[key] = event
-    ordered = sorted(
-        merged.values(),
-        key=lambda item: (item["observed_at"], item["event_type"], item.get("account_ref") or ""),
-    )
-    return ordered, duplicates
+        buckets.setdefault(tuple(event.get(field) for field in fields), []).append(event)
+    merged = []
+    duplicates = 0
+    session_fields = ("session_ref", "audit_session_ref")
+    for records in buckets.values():
+        # Most specific identities first; never let a missing-session record bridge conflicts.
+        records = sorted(records, key=lambda e: (
+            -sum(bool(e.get(k)) for k in session_fields),
+            str(e.get("source") or ""), str(e.get("session_ref") or ""),
+            str(e.get("audit_session_ref") or "")))
+        groups = []
+        for event in records:
+            exact = [g for g in groups if all(g.get(k) == event.get(k) for k in session_fields)]
+            compatible = [g for g in groups if all(
+                not g.get(k) or not event.get(k) or g.get(k) == event.get(k)
+                for k in session_fields
+            ) and not set(g.get("sources", [])).intersection(event.get("sources", []))]
+            candidates = exact if exact else compatible
+            if len(candidates) == 1:
+                target = candidates[0]
+                target["sources"] = sorted(set(target.get("sources", [])) | set(event.get("sources", [])))
+                for key in session_fields:
+                    if not target.get(key) and event.get(key):
+                        target[key] = event[key]
+                duplicates += 1
+            else:
+                groups.append({**event, "sources": list(event.get("sources", []))})
+        merged.extend(groups)
+    return sorted(merged, key=lambda e: (e["observed_at"], e["event_type"],
+                  e.get("account_ref") or "", e.get("session_ref") or "",
+                  e.get("audit_session_ref") or "", e.get("source_ref") or "")), duplicates
 
 
 def _group_events(

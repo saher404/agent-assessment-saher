@@ -25,3 +25,27 @@ class DedupeTests(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(duplicates, 1)
         self.assertEqual(events[0]["sources"], ["auth_log", "journal"])
+
+    def test_conflicting_audit_sessions_are_preserved(self):
+        first = self.sample()
+        first.update(event_type="privilege_action", session_ref="audit-1", audit_session_ref="audit-1")
+        second = copy.deepcopy(first)
+        second.update(session_ref="audit-2", audit_session_ref="audit-2")
+        forwarded = copy.deepcopy(first)
+        forwarded.update(session_ref=None, audit_session_ref=None, source="auth_log", sources=["auth_log"])
+        for records in [[first, second, forwarded], [forwarded, second, first]]:
+            events, duplicates = _dedupe(copy.deepcopy(records))
+            self.assertEqual(len(events), 3)
+            self.assertEqual(duplicates, 0)
+
+    def test_unique_missing_session_forwarding_merges_order_independently(self):
+        first = self.sample()
+        first.update(event_type="privilege_action", session_ref="audit-1", audit_session_ref="audit-1")
+        forwarded = copy.deepcopy(first)
+        forwarded.update(session_ref=None, audit_session_ref=None, source="auth_log", sources=["auth_log"])
+        for records in [[first, forwarded], [forwarded, first]]:
+            events, duplicates = _dedupe(copy.deepcopy(records))
+            self.assertEqual(len(events), 1)
+            self.assertEqual(duplicates, 1)
+            self.assertEqual(events[0]["audit_session_ref"], "audit-1")
+            self.assertEqual(events[0]["sources"], ["auth_log", "journal"])
