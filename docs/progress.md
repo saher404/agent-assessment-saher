@@ -70,6 +70,18 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 2：CentOS 7.9 真机只读基线（2026-12-12，用户提供测试机）
+
+用户提供华北2（北京）CentOS 7.9 测试机（`i-2zeezoit7p4nxpkyl0xy`）。为兼容系统自带 Python 3.6.8，修复 `subprocess.run` 的 3.7+ 参数（`capture_output/text` → `stdout/stderr/universal_newlines`）；真实执行结果：13/13 采集域 ok、平台识别 `centos 7 (rhel, eol=true)`、pass 10 / fail 4（OS-001 EOL、SSH-001 root 登录、SSH-002 密码登录、FW-001 firewalld 未运行）、FILE-002 首次 unknown 二次 pass。另修复 firewalld `--state` 返回 252/`not running` 被判为采集失败的问题，现识别为“未启用”。未安装软件、未接入 Agent、未整改。证据见 [stage2-centos.md](evidence/stage2-centos.md)。
+
+### Stage 5：控制面重启加载新代码并启用 mTLS（2026-12-12，用户批准）
+
+重建 `control-plane` 容器（`--restart always`），宿主仅发布 `127.0.0.1:8787-8788`；新代码生效（`/api/v1/audit` 200）。生成 PKI（CA/服务端/设备 `bj-centos79`），容器内 mTLS 监听 `0.0.0.0:8788`（首版绑定 127.0.0.1 导致 docker-proxy 握手重置，已修正部署参数，代码默认仍为回环）。验证：带设备证书 `agent/claim` **200 + envelope**，无证书 **401**。证据追加到 [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md)。
+
+### Stage 6：停用旧测试 cron（2026-12-12，用户批准）
+
+提交 `2cc4cc3` 移除 `baseline-scan` 与 `host-triage-poll` 两个 `scheduler.cron` 注册，保留手动 `main` 入口；`build-project --check` 一致后 `agent-compose up` 应用。`scheduler ls` 为空；18:00Z（02:00 +08）边界后 `scheduler runs` 仍停在 17:45Z，确认无新自然触发；旧报告、triag 状态与 `data.db` 均保留，未停任何容器。证据见 [stage6-switchover.md](evidence/stage6-switchover.md)；X05、X11 在验收矩阵标记为已验证。
+
 ### 全量验收快照（2026-12-11）
 
 Node **195/195**、Python **157**（3 项环境跳过）、文档链接 166/166、生成一致性通过。交接文档新增“当前验收快照”；云端控制面仍为已部署的旧代码（未重启）。本地可验证项已全部收口，剩余 X05/X11/X12 需真实主机或明确授权。

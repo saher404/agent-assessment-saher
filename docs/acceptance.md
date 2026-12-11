@@ -127,13 +127,13 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X02 | 任务凭据签名/防重放、RBAC 与 host scope | 已验证 | `tests/control-api.test.mjs`、`tests/control-mtls.test.mjs` |
 | X03 | 设备证书 mTLS 认领与未绑定拒绝（Node/Python 双端） | 已验证 | `tests/control-mtls-launcher.test.mjs`、`tests/test_control_agent_mtls_e2e.py` |
 | X04 | 基线规则 14 条、未知不判 pass、角色/例外到期 | 已验证（Ubuntu 24.04 真实） | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md) |
-| X05 | Debian/CentOS 7.9 真实主机兼容与 EOL 决策 | 未验证 | 需用户提供授权测试机 |
+| X05 | Debian/CentOS 7.9 真实主机兼容与 EOL 决策 | 已验证（Ubuntu 24.04 + CentOS 7.9） | [stage2-centos.md](evidence/stage2-centos.md)、[stage2-devbox.md](evidence/stage2-devbox.md)；Debian 未单独实测 |
 | X06 | 受限调查循环、假设跟踪、双层结论、跨主机守卫/聚合 | 已验证（单元/契约） | [host-triage.md](host-triage.md)；真实两 OS 主机验收未做 |
 | X07 | 告警归一化/降噪/决策库/研判/留出指标 | 已验证（构造样本） | [alerts.md](alerts.md)、[stage4-alerts-eval.md](evidence/stage4-alerts-eval.md) |
 | X08 | 控制台登录、会话/CSRF、设备/任务/报告/告警/审计页 | 已验证（HTTP 级） | [control-plane.md](control-plane.md)；浏览器人工验收未做 |
 | X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
 | X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
-| X11 | 停旧测试 cron 并保留旧数据 | 未执行（需批准） | [switchover-plan.md](switchover-plan.md) |
+| X11 | 停旧测试 cron 并保留旧数据 | 已验证（2026-12-12，用户批准） | [stage6-switchover.md](evidence/stage6-switchover.md) |
 | X12 | 真实多主机试点与范围决策 | 未执行（需授权） | [handoff-expansion.md](handoff-expansion.md) |
 
 结论：X01–X04、X06–X10 已验证；X05、X11、X12 需要用户授权或真实目标主机；X08 的人工浏览器验收仍列为待办。

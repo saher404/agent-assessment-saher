@@ -42,6 +42,8 @@
 | Ubuntu 24.04 真实基线 | [stage2-devbox.md](stage2-devbox.md) | 13/13 域覆盖、14 条规则、进程路径与文件哈希漂移；pass 11 / fail 3（第二次） |
 | 告警降噪留出评测 | [stage4-alerts-eval.md](stage4-alerts-eval.md) | 8 条构造样本，误抑制 0/6、漏抑制 0/2、高危误抑制 0 |
 | 控制面云端只回环部署 | [stage5-cloud-control-plane.md](stage5-cloud-control-plane.md) | 127.0.0.1:8787、登录/页面/告警 200、容器重启后设备保留 |
+| CentOS 7.9 真实基线 | [stage2-centos.md](stage2-centos.md) | 13/13 域、pass 10 / fail 4（EOL、SSH×2、防火墙）、哈希二次比对通过 |
+| 停用旧测试 cron | [stage6-switchover.md](stage6-switchover.md) | 调度器为空、旧报告/案件保留、容器未停 |
 
 ## 已完成的前置核查
 

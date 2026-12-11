@@ -14,13 +14,13 @@
 | 5 | 控制台（设备/任务/报告/告警）、cookie 会话 + CSRF、本机启动入口、跨语言 E2E | [deploy-control-plane.md](deploy-control-plane.md) |
 | 6 | 停旧测试调度预案（**未执行**） | [switchover-plan.md](switchover-plan.md) |
 
-测试：Node **195/195**、Python **157**（本机；3 项环境相关跳过）。
+测试：Node **195/195**、Python **158**（本机；3 项环境相关跳过）。
 
 ## 2. 明确未执行（需要授权）
 
-1. ~~在云机构建/启动控制面容器（仅回环）~~ 已完成（复用 `baseline-guest:t08`，见证据）；对外 HTTPS 未做；
-2. 将任何真实目标主机接入 Agent（Ubuntu/Debian/CentOS 7.9 测试机）；
-3. 停用云端两个测试 cron（`baseline-scan`、`host-triage-poll`）；
+1. ~~在云机构建/启动控制面容器（仅回环）~~ 已完成（复用 `baseline-guest:t08`，见证据）；mTLS 已启用；对外 HTTPS 未做；
+2. 将真实目标主机接入 Agent（CentOS 7.9 已做只读基线；尚未安装 Agent/接入控制面）；
+3. ~~停用云端两个测试 cron~~ 已完成（2026-12-12，见 stage6 证据）；
 4. 生产反向代理、安全组、证书轮换与备份策略落地；
 5. 访问真实告警数据或第三方 SIEM。
 
@@ -28,11 +28,11 @@
 
 - 控制面为单进程 SQLite，多实例需行级 CRUD 与共享会话；
 - 控制面未内置 TLS 终止与 Secure cookie；mTLS 服务端已接入启动器并通过真实证书 E2E，但云端未启用；
-- 真实主机只验证 Ubuntu 24.04；CentOS 7.9（EOL）与 Debian 未验证；
+- 真实主机已验证 Ubuntu 24.04 与 CentOS 7.9 只读基线；Debian 未单独实测；CentOS 7.9 为 EOL；
 - 基线覆盖 13 个采集域，未含启动项详情、登录历史；
 - 告警评测为构造留出样例，非真实盲测；模型研判未接真实模型；
 - 控制台只做过 HTTP 级测试，未做浏览器人工验收；
-- 旧测试 cron 仍在运行，会持续产生测试数据与模型费用。
+- 旧测试 cron 已停用（2026-12-12）；手动 `main` 入口仍可用于回放。
 
 ## 4. 建议的下一步（三选一或组合）
 
