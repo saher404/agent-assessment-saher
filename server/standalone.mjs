@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import { createHandler } from "./api.mjs";
+import { createMtlsServer } from "./mtls.mjs";
 import { ControlStore } from "./control-store.mjs";
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -57,6 +58,32 @@ export function buildConfig(env = process.env) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new StartupError(`CONTROL_PORT 不合法: ${env.CONTROL_PORT}`);
   }
+  const mtls = env.CONTROL_MTLS_PORT
+    ? {
+        port: Number(env.CONTROL_MTLS_PORT),
+        host: env.CONTROL_MTLS_HOST ?? "127.0.0.1",
+        keyPath: env.CONTROL_MTLS_KEY,
+        certPath: env.CONTROL_MTLS_CERT,
+        caPath: env.CONTROL_MTLS_CA,
+      }
+    : null;
+  if (mtls) {
+    if (!Number.isInteger(mtls.port) || mtls.port < 0 || mtls.port > 65535) {
+      throw new StartupError(`CONTROL_MTLS_PORT 不合法: ${env.CONTROL_MTLS_PORT}`);
+    }
+    if (!LOOPBACK.has(mtls.host) && !allowNonLoopback) {
+      throw new StartupError(`mTLS 非回环监听需要 CONTROL_ALLOW_NON_LOOPBACK=1，收到 ${mtls.host}`);
+    }
+    for (const [label, value] of [
+      ["CONTROL_MTLS_KEY", mtls.keyPath],
+      ["CONTROL_MTLS_CERT", mtls.certPath],
+      ["CONTROL_MTLS_CA", mtls.caPath],
+    ]) {
+      if (typeof value !== "string" || value.length === 0) {
+        throw new StartupError(`启用 mTLS 需要 ${label}`);
+      }
+    }
+  }
   return {
     secret,
     tokens: loadTokens(env),
@@ -65,6 +92,7 @@ export function buildConfig(env = process.env) {
     dbPath: env.CONTROL_DB ?? ":memory:",
     leaseMs: Number(env.CONTROL_LEASE_MS ?? 120000),
     alertsDir: env.CONTROL_ALERTS_DIR ?? null,
+    mtls,
   };
 }
 
@@ -84,12 +112,33 @@ export async function startControlPlane(env = process.env) {
     server.listen(config.port, config.host, resolve);
   });
   const address = server.address();
+  let mtlsServer = null;
+  let mtlsAddress = null;
+  if (config.mtls) {
+    mtlsServer = createMtlsServer({
+      handler,
+      keyPath: config.mtls.keyPath,
+      certPath: config.mtls.certPath,
+      caPath: config.mtls.caPath,
+    });
+    await new Promise((resolve, reject) => {
+      mtlsServer.once("error", reject);
+      mtlsServer.listen(config.mtls.port, config.mtls.host, resolve);
+    });
+    mtlsAddress = mtlsServer.address();
+  }
   return {
     server,
+    mtlsServer,
     store,
     url: `http://${address.address}:${address.port}`,
+    mtlsUrl: mtlsAddress ? `https://${mtlsAddress.address}:${mtlsAddress.port}` : null,
     async close() {
-      await new Promise((resolve) => server.close(resolve));
+      for (const instance of [mtlsServer, server]) {
+        if (!instance) continue;
+        instance.closeAllConnections?.();
+        await new Promise((resolve) => instance.close(resolve));
+      }
       store.close();
     },
   };
@@ -99,7 +148,7 @@ const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.
 if (isMain) {
   startControlPlane()
     .then(({ url, close }) => {
-      console.log(JSON.stringify({ event: "control_plane_started", url, mode: "loopback-http" }));
+      console.log(JSON.stringify({ event: "control_plane_started", url, mtlsUrl: instance.mtlsUrl, mode: "loopback-http" }));
       const shutdown = () => {
         close().then(() => process.exit(0));
       };

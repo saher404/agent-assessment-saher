@@ -115,6 +115,16 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 - 返回字段白名单化：`alert_id/fingerprint/severity/decision/reason/duplicate_of/group_id`；**不返回原始告警正文**。
 - 未配置目录时接口返回 404；非法名称返回 400。
 
+## 5.2.1 可选 mTLS 监听与证书签发
+
+- `standalone` 设置 `CONTROL_MTLS_PORT` + `CONTROL_MTLS_{KEY,CERT,CA}` 时额外启动 mTLS 监听（默认 `127.0.0.1`）。
+- 证书签发：`node tools/issue-cert.mjs --out-dir ./pki --host-id lab-a`（设备）或 `--server`（服务端）；
+  输出仅含指纹与路径，私钥不入库。
+- 接入流程：设备注册时带 `certificateFingerprint` → 审批 → Agent 用客户端证书调用 `/api/v1/agent/claim`；
+  未绑定或未提供证书 → 401。
+- 已测试：真实证书的认领成功、未绑定证书 401、缺证书 401、缺配置拒绝启动。
+- 云端尚未启用该监听；启用需挂载 PKI 目录并重启容器。
+
 ## 5.3 浏览器会话与 CSRF
 
 - `POST /api/v1/session {token}`：校验操作员/查看者令牌，返回 `role/csrf/expires_at`，并设置
