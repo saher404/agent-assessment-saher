@@ -1,0 +1,196 @@
+"""跨发行版基线采集（Stage 2）：只读命令 + 可注入执行器，输出规范化事实与覆盖状态。
+
+设计约束：
+- 只执行固定命令清单，不接受任意路径/命令；
+- 命令失败、缺失或输出不可解析时，对应域标记 missing/error，规则得到 unknown 而不是 pass；
+- 不采集环境变量、命令行明文、私钥内容或无关文件正文。
+"""
+
+from baseline.platforms import detect_platform
+
+SCHEMA_VERSION = 1
+AGENT_VERSION = "0.4.0-stage2"
+
+COMMANDS = {
+    "os_release": ["cat", "/etc/os-release"],
+    "arch": ["uname", "-m"],
+    "sshd_effective": ["sshd", "-T"],
+    "passwd": ["cat", "/etc/passwd"],
+    "shadow_status": ["getent", "shadow", "-s", "shadow"],
+    "cron_modes": ["stat", "-c", "%a %U %G %n", "/etc/cron.d", "/etc/cron.daily", "/etc/crontab"],
+    "enabled_services": ["systemctl", "list-unit-files", "--type=service", "--state=enabled", "--no-legend"],
+    "listeners": ["ss", "-lntu"],
+    "disk_root": ["df", "-P", "/"],
+    "dpkg": ["dpkg-query", "-W", "-f=${Package} ${Version}\n"],
+    "rpm": ["rpm", "-qa"],
+}
+
+
+def _ok(result):
+    return result.get("status") == "ok"
+
+
+class Collector:
+    def __init__(self, runner, host_id, agent_version=AGENT_VERSION, clock=None):
+        self.runner = runner
+        self.host_id = host_id
+        self.agent_version = agent_version
+        self.clock = clock
+
+    def _run(self, name):
+        return self.runner(COMMANDS[name])
+
+    def collect(self):
+        results = {name: self._run(name) for name in COMMANDS}
+        facts, coverage = {}, {}
+        arch = (results["arch"].get("stdout") or "").strip() or None
+        platform = detect_platform(results["os_release"].get("stdout") or "", arch=arch)
+        facts["platform"] = platform
+        coverage["platform"] = "ok" if _ok(results["os_release"]) else "missing"
+
+        facts["ssh"] = parse_sshd(results["sshd_effective"])
+        coverage["ssh"] = facts["ssh"]["status"]
+
+        account = parse_accounts(results["passwd"], results["shadow_status"])
+        facts["accounts"] = account
+        coverage["accounts"] = account["status"]
+
+        cron = parse_cron(results["cron_modes"])
+        facts["cron"] = cron
+        coverage["cron"] = cron["status"]
+
+        services = parse_services(results["enabled_services"])
+        facts["services"] = services
+        coverage["services"] = services["status"]
+
+        listeners = parse_listeners(results["listeners"])
+        facts["listeners"] = listeners
+        coverage["listeners"] = listeners["status"]
+
+        disk = parse_disk(results["disk_root"])
+        facts["disk"] = disk
+        coverage["disk"] = disk["status"]
+
+        packages = parse_packages(results["dpkg"], results["rpm"], platform["family"])
+        facts["packages"] = packages
+        coverage["packages"] = packages["status"]
+
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "host_id": self.host_id,
+            "agent_version": self.agent_version,
+            "collected_at": self.clock() if callable(self.clock) else None,
+            "facts": facts,
+            "coverage": coverage,
+        }
+
+
+def parse_sshd(result):
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "effective": {}}
+    effective = {}
+    for line in (result.get("stdout") or "").splitlines():
+        line = line.strip()
+        if not line or " " not in line:
+            continue
+        key, value = line.split(None, 1)
+        effective[key.lower()] = value.strip()
+    return {"status": "ok", "effective": effective}
+
+
+def parse_accounts(passwd_result, shadow_result):
+    if not _ok(passwd_result):
+        return {"status": "missing", "uid0_accounts": [], "empty_password_accounts": []}
+    uid0 = []
+    for line in (passwd_result.get("stdout") or "").splitlines():
+        parts = line.split(":")
+        if len(parts) >= 3 and parts[2] == "0":
+            uid0.append(parts[0])
+    status = "ok"
+    empty = []
+    if _ok(shadow_result):
+        for line in (shadow_result.get("stdout") or "").splitlines():
+            parts = line.split(":")
+            if len(parts) >= 2 and parts[1] == "":
+                empty.append(parts[0])
+    else:
+        # 无权限读取 shadow 时不能把“无空口令”当成已确认。
+        status = "partial"
+    return {"status": status, "uid0_accounts": uid0, "empty_password_accounts": empty}
+
+
+def parse_cron(result):
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "entries": [], "world_writable": []}
+    entries = []
+    world_writable = []
+    for line in (result.get("stdout") or "").splitlines():
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        mode, owner, group, path = parts[0], parts[1], parts[2], " ".join(parts[3:])
+        try:
+            mode_value = int(mode, 8)
+        except ValueError:
+            continue
+        entries.append({"path": path, "mode": mode, "owner": owner, "group": group})
+        if mode_value & 0o002:
+            world_writable.append(path)
+    return {"status": "ok", "entries": entries, "world_writable": world_writable}
+
+
+def parse_services(result):
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "enabled": []}
+    enabled = []
+    for line in (result.get("stdout") or "").splitlines():
+        parts = line.split()
+        if parts:
+            enabled.append(parts[0])
+    return {"status": "ok", "enabled": enabled}
+
+
+def parse_listeners(result):
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "non_loopback": []}
+    non_loopback = []
+    for line in (result.get("stdout") or "").splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 5:
+            continue
+        local = parts[4]
+        address = local.rsplit(":", 1)[0] if ":" in local else local
+        if address in ("127.0.0.1", "::1", "[::1]"):
+            continue
+        non_loopback.append({"proto": parts[0], "local": local, "address": address})
+    return {"status": "ok", "non_loopback": non_loopback}
+
+
+def parse_disk(result):
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "root_use_percent": None}
+    lines = [line for line in (result.get("stdout") or "").splitlines() if line.strip()]
+    if len(lines) < 2:
+        return {"status": "error", "root_use_percent": None}
+    parts = lines[-1].split()
+    if len(parts) < 5:
+        return {"status": "error", "root_use_percent": None}
+    try:
+        percent = int(parts[4].rstrip("%"))
+    except ValueError:
+        return {"status": "error", "root_use_percent": None}
+    return {"status": "ok", "root_use_percent": percent}
+
+
+def parse_packages(dpkg_result, rpm_result, family):
+    if family == "debian":
+        if _ok(dpkg_result):
+            count = len([line for line in (dpkg_result.get("stdout") or "").splitlines() if line.strip()])
+            return {"status": "ok", "manager": "dpkg", "count": count}
+        return {"status": dpkg_result.get("status", "missing"), "manager": "dpkg", "count": 0}
+    if family == "rhel":
+        if _ok(rpm_result):
+            count = len([line for line in (rpm_result.get("stdout") or "").splitlines() if line.strip()])
+            return {"status": "ok", "manager": "rpm", "count": count}
+        return {"status": rpm_result.get("status", "missing"), "manager": "rpm", "count": 0}
+    return {"status": "unknown", "manager": "unknown", "count": 0}

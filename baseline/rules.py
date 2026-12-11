@@ -1,0 +1,190 @@
+"""基线规则（Stage 2）：对规范化事实做确定性判定。
+
+规则只读取采集事实，不做 IO；事实缺失时返回 unknown，平台不适用时返回 not_applicable。
+每条规则带 ID、标题、严重性、适用平台家族与证据字段，便于报告追溯。
+"""
+
+RULES_VERSION = "baseline-rules-v1"
+
+INSECURE_SERVICES = {"telnet.socket", "vsftpd.service", "rsh.socket", "rlogin.socket"}
+
+DISK_WARN_PERCENT = 90
+
+
+def _finding(rule, status, detail, evidence=None):
+    return {
+        "rule_id": rule["id"],
+        "title": rule["title"],
+        "status": status,
+        "severity": rule["severity"],
+        "detail": detail,
+        "evidence": evidence or {},
+    }
+
+
+def _platform_supported(facts):
+    platform = facts.get("platform") or {}
+    if not platform or platform.get("id") in (None, "unknown"):
+        return _finding(RULE_PLATFORM, "unknown", "无法识别发行版", {"field": "facts.platform"})
+    if not platform.get("supported"):
+        return _finding(RULE_PLATFORM, "fail", f"不支持的发行版 {platform.get('id')} {platform.get('version')}", {"field": "facts.platform"})
+    if platform.get("eol"):
+        return _finding(RULE_PLATFORM, "fail", "；".join(platform.get("eol_notes") or ["已停止维护"]), {"field": "facts.platform"})
+    return _finding(RULE_PLATFORM, "pass", f"{platform.get('id')} {platform.get('version')} 在支持范围", {"field": "facts.platform"})
+
+
+def _ssh(facts, key, rule, bad_value="yes", good_values=("no",)):
+    ssh = facts.get("ssh") or {}
+    if ssh.get("status") != "ok":
+        return _finding(rule, "unknown", "sshd 生效配置不可用", {"field": "facts.ssh.status"})
+    value = (ssh.get("effective") or {}).get(key)
+    if value is None:
+        return _finding(rule, "unknown", f"未取得 {key}", {"field": f"facts.ssh.effective.{key}"})
+    normalized = value.strip().lower()
+    if normalized in good_values:
+        return _finding(rule, "pass", f"{key}={value}", {"field": f"facts.ssh.effective.{key}"})
+    if normalized == bad_value:
+        return _finding(rule, "fail", f"{key}={value} 不符合最小暴露要求", {"field": f"facts.ssh.effective.{key}"})
+    return _finding(rule, "unknown", f"{key}={value} 需人工确认", {"field": f"facts.ssh.effective.{key}"})
+
+
+RULE_PLATFORM = {
+    "id": "OS-001",
+    "title": "操作系统在支持范围内",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
+RULE_SSH_ROOT = {
+    "id": "SSH-001",
+    "title": "禁止 root 直接登录",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
+RULE_SSH_PASSWORD = {
+    "id": "SSH-002",
+    "title": "关闭 SSH 口令认证",
+    "severity": "medium",
+    "families": ["debian", "rhel"],
+}
+RULE_EMPTY_PASSWORD = {
+    "id": "AUTH-001",
+    "title": "不存在空口令账户",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
+RULE_UID0 = {
+    "id": "AUTH-002",
+    "title": "UID 0 账户只有 root",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
+RULE_CRON = {
+    "id": "CRON-001",
+    "title": "定时任务目录不可全局写",
+    "severity": "medium",
+    "families": ["debian", "rhel"],
+}
+RULE_SERVICES = {
+    "id": "SVC-001",
+    "title": "未启用明文远程管理服务",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
+RULE_DISK = {
+    "id": "RES-001",
+    "title": "根分区容量未接近耗尽",
+    "severity": "medium",
+    "families": ["debian", "rhel"],
+}
+
+
+def _empty_password(facts):
+    accounts = facts.get("accounts") or {}
+    if accounts.get("status") == "missing":
+        return _finding(RULE_EMPTY_PASSWORD, "unknown", "账户信息不可用", {"field": "facts.accounts.status"})
+    if accounts.get("status") == "partial":
+        return _finding(RULE_EMPTY_PASSWORD, "unknown", "shadow 不可读，无法确认空口令", {"field": "facts.accounts.status"})
+    empty = accounts.get("empty_password_accounts") or []
+    if empty:
+        return _finding(RULE_EMPTY_PASSWORD, "fail", f"存在空口令账户: {', '.join(empty)}", {"field": "facts.accounts.empty_password_accounts"})
+    return _finding(RULE_EMPTY_PASSWORD, "pass", "未观察到空口令账户", {"field": "facts.accounts.empty_password_accounts"})
+
+
+def _uid0(facts):
+    accounts = facts.get("accounts") or {}
+    if accounts.get("status") == "missing":
+        return _finding(RULE_UID0, "unknown", "账户信息不可用", {"field": "facts.accounts.status"})
+    uid0 = accounts.get("uid0_accounts") or []
+    extra = [name for name in uid0 if name != "root"]
+    if extra:
+        return _finding(RULE_UID0, "fail", f"额外 UID 0 账户: {', '.join(extra)}", {"field": "facts.accounts.uid0_accounts"})
+    return _finding(RULE_UID0, "pass", "仅 root 为 UID 0" if "root" in uid0 else "未观察到 UID 0 账户", {"field": "facts.accounts.uid0_accounts"})
+
+
+def _cron(facts):
+    cron = facts.get("cron") or {}
+    if cron.get("status") != "ok":
+        return _finding(RULE_CRON, "unknown", "定时任务目录不可读", {"field": "facts.cron.status"})
+    writable = cron.get("world_writable") or []
+    if writable:
+        return _finding(RULE_CRON, "fail", f"全局可写: {', '.join(writable)}", {"field": "facts.cron.world_writable"})
+    return _finding(RULE_CRON, "pass", "定时任务目录权限正常", {"field": "facts.cron.entries"})
+
+
+def _services(facts):
+    services = facts.get("services") or {}
+    if services.get("status") != "ok":
+        return _finding(RULE_SERVICES, "unknown", "服务清单不可用", {"field": "facts.services.status"})
+    enabled = set(services.get("enabled") or [])
+    bad = sorted(enabled & INSECURE_SERVICES)
+    if bad:
+        return _finding(RULE_SERVICES, "fail", f"已启用不安全服务: {', '.join(bad)}", {"field": "facts.services.enabled"})
+    return _finding(RULE_SERVICES, "pass", "未启用已知不安全服务", {"field": "facts.services.enabled"})
+
+
+def _disk(facts):
+    disk = facts.get("disk") or {}
+    if disk.get("status") != "ok" or disk.get("root_use_percent") is None:
+        return _finding(RULE_DISK, "unknown", "根分区容量不可用", {"field": "facts.disk.status"})
+    percent = disk["root_use_percent"]
+    if percent >= DISK_WARN_PERCENT:
+        return _finding(RULE_DISK, "fail", f"根分区使用率 {percent}%", {"field": "facts.disk.root_use_percent"})
+    return _finding(RULE_DISK, "pass", f"根分区使用率 {percent}%", {"field": "facts.disk.root_use_percent"})
+
+
+EVALUATORS = {
+    "OS-001": _platform_supported,
+    "SSH-001": lambda facts: _ssh(facts, "permitrootlogin", RULE_SSH_ROOT, bad_value="yes", good_values=("no", "prohibit-password")),
+    "SSH-002": lambda facts: _ssh(facts, "passwordauthentication", RULE_SSH_PASSWORD, bad_value="yes", good_values=("no",)),
+    "AUTH-001": _empty_password,
+    "AUTH-002": _uid0,
+    "CRON-001": _cron,
+    "SVC-001": _services,
+    "RES-001": _disk,
+}
+
+RULES = [RULE_PLATFORM, RULE_SSH_ROOT, RULE_SSH_PASSWORD, RULE_EMPTY_PASSWORD, RULE_UID0, RULE_CRON, RULE_SERVICES, RULE_DISK]
+
+
+def evaluate(evidence):
+    facts = evidence.get("facts") or {}
+    family = (facts.get("platform") or {}).get("family", "unknown")
+    findings = []
+    for rule in RULES:
+        if family != "unknown" and family not in rule["families"]:
+            findings.append(_finding(rule, "not_applicable", f"不适用于 {family}", {"field": "facts.platform.family"}))
+            continue
+        findings.append(EVALUATORS[rule["id"]](facts))
+    counts = {}
+    for finding in findings:
+        counts[finding["status"]] = counts.get(finding["status"], 0) + 1
+    return {
+        "schema_version": 1,
+        "rules_version": RULES_VERSION,
+        "host_id": evidence.get("host_id"),
+        "platform": facts.get("platform"),
+        "coverage": evidence.get("coverage"),
+        "findings": findings,
+        "counts": counts,
+        "eol": bool((facts.get("platform") or {}).get("eol")),
+    }

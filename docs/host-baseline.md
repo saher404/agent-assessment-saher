@@ -1,0 +1,66 @@
+# 全主机基线契约（Stage 2）
+
+状态：**进行中**。已实现 Ubuntu/Debian 与 CentOS 7.9 的只读采集与规则判定（模块级）；尚未接入控制面任务、未在真实目标主机运行、未实现例外管理/趋势/修复。
+
+## 1. 平台矩阵
+
+| 发行版 | 识别 | 采集适配 | 说明 |
+|---|---|---|---|
+| Ubuntu | `ID=ubuntu` | dpkg / systemd / sshd | 支持 |
+| Debian | `ID=debian` | dpkg / systemd / sshd | 支持 |
+| CentOS 7.9 | `ID=centos`, `VERSION_ID=7` | rpm / systemd / sshd | 兼容接入；**EOL**：报告必须提示已停止维护，不得暗示仍有厂商更新 |
+
+未知发行版返回 `not_applicable`/`unknown`，不按 Debian 规则静默套用。
+
+## 2. 证据模型
+
+```json
+{
+  "schema_version": 1,
+  "host_id": "lab-a",
+  "agent_version": "0.4.0-stage2",
+  "collected_at": "...",
+  "facts": {
+    "platform": {"id":"ubuntu","version":"24.04","family":"debian","supported":true,"eol":false},
+    "ssh": {"status":"ok","effective":{"permitrootlogin":"no","passwordauthentication":"no"}},
+    "accounts": {"status":"ok","uid0_accounts":["root"],"empty_password_accounts":[]},
+    "cron": {"status":"ok","entries":[...],"world_writable":[]},
+    "services": {"status":"ok","enabled":["ssh.service"]},
+    "listeners": {"status":"ok","non_loopback":[{"proto":"tcp","local":"0.0.0.0:22"}]},
+    "disk": {"status":"ok","root_use_percent":53},
+    "packages": {"status":"ok","manager":"dpkg","count":2}
+  },
+  "coverage": {"platform":"ok","ssh":"ok","accounts":"ok"}
+}
+```
+
+- 采集只执行固定命令清单（`baseline/collect.py` 的 `COMMANDS`），不接受任意命令或路径。
+- 命令失败/缺失 → 对应域 `missing`/`error`；`shadow` 不可读 → `accounts=partial`（不等于“无空口令”）。
+- 不采集环境变量、命令行明文、私钥内容与无关文件正文；监听端口只留协议/地址，不抓包。
+
+## 3. 规则与状态
+
+| 规则 | 判定 |
+|---|---|
+| OS-001 操作系统受支持 | 支持且未 EOL → pass；EOL/不支持 → fail；无法识别 → unknown |
+| SSH-001 禁止 root 直接登录 | `permitrootlogin=no/prohibit-password` → pass；`yes` → fail；缺失 → unknown |
+| SSH-002 关闭口令认证 | `passwordauthentication=no` → pass；`yes` → fail |
+| AUTH-001 无空口令账户 | 无 → pass；有 → fail；shadow 不可读 → unknown |
+| AUTH-002 UID 0 仅 root | 是 → pass；额外 → fail；passwd 缺失 → unknown |
+| CRON-001 定时任务目录不可全局写 | 无 world-writable → pass；有 → fail；不可读 → unknown |
+| SVC-001 未启用明文远程管理 | 无 telnet/ftp 等 → pass；启用 → fail；清单缺失 → unknown |
+| RES-001 根分区容量 | <90% → pass；≥90% → fail；不可用 → unknown |
+
+状态集合：`pass / fail / unknown / not_applicable`。**未知与采集失败不得记为 pass**；规则不适用于该平台家族时显式 `not_applicable`。
+
+## 4. 报告
+
+`evaluate(evidence)` 输出：`rules_version`、`platform`、`coverage`、`findings[{rule_id,title,status,severity,detail,evidence}]`、`counts`、`eol`。每条 finding 带事实字段指针（`facts.*`），便于回溯证据。
+
+## 5. 已知限制
+
+- 只覆盖上表 8 项；进程/启动项/防火墙/关键文件哈希/内核参数等域尚未实现。
+- 未做真实主机验证：当前仅为固定样本单元测试；接入真实 Ubuntu/CentOS 目标需用户授权。
+- 未实现例外（负责人/到期日）、历史趋势与差异对比、修复建议生成。
+- 不执行任何整改动作；结果只读。
+- CentOS 7.9 的 EOL 是事实，不是配置错误；报告需同时给出迁移建议（后续实现）。
