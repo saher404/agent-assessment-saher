@@ -63,7 +63,10 @@ function parseJsonText(result) {
       // 尝试下一个候选
     }
   }
-  throw new ModelError("invalid_output", "模型研判不是合法 JSON", {
+  throw new ModelError(
+    "invalid_output",
+    `模型研判不是合法 JSON（长度 ${raw.length}，finish_reason=${result.finishReason ?? "unknown"}）`,
+    {
     callId: result.callId,
     model: result.model,
     responseId: result.responseId,
