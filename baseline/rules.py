@@ -90,6 +90,30 @@ RULE_SERVICES = {
     "severity": "high",
     "families": ["debian", "rhel"],
 }
+RULE_ASLR = {
+    "id": "KRN-001",
+    "title": "内核地址空间随机化启用",
+    "severity": "medium",
+    "families": ["debian", "rhel"],
+}
+RULE_IP_FORWARD = {
+    "id": "KRN-002",
+    "title": "未开启 IPv4 转发",
+    "severity": "low",
+    "families": ["debian", "rhel"],
+}
+RULE_FIREWALL = {
+    "id": "FW-001",
+    "title": "主机防火墙已启用",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
+RULE_FILE_PERMS = {
+    "id": "FILE-001",
+    "title": "敏感系统文件不可全局写",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
 RULE_DISK = {
     "id": "RES-001",
     "title": "根分区容量未接近耗尽",
@@ -152,6 +176,46 @@ def _disk(facts):
     return _finding(RULE_DISK, "pass", f"根分区使用率 {percent}%", {"field": "facts.disk.root_use_percent"})
 
 
+def _kernel(facts):
+    kernel = facts.get("kernel") or {}
+    if kernel.get("status") != "ok":
+        return _finding(RULE_ASLR, "unknown", "内核参数不可用", {"field": "facts.kernel.status"})
+    value = kernel.get("randomize_va_space")
+    if value is None:
+        return _finding(RULE_ASLR, "unknown", "未取得 randomize_va_space", {"field": "facts.kernel.randomize_va_space"})
+    if value >= 2:
+        return _finding(RULE_ASLR, "pass", f"randomize_va_space={value}", {"field": "facts.kernel.randomize_va_space"})
+    return _finding(RULE_ASLR, "fail", f"randomize_va_space={value}（应为 2）", {"field": "facts.kernel.randomize_va_space"})
+
+
+def _ip_forward(facts):
+    kernel = facts.get("kernel") or {}
+    if kernel.get("status") != "ok" or kernel.get("ip_forward") is None:
+        return _finding(RULE_IP_FORWARD, "unknown", "net.ipv4.ip_forward 不可用", {"field": "facts.kernel.ip_forward"})
+    if kernel["ip_forward"]:
+        return _finding(RULE_IP_FORWARD, "fail", "net.ipv4.ip_forward=1（非路由器主机应关闭）", {"field": "facts.kernel.ip_forward"})
+    return _finding(RULE_IP_FORWARD, "pass", "net.ipv4.ip_forward=0", {"field": "facts.kernel.ip_forward"})
+
+
+def _firewall(facts):
+    firewall = facts.get("firewall") or {}
+    if firewall.get("status") != "ok" or firewall.get("active") is None:
+        return _finding(RULE_FIREWALL, "unknown", f"防火墙状态不可用（{firewall.get('manager')}）", {"field": "facts.firewall.status"})
+    if firewall["active"]:
+        return _finding(RULE_FIREWALL, "pass", f"{firewall.get('manager')} 已启用", {"field": "facts.firewall.active"})
+    return _finding(RULE_FIREWALL, "fail", f"{firewall.get('manager')} 未启用", {"field": "facts.firewall.active"})
+
+
+def _file_perms(facts):
+    files = facts.get("files") or {}
+    if files.get("status") != "ok":
+        return _finding(RULE_FILE_PERMS, "unknown", "敏感文件权限不可读", {"field": "facts.files.status"})
+    writable = files.get("world_writable") or []
+    if writable:
+        return _finding(RULE_FILE_PERMS, "fail", f"全局可写: {', '.join(writable)}", {"field": "facts.files.world_writable"})
+    return _finding(RULE_FILE_PERMS, "pass", "敏感文件权限正常", {"field": "facts.files.entries"})
+
+
 EVALUATORS = {
     "OS-001": _platform_supported,
     "SSH-001": lambda facts: _ssh(facts, "permitrootlogin", RULE_SSH_ROOT, bad_value="yes", good_values=("no", "prohibit-password")),
@@ -161,9 +225,26 @@ EVALUATORS = {
     "CRON-001": _cron,
     "SVC-001": _services,
     "RES-001": _disk,
+    "KRN-001": _kernel,
+    "KRN-002": _ip_forward,
+    "FW-001": _firewall,
+    "FILE-001": _file_perms,
 }
 
-RULES = [RULE_PLATFORM, RULE_SSH_ROOT, RULE_SSH_PASSWORD, RULE_EMPTY_PASSWORD, RULE_UID0, RULE_CRON, RULE_SERVICES, RULE_DISK]
+RULES = [
+    RULE_PLATFORM,
+    RULE_SSH_ROOT,
+    RULE_SSH_PASSWORD,
+    RULE_EMPTY_PASSWORD,
+    RULE_UID0,
+    RULE_CRON,
+    RULE_SERVICES,
+    RULE_DISK,
+    RULE_ASLR,
+    RULE_IP_FORWARD,
+    RULE_FIREWALL,
+    RULE_FILE_PERMS,
+]
 
 
 def evaluate(evidence):

@@ -28,9 +28,12 @@
     "services": {"status":"ok","enabled":["ssh.service"]},
     "listeners": {"status":"ok","non_loopback":[{"proto":"tcp","local":"0.0.0.0:22"}]},
     "disk": {"status":"ok","root_use_percent":53},
-    "packages": {"status":"ok","manager":"dpkg","count":2}
+    "packages": {"status":"ok","manager":"dpkg","count":2},
+    "kernel": {"status":"ok","randomize_va_space":2,"ip_forward":false,"protected_hardlinks":true},
+    "firewall": {"status":"ok","manager":"ufw","active":true},
+    "files": {"status":"ok","entries":[...],"world_writable":[]}
   },
-  "coverage": {"platform":"ok","ssh":"ok","accounts":"ok"}
+  "coverage": {"platform":"ok","ssh":"ok","accounts":"ok","kernel":"ok","firewall":"ok","files":"ok"}
 }
 ```
 
@@ -50,6 +53,10 @@
 | CRON-001 定时任务目录不可全局写 | 无 world-writable → pass；有 → fail；不可读 → unknown |
 | SVC-001 未启用明文远程管理 | 无 telnet/ftp 等 → pass；启用 → fail；清单缺失 → unknown |
 | RES-001 根分区容量 | <90% → pass；≥90% → fail；不可用 → unknown |
+| KRN-001 地址空间随机化 | `randomize_va_space>=2` → pass；更低 → fail；不可用 → unknown |
+| KRN-002 未开启 IPv4 转发 | `ip_forward=0` → pass；`1` → fail（非路由器主机） |
+| FW-001 主机防火墙已启用 | Debian 家族看 ufw、RHEL 家族看 firewalld；active → pass；inactive → fail；工具缺失 → unknown |
+| FILE-001 敏感文件不可全局写 | `/etc/passwd`、`/etc/shadow`、`sshd_config`、`sudoers` 均无 world-writable → pass；否则 fail |
 
 状态集合：`pass / fail / unknown / not_applicable`。**未知与采集失败不得记为 pass**；规则不适用于该平台家族时显式 `not_applicable`。
 
@@ -68,7 +75,7 @@
 
 ## 6. 已知限制
 
-- 只覆盖上表 8 项；进程/启动项/防火墙/关键文件哈希/内核参数等域尚未实现。
+- 覆盖上表 12 项；进程/启动项详情、文件哈希与内容变更、用户登录历史等域尚未实现。
 - 未做真实主机验证：当前仅为固定样本单元测试；接入真实 Ubuntu/CentOS 目标需用户授权。
 - 未实现例外（负责人/到期日）、历史趋势与差异对比、修复建议生成。
 - 不执行任何整改动作；结果只读。

@@ -41,6 +41,12 @@ def runner_for(overrides=None):
         ("ss", "-lntu"): "Netid State  Local Address:Port\nudp UNCONN 127.0.0.53:53\n",
         ("df", "-P", "/"): "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 40000000 20000000 18000000 53% /\n",
         ("dpkg-query", "-W", "-f=${Package} ${Version}\n"): "bash 5.2\nopenssh-server 1:9\n",
+        ("sysctl", "-n", "kernel.randomize_va_space", "net.ipv4.ip_forward", "fs.protected_hardlinks"): "2\n0\n1\n",
+        ("ufw", "status"): "Status: active\n",
+        ("firewall-cmd", "--state"): "running\n",
+        ("stat", "-c", "%a %U %G %n", "/etc/passwd", "/etc/shadow", "/etc/ssh/sshd_config", "/etc/sudoers"): (
+            "644 root root /etc/passwd\n640 root shadow /etc/shadow\n600 root root /etc/ssh/sshd_config\n440 root root /etc/sudoers\n"
+        ),
     }
     outputs.update(overrides or {})
 
@@ -143,6 +149,31 @@ class RuleTests(unittest.TestCase):
         by_id = {item["rule_id"]: item["status"] for item in report["findings"]}
         self.assertEqual(by_id["CRON-001"], "fail")
         self.assertEqual(by_id["AUTH-002"], "fail")
+
+    def test_kernel_firewall_and_file_rules(self):
+        overrides = {
+            ("sysctl", "-n", "kernel.randomize_va_space", "net.ipv4.ip_forward", "fs.protected_hardlinks"): "0\n1\n0\n",
+            ("ufw", "status"): "Status: inactive\n",
+            ("stat", "-c", "%a %U %G %n", "/etc/passwd", "/etc/shadow", "/etc/ssh/sshd_config", "/etc/sudoers"): (
+                "666 root root /etc/passwd\n640 root shadow /etc/shadow\n600 root root /etc/ssh/sshd_config\n440 root root /etc/sudoers\n"
+            ),
+        }
+        report = evaluate(Collector(runner_for(overrides), host_id="lab-a").collect())
+        by_id = {item["rule_id"]: item["status"] for item in report["findings"]}
+        self.assertEqual(by_id["KRN-001"], "fail")
+        self.assertEqual(by_id["KRN-002"], "fail")
+        self.assertEqual(by_id["FW-001"], "fail")
+        self.assertEqual(by_id["FILE-001"], "fail")
+
+    def test_centos_uses_firewalld(self):
+        overrides = {
+            ("cat", "/etc/os-release"): CENTOS_OS,
+            ("ufw", "status"): {"status": "missing", "stdout": "", "stderr": "not found"},
+            ("firewall-cmd", "--state"): "running\n",
+        }
+        evidence = Collector(runner_for(overrides), host_id="lab-c").collect()
+        self.assertEqual(evidence["facts"]["firewall"]["manager"], "firewalld")
+        self.assertTrue(evidence["facts"]["firewall"]["active"])
 
     def test_insecure_service_and_disk_pressure(self):
         overrides = {

@@ -23,6 +23,10 @@ COMMANDS = {
     "disk_root": ["df", "-P", "/"],
     "dpkg": ["dpkg-query", "-W", "-f=${Package} ${Version}\n"],
     "rpm": ["rpm", "-qa"],
+    "sysctl": ["sysctl", "-n", "kernel.randomize_va_space", "net.ipv4.ip_forward", "fs.protected_hardlinks"],
+    "ufw": ["ufw", "status"],
+    "firewalld": ["firewall-cmd", "--state"],
+    "file_modes": ["stat", "-c", "%a %U %G %n", "/etc/passwd", "/etc/shadow", "/etc/ssh/sshd_config", "/etc/sudoers"],
 }
 
 
@@ -74,6 +78,18 @@ class Collector:
         packages = parse_packages(results["dpkg"], results["rpm"], platform["family"])
         facts["packages"] = packages
         coverage["packages"] = packages["status"]
+
+        kernel = parse_sysctl(results["sysctl"])
+        facts["kernel"] = kernel
+        coverage["kernel"] = kernel["status"]
+
+        firewall = parse_firewall(results["ufw"], results["firewalld"], platform["family"])
+        facts["firewall"] = firewall
+        coverage["firewall"] = firewall["status"]
+
+        files = parse_files(results["file_modes"])
+        facts["files"] = files
+        coverage["files"] = files["status"]
 
         return {
             "schema_version": SCHEMA_VERSION,
@@ -194,3 +210,57 @@ def parse_packages(dpkg_result, rpm_result, family):
             return {"status": "ok", "manager": "rpm", "count": count}
         return {"status": rpm_result.get("status", "missing"), "manager": "rpm", "count": 0}
     return {"status": "unknown", "manager": "unknown", "count": 0}
+
+
+def parse_sysctl(result):
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "randomize_va_space": None, "ip_forward": None, "protected_hardlinks": None}
+    lines = [line.strip() for line in (result.get("stdout") or "").splitlines() if line.strip()]
+    if len(lines) < 3:
+        return {"status": "error", "randomize_va_space": None, "ip_forward": None, "protected_hardlinks": None}
+    try:
+        return {
+            "status": "ok",
+            "randomize_va_space": int(lines[0]),
+            "ip_forward": int(lines[1]) == 1,
+            "protected_hardlinks": int(lines[2]) == 1,
+        }
+    except ValueError:
+        return {"status": "error", "randomize_va_space": None, "ip_forward": None, "protected_hardlinks": None}
+
+
+def parse_firewall(ufw_result, firewalld_result, family):
+    if family == "debian":
+        result, manager = ufw_result, "ufw"
+    elif family == "rhel":
+        result, manager = firewalld_result, "firewalld"
+    else:
+        return {"status": "unknown", "manager": "unknown", "active": None}
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "manager": manager, "active": None}
+    text = (result.get("stdout") or "").strip().lower()
+    if manager == "ufw":
+        active = "status: active" in text
+    else:
+        active = text == "running"
+    return {"status": "ok", "manager": manager, "active": active}
+
+
+def parse_files(result):
+    if not _ok(result):
+        return {"status": result.get("status", "missing"), "entries": [], "world_writable": []}
+    entries = []
+    world_writable = []
+    for line in (result.get("stdout") or "").splitlines():
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        mode, owner, group, file_path = parts[0], parts[1], parts[2], " ".join(parts[3:])
+        try:
+            mode_value = int(mode, 8)
+        except ValueError:
+            continue
+        entries.append({"path": file_path, "mode": mode, "owner": owner, "group": group})
+        if mode_value & 0o002:
+            world_writable.append(file_path)
+    return {"status": "ok", "entries": entries, "world_writable": world_writable}
