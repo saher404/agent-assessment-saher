@@ -4,8 +4,6 @@
 所有解析结果只是「结构化白名单字段」；完整 IP 变代号，命令行只保留命令类，无关账户被丢弃。
 """
 
-from __future__ import annotations
-
 import hashlib
 import ipaddress
 import json
@@ -529,7 +527,7 @@ class HostSources:
         command = [self.journalctl, "--no-pager", "--output=short-unix"]
         try:
             process = subprocess.Popen(
-                command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
+                command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True
             )
         except OSError:
             return None
@@ -565,7 +563,14 @@ class HostSources:
             "--no-pager",
         ]
         try:
-            completed = subprocess.run(command, capture_output=True, text=True, timeout=self.timeout, check=False)
+            completed = subprocess.run(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+                timeout=self.timeout,
+                check=False,
+            )
         except (OSError, subprocess.TimeoutExpired) as error:
             return {"status": "unavailable", "records": [], "notes": [f"journalctl 失败: {error}"]}
         if completed.returncode != 0:
