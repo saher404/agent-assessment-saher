@@ -27,20 +27,50 @@ function stripCodeFence(text) {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
+function extractJsonObject(text) {
+  const start = text.indexOf("{");
+  if (start === -1) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  return null;
+}
+
 function parseJsonText(result) {
   const raw = result.text ?? "";
-  try {
-    return JSON.parse(stripCodeFence(raw));
-  } catch {
-    throw new ModelError("invalid_output", "模型研判不是合法 JSON", {
-      callId: result.callId,
-      model: result.model,
-      responseId: result.responseId,
-      text: raw.slice(0, 300),
-      startedAt: result.startedAt,
-      finishedAt: result.finishedAt,
-    });
+  const candidates = [stripCodeFence(raw)];
+  const extracted = extractJsonObject(raw);
+  if (extracted && extracted !== candidates[0]) candidates.push(extracted);
+  for (const candidate of candidates) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // 尝试下一个候选
+    }
   }
+  throw new ModelError("invalid_output", "模型研判不是合法 JSON", {
+    callId: result.callId,
+    model: result.model,
+    responseId: result.responseId,
+    text: raw.slice(0, 300),
+    startedAt: result.startedAt,
+    finishedAt: result.finishedAt,
+  });
 }
 
 function callRecord(result) {
