@@ -51,6 +51,7 @@ class CliTests(unittest.TestCase):
         outputs = {
             ("cat", "/etc/os-release"): "ID=debian\nVERSION_ID=12\n",
             ("uname", "-m"): "x86_64",
+            ("ufw", "status"): "Status: inactive\n",
         }
         key = tuple(command)
         if key in outputs:
@@ -77,6 +78,30 @@ class CliTests(unittest.TestCase):
             stored = json.loads(Path(out).read_text(encoding="utf-8"))
             self.assertIn("facts", stored["evidence"])
             self.assertIn("findings", stored["report"])
+
+    def test_profile_file_applies_exception(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = str(Path(directory) / "evidence.json")
+            profile = Path(directory) / "profiles.json"
+            profile.write_text(
+                json.dumps({"lab-a": {"role": "docker-host", "exceptions": [
+                    {"rule_id": "FW-001", "reason": "依赖云安全组", "owner": "ops", "expires_at": "2027-01-31"}
+                ]}}),
+                encoding="utf-8",
+            )
+            code, summary = self.run_cli(["--host-id", "lab-a", "--profile-file", str(profile)])
+            self.assertEqual(code, 0, summary)
+            statuses = {item["rule_id"]: item["status"] for item in summary["findings"]}
+            self.assertEqual(statuses["FW-001"], "excepted")
+            self.assertEqual(summary["exceptions"]["applied"], ["FW-001"])
+
+    def test_bad_profile_file_returns_2(self):
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory) / "profiles.json"
+            profile.write_text(json.dumps({"lab-a": {"exceptions": [{"rule_id": "NOPE"}]}}), encoding="utf-8")
+            code, summary = self.run_cli(["--host-id", "lab-a", "--profile-file", str(profile)])
+            self.assertEqual(code, 2)
+            self.assertFalse(summary["ok"])
 
     def test_missing_coverage_is_not_pass(self):
         code, summary = self.run_cli(["--host-id", "lab-a"])

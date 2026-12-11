@@ -247,7 +247,7 @@ RULES = [
 ]
 
 
-def evaluate(evidence):
+def evaluate(evidence, profile=None, now=None):
     facts = evidence.get("facts") or {}
     family = (facts.get("platform") or {}).get("family", "unknown")
     findings = []
@@ -256,6 +256,11 @@ def evaluate(evidence):
             findings.append(_finding(rule, "not_applicable", f"不适用于 {family}", {"field": "facts.platform.family"}))
             continue
         findings.append(EVALUATORS[rule["id"]](facts))
+    exception_notes = {"applied": [], "expired": [], "notes": []}
+    if profile:
+        from baseline.exceptions import apply_exceptions
+
+        findings, exception_notes = apply_exceptions(findings, profile, now=now)
     counts = {}
     for finding in findings:
         counts[finding["status"]] = counts.get(finding["status"], 0) + 1
@@ -267,5 +272,6 @@ def evaluate(evidence):
         "coverage": evidence.get("coverage"),
         "findings": findings,
         "counts": counts,
+        "exceptions": exception_notes,
         "eol": bool((facts.get("platform") or {}).get("eol")),
     }

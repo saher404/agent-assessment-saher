@@ -83,10 +83,22 @@ python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-
 - 完整证据只写 `--out`（受控主机）；终端摘要只含平台、覆盖、规则计数与规则状态，不含原始字段。
 - 已在 Ubuntu 24.04 开发机真实执行：11/11 域覆盖、pass 9 / fail 3（SSH-001 root 登录、KRN-002 ip_forward、FW-001 ufw 未启用），见 [证据](evidence/stage2-devbox.md)。
 
+## 5.2 角色与例外
+
+真实运行暴露了“主机角色差异”问题（Docker 主机需要 ip_forward、边界依赖云安全组的主机不启用 ufw）。新增
+`baseline/exceptions.py`：
+
+- 例外文件为 `host_id -> {role, exceptions[{rule_id, reason, owner, expires_at}]}`（示例：
+  `knowledge/baseline-profiles.example.json`）；未知规则、缺责任人、非法/过期日期、重复规则直接报错。
+- 例外**只降级 `fail` 为 `excepted`**；`unknown`（采集不足）不能被例外掩盖，避免用例外“洗白”缺证。
+- 到期自动失效：保留 `fail` 并标记 `exception_expired`，报告 `exceptions.expired` 列出需清理项。
+- 报告含 `exceptions.applied/expired/notes`；CLI 通过 `--profile-file` 应用（`python -m baseline.run ... --profile-file profiles.json`）。
+- 例外是人工确认的风险接受，不是规则通过；季度复核仍要重新评估。
+
 ## 6. 已知限制
 
 - 覆盖上表 12 项；进程/启动项详情、文件哈希与内容变更、用户登录历史等域尚未实现。
 - 已在自有 Ubuntu 24.04 开发机完成只读真实验证（见证据）；Debian 与 CentOS 7.9 尚无真实主机证据。
-- 未实现例外（负责人/到期日）、历史趋势与差异对比、修复建议生成。
+- 已实现主机角色/例外（负责人/到期日/过期留痕）；历史趋势与差异对比、修复建议生成未实现。
 - 不执行任何整改动作；结果只读。
 - CentOS 7.9 的 EOL 是事实，不是配置错误；报告需同时给出迁移建议（后续实现）。

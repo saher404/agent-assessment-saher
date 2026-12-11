@@ -175,6 +175,26 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(evidence["facts"]["firewall"]["manager"], "firewalld")
         self.assertTrue(evidence["facts"]["firewall"]["active"])
 
+    def test_profile_exception_downgrades_only_fail(self):
+        from datetime import datetime, timezone
+
+        overrides = {
+            ("ufw", "status"): "Status: inactive\n",
+        }
+        evidence = Collector(runner_for(overrides), host_id="lab-a").collect()
+        report = evaluate(
+            evidence,
+            profile={"role": "docker-host", "exceptions": [
+                {"rule_id": "FW-001", "reason": "依赖云安全组", "owner": "ops-a", "expires_at": "2027-01-31"}
+            ]},
+            now=datetime(2026, 12, 11, tzinfo=timezone.utc),
+        )
+        by_id = {item["rule_id"]: item for item in report["findings"]}
+        self.assertEqual(by_id["FW-001"]["status"], "excepted")
+        self.assertEqual(by_id["FW-001"]["exception"]["owner"], "ops-a")
+        self.assertEqual(report["counts"]["excepted"], 1)
+        self.assertEqual(report["exceptions"]["applied"], ["FW-001"])
+
     def test_insecure_service_and_disk_pressure(self):
         overrides = {
             ("systemctl", "list-unit-files", "--type=service", "--state=enabled", "--no-legend"): "telnet.socket enabled\n",

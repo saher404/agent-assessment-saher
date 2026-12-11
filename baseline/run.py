@@ -14,7 +14,8 @@ import sys
 import tempfile
 
 from baseline.collect import Collector
-from baseline.rules import evaluate
+from baseline.exceptions import ProfileError, load_profiles, profile_for
+from baseline.rules import RULES, evaluate
 from baseline.runner import RunnerError, subprocess_runner
 
 EXIT_OK = 0
@@ -43,6 +44,7 @@ def main(argv=None):
     parser.add_argument("--host-id", required=True)
     parser.add_argument("--out", default=None, help="完整证据输出（受控主机）")
     parser.add_argument("--print-summary", action="store_true")
+    parser.add_argument("--profile-file", default=None, help="主机角色/例外 JSON（host_id -> profile）")
     args = parser.parse_args(argv)
 
     try:
@@ -51,7 +53,15 @@ def main(argv=None):
         print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
         return EXIT_INPUT
 
-    report = evaluate(evidence)
+    profile = None
+    if args.profile_file:
+        try:
+            profiles = load_profiles(args.profile_file)
+            profile = profile_for(profiles, args.host_id, {rule["id"] for rule in RULES})
+        except (OSError, ProfileError) as error:
+            print(json.dumps({"ok": False, "error": f"profile 不可用: {error}"}, ensure_ascii=False))
+            return EXIT_INPUT
+    report = evaluate(evidence, profile=profile)
     if args.out:
         atomic_write(args.out, {"evidence": evidence, "report": report})
 
@@ -66,6 +76,7 @@ def main(argv=None):
         },
         "coverage": evidence["coverage"],
         "counts": report["counts"],
+        "exceptions": report.get("exceptions"),
         "findings": [{"rule_id": item["rule_id"], "status": item["status"]} for item in report["findings"]],
     }
     if args.print_summary or not args.out:

@@ -1,0 +1,19 @@
+{
+  "lab-a": {
+    "role": "docker-host",
+    "exceptions": [
+      {
+        "rule_id": "KRN-002",
+        "reason": "该主机运行 Docker，需要 IPv4 转发；按主机角色接受",
+        "owner": "ops-a",
+        "expires_at": "2027-03-31"
+      },
+      {
+        "rule_id": "FW-001",
+        "reason": "边界依赖云安全组，主机防火墙未启用；需在季度复核时重新评估",
+        "owner": "secops",
+        "expires_at": "2027-01-31"
+      }
+    ]
+  }
+}

@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 2 进展：主机角色与例外（2026-12-11）
+
+新增 `baseline/exceptions.py`、示例 `knowledge/baseline-profiles.example.json` 与 12 条测试：例外只降级 fail 为 `excepted`，unknown 不被掩盖；必须带 reason/owner/到期日，未知规则/重复/非法日期拒绝；过期保留 fail 并标记 `exception_expired`。`evaluate(profile=)` 与 CLI `--profile-file` 已接入，报告含 `exceptions.applied/expired/notes`。Python 全量 142（3 项跳过）。
+
 ### Stage 2 进展：真实 Ubuntu 只读验证（2026-12-11）
 
 新增 `baseline/{runner,run}.py`（固定清单只读执行器 + 采集 CLI）与 6 条测试；在自有云开发机（Ubuntu 24.04）执行 `python3 -m baseline.run`：11/11 域覆盖、pass 9 / fail 3（SSH-001 PermitRootLogin=yes、KRN-002 ip_forward=1、FW-001 ufw 未启用），均为可解释的真实偏差，未整改。原始证据留在受控主机 `/tmp/devbox-evidence.json`，仓库只收脱敏摘要：见 [证据](evidence/stage2-devbox.md)。Debian/CentOS 7.9 真实主机仍待用户授权。
