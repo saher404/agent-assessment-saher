@@ -89,10 +89,6 @@ class AgentTests(unittest.TestCase):
             agent.report("task-3", "e", "succeeded", result={"counts": {}})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_rejects_unsupported_workflow(self):
         transport = FakeTransport(
             claim_body={"task": {"taskId": "task-3", "workflow": "host-triage"}, "envelope": "v1.y.z"}
@@ -105,3 +101,8 @@ if __name__ == "__main__":
         self.assertEqual(report["status"], "failed")
         self.assertEqual(report["errorClass"], "unsupported_workflow")
         self.assertNotIn("result", report)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
