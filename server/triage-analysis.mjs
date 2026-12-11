@@ -63,15 +63,18 @@ export async function analyzeTriageResult({ adapter, result }) {
   const evidenceIds = Object.values(packages).map((entry) => entry.document.package_id);
   const context = buildTriageAnalysisContext({ caseDocument, evaluation, evidenceIds });
   let lastText = null;
+  let lastMeta = null;
   const bridged = {
     model: adapter.model,
     async generate(user, { system } = {}) {
       const response = await adapter.generate({ system, user, maxTokens: 6000 });
       lastText = response.text;
+      lastMeta = { finish_reason: response.finishReason ?? null, usage: response.usage ?? null };
       return {
         text: response.text,
         model: response.model,
         responseId: response.responseId,
+        finishReason: response.finishReason,
         startedAt: response.startedAt,
         finishedAt: response.finishedAt,
         usage: response.usage,
@@ -90,6 +93,7 @@ export async function analyzeTriageResult({ adapter, result }) {
     if (lastText) {
       try {
         writeFileSync("/tmp/triage-model-failure.txt", lastText, { mode: 0o600 });
+        writeFileSync("/tmp/triage-model-failure.json", JSON.stringify(lastMeta ?? {}), { mode: 0o600 });
       } catch {
         // 调试文件写入失败不影响主错误
       }
