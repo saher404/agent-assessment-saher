@@ -391,3 +391,24 @@ test("跨主机案件被拒绝：不取数、不调模型、游标不前进", as
     assert.equal(store.listReports({ hostId: HOST, caseId: CASE_ID }).length, 0);
   });
 });
+
+
+test("案件摘要缺少 host_id 时拒绝处理（fail-closed）", async () => {
+  await withStore(async ({ store, reportDir }) => {
+    const { host_id, ...withoutHost } = SUMMARY;
+    const gateway = new FakeGateway({ cases: [withoutHost] });
+    const adapter = workflowAdapter([plan("read_maintenance", [PACKAGES.auth.document.package_id])]);
+    const result = await runPoll({
+      gateway,
+      adapter,
+      store,
+      ...ASSETS,
+      hostId: HOST,
+      reportDir,
+      now: NOW,
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.blocked_case.error_class, "invalid_input");
+    assert.equal(store.getCursor(HOST), null);
+  });
+});

@@ -70,6 +70,10 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### Stage 3 收尾：案件归属 fail-closed（2026-12-11）
+
+`assertCaseHost` 改为 fail-closed：摘要缺少 host_id 返回 `invalid_input`，与执行主机不一致返回 `forbidden`；两种情况都不取数、不调模型、游标不前进。网关已把 `hostId` 映射为 `host_id`，守卫实际生效。新增 1 条测试；triage 工作流 9/9。Python 全量 119 不受影响。
+
 ### Stage 4 进展：降噪评测与误抑制指标（2026-12-11）
 
 新增 `alerts/evaluate.py` 与 `tests/test_alert_evaluate.py`（6 条）：固定真值集输出误抑制、漏抑制、高危误抑制与一致率，均有分母；未标注不参与准确率；非法行进入 rejected；结果可复现。Python 全量 119（3 项 POSIX 跳过）。尚无留出盲测集与真实告警数据。

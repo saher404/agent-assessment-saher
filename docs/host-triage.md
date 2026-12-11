@@ -104,4 +104,4 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 - 应急采集按 `os-release` 选择登录日志：Debian 家族 `/var/log/auth.log`，RHEL 家族（CentOS 7.9）`/var/log/secure`；未知发行版保留默认路径并在证据中记 `platform_family=unknown`，不假装覆盖完整。显式路径优先于自动探测。
 - 证据包新增可选 `platform_family` 字段，报告与复盘可区分取证来源。
 - Agent 处理案件前校验 `summary.host_id` 与执行主机一致；不一致直接拒绝（`forbidden`），不取数、不调模型、游标不前进，避免跨主机读取。
-- 局限：ListCases 摘要若未携带 `host_id`，该守卫为防御性 no-op；服务端 host 过滤仍是第一道边界。
+- 守卫 fail-closed：摘要缺少 `host_id` 或与执行主机不一致时拒绝处理（`invalid_input`/`forbidden`），不取数、不调模型；服务端 host 过滤仍是第一道边界。

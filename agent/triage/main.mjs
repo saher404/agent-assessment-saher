@@ -71,7 +71,13 @@ function caseDocumentOf(summary, hostId) {
 }
 
 export function assertCaseHost(summary, hostId) {
-  if (summary && typeof summary.host_id === "string" && summary.host_id.length > 0 && summary.host_id !== hostId) {
+  // fail-closed：摘要缺少 host_id 时无法证明归属，宁可不处理也不跨主机取证。
+  if (!summary || typeof summary.host_id !== "string" || summary.host_id.length === 0) {
+    const error = new Error("案件摘要缺少 host_id，拒绝处理");
+    error.kind = "invalid_input";
+    throw error;
+  }
+  if (summary.host_id !== hostId) {
     const error = new Error(`案件 ${summary.case_id} 属于主机 ${summary.host_id}，不能由 ${hostId} 处理`);
     error.kind = "forbidden";
     throw error;
