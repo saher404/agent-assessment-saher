@@ -279,7 +279,11 @@ def parse_journal_record(record: Dict[str, Any], host_id: str) -> List[Dict[str,
 
 
 def parse_auth_log_line(
-    line: str, host_id: str, default_year: int, local_offset_seconds: int = 0
+    line: str,
+    host_id: str,
+    default_year: int,
+    local_offset_seconds: int = 0,
+    start_month: int = 1,
 ) -> List[Dict[str, Any]]:
     stripped = line.strip()
     rfc3339 = RFC3339_LINE_RE.match(stripped)
@@ -299,8 +303,10 @@ def parse_auth_log_line(
             return []
         try:
             hour, minute, second = (int(part) for part in match.group("time").split(":"))
+            # syslog timestamps omit the year; a window that starts in December can span January.
+            year = default_year + 1 if start_month == 12 and month < start_month else default_year
             local_observed = datetime(
-                default_year, month, int(match.group("day")), hour, minute, second
+                year, month, int(match.group("day")), hour, minute, second
             )
             observed = (local_observed - timedelta(seconds=local_offset_seconds)).replace(
                 tzinfo=timezone.utc
@@ -535,12 +541,17 @@ class HostSources:
         except OSError as error:
             return {"status": "unavailable", "lines": [], "notes": [f"auth.log 读取失败: {error}"]}
         retained_from = None
-        if lines:
+        start_year = int(window["start"][:4])
+        start_month = int(window["start"][5:7])
+        # The first log line is often unrelated (boot, cron); scan a bounded prefix for the
+        # earliest timestamp we can actually interpret before declaring the file complete.
+        for line in lines[:50]:
             candidate = parse_auth_log_line(
-                lines[0], "probe", int(window["start"][:4]), self.local_offset_seconds
+                line, "probe", start_year, self.local_offset_seconds, start_month
             )
             if candidate:
                 retained_from = candidate[0]["observed_at"]
+                break
         rotated = bool(retained_from and retained_from > window["start"])
         return {
             "status": "rotated" if rotated else "ok",

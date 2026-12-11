@@ -169,8 +169,9 @@ def _group_events(
         elif name == "auth_log" and status in ("ok", "rotated"):
             year = int(window["start"][:4])
             offset = int((reads.get("_meta") or {}).get("local_offset_seconds", 0))
+            start_month = int(window["start"][5:7])
             for line in read.get("lines", []):
-                parsed.extend(parse_auth_log_line(line, host_id, year, offset))
+                parsed.extend(parse_auth_log_line(line, host_id, year, offset, start_month))
         elif name == "maintenance" and status == "ok":
             for record in read.get("records", []):
                 event = parse_maintenance_record(record, host_id)
