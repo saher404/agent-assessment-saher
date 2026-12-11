@@ -48,6 +48,18 @@ ss -lntp | grep 8787              → 仅 127.0.0.1:8787（docker-proxy）
 - 首次尝试容器内 mTLS 绑定 `127.0.0.1` 时 docker-proxy 无法转发（握手被重置），改为容器内 `0.0.0.0` 后通过；
   这是部署参数问题，已在本次记录，不改变代码默认（默认仍为回环）。
 
+## 2.3 备份（2026-12-12）
+
+手动执行 `tools/backup_control_plane.py`：
+
+```text
+backup=/root/control-plane/backups/control-plane-20261211T183737Z
+integrity=ok；文件 0600（control.db/tokens.json/ca.pem/server.pem/server.key/manifest.json）
+devices=3；tasks=5
+```
+
+未配置定时备份（需批准 systemd timer/cron）。恢复步骤见 [operations.md](../operations.md)。
+
 ## 3. 未做的事
 
 - 未发布公网端口、未配置反向代理/HTTPS、未启用 Secure cookie；

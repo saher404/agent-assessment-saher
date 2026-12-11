@@ -72,7 +72,7 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 
 ### Stage 5：控制面备份工具与运维手册（2026-12-12）
 
-新增 `tools/backup_control_plane.py`（SQLite 在线备份 + integrity_check + 令牌/PKI 副本 + SHA-256 清单 + keep 保留）与 4 条测试；新增 [operations.md](operations.md)（健康检查、心跳、备份/恢复、暴露面回滚、证书轮换、日志与缺口）。Python 全量 168（3 项跳过）。**未配置定时备份**（需批准新增 timer/cron）。
+新增 `tools/backup_control_plane.py`（SQLite 在线备份 + integrity_check + 令牌/PKI 副本 + SHA-256 清单 + keep 保留）与 4 条测试；新增 [operations.md](operations.md)（健康检查、心跳、备份/恢复、暴露面回滚、证书轮换、日志与缺口）。Python 全量 168（3 项跳过）。云机首次手动备份验证：`/root/control-plane/backups/control-plane-20261211T183737Z`，integrity ok，全部文件 0600，含 3 个设备/5 个任务；**未配置定时备份**（需批准新增 timer/cron）。
 
 ### Stage 1/5：设备最近心跳（2026-12-12）
 
