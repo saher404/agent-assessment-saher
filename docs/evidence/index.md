@@ -45,6 +45,7 @@
 | 控制台浏览器冒烟 | [stage5-browser-smoke.md](stage5-browser-smoke.md) | Edge headless：登录 201、cookie 读 200、CSRF 403/201、页签齐全 |
 | CentOS 7.9 真实基线 | [stage2-centos.md](stage2-centos.md) | 13/13 域、pass 10 / fail 4（EOL、SSH×2、防火墙）、哈希二次比对通过 |
 | CentOS 7.9 应急日志来源 | [stage3-centos-sources.md](stage3-centos-sources.md) | `/var/log/secure` 3748 行、journal 651 条、解析样本 33 事件（Python 3.6） |
+| Agent 接入说明 | [agent-onboarding.md](../agent-onboarding.md) | 网络前置、证书/指纹、systemd 示例；未安装 |
 | 停用旧测试 cron | [stage6-switchover.md](stage6-switchover.md) | 调度器为空、旧报告/案件保留、容器未停 |
 
 ## 已完成的前置核查

@@ -111,6 +111,17 @@ python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-
   固定采集 → 回传 → 任务 `succeeded`；未绑定证书返回 `unauthenticated`。
 - 生产启用需在控制面挂载 PKI 目录并设置 `CONTROL_MTLS_*`，云端当前未启用。
 
+## 5.4 常驻入口
+
+```bash
+python3 -m baseline.agent_cli --control-url https://<host>:8788 --host-id lab-a \
+  --key k.pem --cert c.pem --ca ca.pem --interval 60
+```
+
+- 只处理 `workflow=baseline`；输出仅 `ok/idle/error_class/task_id`，不含凭据与原始事实；
+- `--once` 单次验证、`--max-runs N` 有限轮、异常不退出循环；
+- 安装步骤与网络前提见 [agent-onboarding.md](agent-onboarding.md)（**未在任何目标机安装**）。
+
 ## 6. 已知限制
 
 - 覆盖上表 14 项；进程启动项详情、用户登录历史、文件内容变更审计（仅哈希漂移）尚未实现。
