@@ -32,7 +32,8 @@
     "kernel": {"status":"ok","randomize_va_space":2,"ip_forward":false,"protected_hardlinks":true},
     "firewall": {"status":"ok","manager":"ufw","active":true},
     "files": {"status":"ok","entries":[...],"world_writable":[]},
-    "processes": {"status":"ok","scanned":120,"suspicious":[{"pid":5,"kind":"deleted_executable"}]}
+    "processes": {"status":"ok","scanned":120,"suspicious":[{"pid":5,"kind":"deleted_executable"}]},
+    "file_hashes": {"status":"ok","hashes":{"/etc/passwd":"<sha256>","/etc/ssh/sshd_config":"<sha256>"}}
   },
   "coverage": {"platform":"ok","ssh":"ok","accounts":"ok","kernel":"ok","firewall":"ok","files":"ok"}
 }
@@ -58,6 +59,7 @@
 | KRN-002 未开启 IPv4 转发 | `ip_forward=0` → pass；`1` → fail（非路由器主机） |
 | FW-001 主机防火墙已启用 | Debian 家族看 ufw、RHEL 家族看 firewalld；active → pass；inactive → fail；工具缺失 → unknown |
 | FILE-001 敏感文件不可全局写 | `/etc/passwd`、`/etc/shadow`、`sshd_config`、`sudoers` 均无 world-writable → pass；否则 fail |
+| FILE-002 关键文件哈希与参考一致 | 首次运行用 `--hash-reference` 创建参考；之后比较 `passwd/shadow/group/sshd_config/sudoers/crontab` 的 SHA-256，变化或缺失 → fail；无参考 → unknown |
 | PROC-001 无可疑可执行路径的进程 | 只读扫描 `/proc/*/exe`；从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动 → fail；只记录分类与 PID，不保存完整路径/命令行；`/proc` 不可读 → unknown |
 
 状态集合：`pass / fail / unknown / not_applicable`。**未知与采集失败不得记为 pass**；规则不适用于该平台家族时显式 `not_applicable`。
@@ -96,10 +98,12 @@ python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-
 - 到期自动失效：保留 `fail` 并标记 `exception_expired`，报告 `exceptions.expired` 列出需清理项。
 - 报告含 `exceptions.applied/expired/notes`；CLI 通过 `--profile-file` 应用（`python -m baseline.run ... --profile-file profiles.json`）。
 - 例外是人工确认的风险接受，不是规则通过；季度复核仍要重新评估。
+- 文件哈希参考：`python -m baseline.run --hash-reference /path/hashes.json` 首次生成，之后每次比较；
+  参考文件只含路径与 SHA-256，不含文件内容，应放在受控路径。
 
 ## 6. 已知限制
 
-- 覆盖上表 13 项；进程启动项详情、文件哈希与内容变更、用户登录历史等域尚未实现。
+- 覆盖上表 14 项；进程启动项详情、用户登录历史、文件内容变更审计（仅哈希漂移）尚未实现。
 - 已在自有 Ubuntu 24.04 开发机完成只读真实验证（见证据）；Debian 与 CentOS 7.9 尚无真实主机证据。
 - 已实现主机角色/例外（负责人/到期日/过期留痕）；历史趋势与差异对比、修复建议生成未实现。
 - 不执行任何整改动作；结果只读。

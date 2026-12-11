@@ -108,6 +108,12 @@ RULE_FIREWALL = {
     "severity": "high",
     "families": ["debian", "rhel"],
 }
+RULE_FILE_HASH = {
+    "id": "FILE-002",
+    "title": "关键文件哈希与参考基线一致",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
 RULE_PROCESS = {
     "id": "PROC-001",
     "title": "无可疑可执行文件路径的进程",
@@ -233,6 +239,21 @@ def _processes(facts):
     return _finding(RULE_PROCESS, "pass", f"扫描 {processes.get('scanned', 0)} 个进程，未发现可疑可执行路径", {"field": "facts.processes.scanned"})
 
 
+def _file_hashes(facts, reference):
+    hashes = facts.get("file_hashes") or {}
+    if hashes.get("status") != "ok":
+        return _finding(RULE_FILE_HASH, "unknown", "关键文件哈希不可用", {"field": "facts.file_hashes.status"})
+    if not reference:
+        return _finding(RULE_FILE_HASH, "unknown", "尚无参考基线，需先生成", {"field": "facts.file_hashes.hashes"})
+    from baseline.hashes import diff_hashes
+
+    diff = diff_hashes(reference, hashes.get("hashes") or {})
+    if diff["changed"] or diff["missing"]:
+        detail = f"变化 {len(diff['changed'])}、缺失 {len(diff['missing'])}"
+        return _finding(RULE_FILE_HASH, "fail", detail, {"field": "facts.file_hashes.hashes", "diff": diff})
+    return _finding(RULE_FILE_HASH, "pass", "关键文件哈希与参考一致", {"field": "facts.file_hashes.hashes"})
+
+
 EVALUATORS = {
     "OS-001": _platform_supported,
     "SSH-001": lambda facts: _ssh(facts, "permitrootlogin", RULE_SSH_ROOT, bad_value="yes", good_values=("no", "prohibit-password")),
@@ -247,6 +268,7 @@ EVALUATORS = {
     "FW-001": _firewall,
     "FILE-001": _file_perms,
     "PROC-001": _processes,
+    "FILE-002": lambda facts: _file_hashes(facts, None),
 }
 
 RULES = [
@@ -263,10 +285,11 @@ RULES = [
     RULE_FIREWALL,
     RULE_FILE_PERMS,
     RULE_PROCESS,
+    RULE_FILE_HASH,
 ]
 
 
-def evaluate(evidence, profile=None, now=None):
+def evaluate(evidence, profile=None, now=None, hash_reference=None):
     facts = evidence.get("facts") or {}
     family = (facts.get("platform") or {}).get("family", "unknown")
     findings = []
@@ -274,7 +297,10 @@ def evaluate(evidence, profile=None, now=None):
         if family != "unknown" and family not in rule["families"]:
             findings.append(_finding(rule, "not_applicable", f"不适用于 {family}", {"field": "facts.platform.family"}))
             continue
-        findings.append(EVALUATORS[rule["id"]](facts))
+        if rule["id"] == "FILE-002":
+            findings.append(_file_hashes(facts, hash_reference))
+        else:
+            findings.append(EVALUATORS[rule["id"]](facts))
     exception_notes = {"applied": [], "expired": [], "notes": []}
     if profile:
         from baseline.exceptions import apply_exceptions

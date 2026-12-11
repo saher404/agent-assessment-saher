@@ -21,10 +21,17 @@ VERSION_ID="7"
 """
 
 CLEAN_PROCESSES = {"status": "ok", "scanned": 120, "suspicious": []}
+CLEAN_HASHES = {"/etc/passwd": "a" * 64, "/etc/shadow": "b" * 64}
 
 
 def clean_collector(runner, host_id="lab-a", **kwargs):
-    return Collector(runner, host_id=host_id, process_reader=lambda: dict(CLEAN_PROCESSES), **kwargs)
+    return Collector(
+        runner,
+        host_id=host_id,
+        process_reader=lambda: dict(CLEAN_PROCESSES),
+        hash_reader=lambda: dict(CLEAN_HASHES),
+        **kwargs,
+    )
 
 
 SSHD_GOOD = """permitrootlogin no
@@ -121,7 +128,7 @@ class CollectorTests(unittest.TestCase):
 
 class RuleTests(unittest.TestCase):
     def test_healthy_ubuntu_all_pass(self):
-        report = evaluate(clean_collector(runner_for(), host_id="lab-a").collect())
+        report = evaluate(clean_collector(runner_for(), host_id="lab-a").collect(), hash_reference=CLEAN_HASHES)
         self.assertEqual(report["counts"].get("fail", 0), 0, report["findings"])
         self.assertEqual(report["counts"].get("unknown", 0), 0, report["findings"])
 

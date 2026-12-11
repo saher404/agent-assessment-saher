@@ -8,6 +8,7 @@
 
 import os
 
+from baseline.hashes import hash_files
 from baseline.platforms import detect_platform
 
 SCHEMA_VERSION = 1
@@ -39,12 +40,13 @@ def _ok(result):
 
 
 class Collector:
-    def __init__(self, runner, host_id, agent_version=AGENT_VERSION, clock=None, process_reader=None):
+    def __init__(self, runner, host_id, agent_version=AGENT_VERSION, clock=None, process_reader=None, hash_reader=None):
         self.runner = runner
         self.host_id = host_id
         self.agent_version = agent_version
         self.clock = clock
         self.process_reader = process_reader or read_process_exes
+        self.hash_reader = hash_reader or hash_files
 
     def _run(self, name):
         return self.runner(COMMANDS[name])
@@ -99,6 +101,13 @@ class Collector:
         processes = self.process_reader()
         facts["processes"] = processes
         coverage["processes"] = processes["status"]
+
+        try:
+            hashes = self.hash_reader()
+            facts["file_hashes"] = {"status": "ok", "hashes": hashes}
+        except OSError:
+            facts["file_hashes"] = {"status": "missing", "hashes": {}}
+        coverage["file_hashes"] = facts["file_hashes"]["status"]
 
         return {
             "schema_version": SCHEMA_VERSION,

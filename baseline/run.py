@@ -15,6 +15,7 @@ import tempfile
 
 from baseline.collect import Collector
 from baseline.exceptions import ProfileError, load_profiles, profile_for
+from baseline.hashes import hash_files, load_reference, save_reference
 from baseline.rules import RULES, evaluate
 from baseline.runner import RunnerError, subprocess_runner
 
@@ -45,10 +46,13 @@ def main(argv=None):
     parser.add_argument("--out", default=None, help="完整证据输出（受控主机）")
     parser.add_argument("--print-summary", action="store_true")
     parser.add_argument("--profile-file", default=None, help="主机角色/例外 JSON（host_id -> profile）")
+    parser.add_argument("--hash-reference", default=None, help="关键文件参考哈希 JSON；不存在时创建")
     args = parser.parse_args(argv)
 
     try:
-        evidence = Collector(subprocess_runner, host_id=args.host_id, clock=None).collect()
+        evidence = Collector(
+            subprocess_runner, host_id=args.host_id, clock=None, hash_reader=hash_files
+        ).collect()
     except RunnerError as error:
         print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
         return EXIT_INPUT
@@ -61,7 +65,18 @@ def main(argv=None):
         except (OSError, ProfileError) as error:
             print(json.dumps({"ok": False, "error": f"profile 不可用: {error}"}, ensure_ascii=False))
             return EXIT_INPUT
-    report = evaluate(evidence, profile=profile)
+    hash_reference = None
+    if args.hash_reference:
+        try:
+            if os.path.exists(args.hash_reference):
+                hash_reference = load_reference(args.hash_reference)
+            else:
+                save_reference(args.hash_reference, evidence["facts"]["file_hashes"]["hashes"])
+                evidence["facts"]["file_hashes"]["reference_created"] = True
+        except (OSError, ValueError) as error:
+            print(json.dumps({"ok": False, "error": f"哈希参考不可用: {error}"}, ensure_ascii=False))
+            return EXIT_INPUT
+    report = evaluate(evidence, profile=profile, hash_reference=hash_reference)
     if args.out:
         atomic_write(args.out, {"evidence": evidence, "report": report})
 
@@ -77,6 +92,7 @@ def main(argv=None):
         "coverage": evidence["coverage"],
         "counts": report["counts"],
         "exceptions": report.get("exceptions"),
+        "hash_reference": args.hash_reference,
         "findings": [{"rule_id": item["rule_id"], "status": item["status"]} for item in report["findings"]],
     }
     if args.print_summary or not args.out:
