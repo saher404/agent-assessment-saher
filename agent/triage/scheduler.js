@@ -80,11 +80,4 @@ function main(payload) {
   return runTriage({ reason: "manual", payload: payload ?? {} });
 }
 
-scheduler.cron(
-  "host-triage-poll",
-  "*/15 * * * *",
-  function hostTriagePoll() {
-    return runTriage({ reason: "cron", payload: {} });
-  },
-  { timezone: "Asia/Shanghai" }
-);
+// 2026-12-12：按 docs/switchover-plan.md 停用测试性 cron；手动入口 main(payload) 保留。

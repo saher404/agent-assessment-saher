@@ -103,11 +103,4 @@ function main(payload) {
   });
 }
 
-scheduler.cron(
-  "baseline-scan",
-  "*/15 * * * *",
-  function baselineScan() {
-    return runScan({ reason: "cron", timezone: "Asia/Shanghai" });
-  },
-  { timezone: "Asia/Shanghai" }
-);
+// 2026-12-12：按 docs/switchover-plan.md 停用测试性 cron；手动入口 main(payload) 保留。
