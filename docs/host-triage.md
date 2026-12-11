@@ -105,3 +105,9 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 - 证据包新增可选 `platform_family` 字段，报告与复盘可区分取证来源。
 - Agent 处理案件前校验 `summary.host_id` 与执行主机一致；不一致直接拒绝（`forbidden`），不取数、不调模型、游标不前进，避免跨主机读取。
 - 守卫 fail-closed：摘要缺少 `host_id` 或与执行主机不一致时拒绝处理（`invalid_input`/`forbidden`），不取数、不调模型；服务端 host 过滤仍是第一道边界。
+
+## Stage 3 假设跟踪（2026-12-11）
+
+- 规划输出可选 `hypotheses`（≤5 条）：`statement`（10–300 字）、`status`（`open/supported/refuted`）、`evidence_refs`（必须是本轮证据子集，否则 `fabricated_evidence`）。
+- 调查循环按 `statement` 合并跨轮更新，最终假设随研判上下文传入模型；`trace` 记录每轮假设陈述。
+- 假设只是分析辅助，不改变规则判定、案件状态或处置建议的人工批准要求。

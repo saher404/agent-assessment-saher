@@ -4,14 +4,73 @@
   "title": "应急研判的模型补证计划",
   "type": "object",
   "additionalProperties": false,
-  "required": ["action", "reason", "evidence_refs", "missing"],
+  "required": [
+    "action",
+    "reason",
+    "evidence_refs",
+    "missing"
+  ],
   "properties": {
-    "action": { "enum": ["read_activity", "read_maintenance", "summarize", "human_review"] },
-    "reason": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "action": {
+      "enum": [
+        "read_activity",
+        "read_maintenance",
+        "summarize",
+        "human_review"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
     "evidence_refs": {
       "type": "array",
-      "items": { "type": "string", "pattern": "^ev-[A-Za-z0-9-]+(#/events/[0-9]+)?$" }
+      "items": {
+        "type": "string",
+        "pattern": "^ev-[A-Za-z0-9-]+(#/events/[0-9]+)?$"
+      }
     },
-    "missing": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 200 } }
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "hypotheses": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statement",
+          "status"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          },
+          "status": {
+            "enum": [
+              "open",
+              "supported",
+              "refuted"
+            ]
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
   }
 }

@@ -62,7 +62,7 @@ function allowedRef(ref, evidenceIds) {
   return evidenceIds.includes(ref) || evidenceIds.includes(base);
 }
 
-export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceIds }) {
+export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceIds, investigation = null }) {
   return {
     case: {
       case_id: caseDocument.case_id,
@@ -92,6 +92,7 @@ export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceI
     authorizations: evaluation.authorizations,
     signals: evaluation.signals,
     evidence_ids: evidenceIds,
+    investigation,
     known_limitations: [
       "输入为脱敏事实摘要，不含原始日志、完整 IP、命令行原文",
       "auditd 未启用或日志轮转时，会话归属与覆盖存在边界",
@@ -184,6 +185,16 @@ export async function analyzeTriage({ adapter, schema, systemPrompt, context }) 
   return { analysis, call: callRecord(result) };
 }
 
+function assertPlanHypotheses(plan, evidenceIds) {
+  for (const item of plan.hypotheses ?? []) {
+    for (const ref of item.evidence_refs ?? []) {
+      if (!allowedRef(ref, evidenceIds)) {
+        throw new ModelError("fabricated_evidence", `假设引用了未提供的证据: ${ref}`, { fabricated: [ref] });
+      }
+    }
+  }
+}
+
 export function buildTriageContext({ caseDocument, evaluation, evidenceIds, allowedActions }) {
   return {
     case: {
@@ -269,6 +280,7 @@ export async function planTriage({
 
   try {
     validateTriagePlan(plan, { allowedActions, evidenceRefs: evidenceIds });
+    assertPlanHypotheses(plan, evidenceIds);
   } catch (error) {
     throw new ModelError(error.kind ?? "invalid_output", error.message, {
       callId: result.callId,

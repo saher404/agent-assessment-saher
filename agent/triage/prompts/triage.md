@@ -105,3 +105,15 @@
 3. 每个 `evidence_refs` 是否来自 `evidence_ids`（允许 `#/events/N`）？
 4. `summarize` 的 `missing` 是否为 `[]`？其余动作的 `missing` 是否非空且具体？
 5. `reason` 是否引用了具体 gap/覆盖组、且没有下结论或编造事实？
+
+## 可选：跨轮假设跟踪
+
+如能在本轮更新对案件的假设，可附带 `hypotheses`（最多 5 条）：
+
+```json
+[{"statement":"存在未授权提权","status":"open|supported|refuted","evidence_refs":["ev-..."]}]
+```
+
+- `statement` 10–300 字，说明可被证伪的判断；`evidence_refs` 必须是本轮已提供的证据 ID；
+- 之后的轮次可更新同一陈述的 `status`；代码会按陈述合并并传入研判阶段；
+- 假设不是结论，也不改变规则判定。

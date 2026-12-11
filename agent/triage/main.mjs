@@ -193,6 +193,11 @@ export async function runCase({
         caseDocument,
         evaluation,
         evidenceIds: Object.values(packages).map((item) => item.document.package_id),
+        investigation: {
+          rounds: investigation.trace.length,
+          stop_reason: investigation.stopReason,
+          hypotheses: investigation.hypotheses,
+        },
       });
       const { analysis, call } = await analyzeTriage({
         adapter,
@@ -266,6 +271,7 @@ export async function runCase({
       investigation: {
         rounds: investigation.trace.length,
         stop_reason: investigation.stopReason,
+        hypotheses: investigation.hypotheses.length,
       },
       model_analysis: modelAnalysis ? { ok: true } : { ok: false, error_class: analysisError?.error_class ?? null },
       reports,

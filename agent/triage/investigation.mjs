@@ -29,6 +29,7 @@ export async function runInvestigation({
   let lastCall = null;
   let supplements = 0;
   let stopReason = "budget";
+  const hypotheses = new Map();
 
   while (supplements < maxRounds) {
     const round = trace.length + 1;
@@ -39,11 +40,20 @@ export async function runInvestigation({
       evaluation,
       evidenceIds: Object.values(packages).map((item) => item.document.package_id),
     });
+    for (const hypothesis of planned.plan.hypotheses ?? []) {
+      hypotheses.set(hypothesis.statement, {
+        statement: hypothesis.statement,
+        status: hypothesis.status,
+        evidence_refs: hypothesis.evidence_refs ?? [],
+        round,
+      });
+    }
     const entry = {
       round,
       action: planned.plan.action,
       reason: planned.plan.reason ?? null,
       allowed_actions: allowed,
+      hypotheses: (planned.plan.hypotheses ?? []).map((item) => item.statement),
     };
     trace.push(entry);
     lastPlan = planned.plan;
@@ -66,5 +76,13 @@ export async function runInvestigation({
     stopReason = supplements >= maxRounds ? "budget" : "continue";
   }
 
-  return { evaluation, lastPlan, lastCall, supplements, trace, stopReason };
+  return {
+    evaluation,
+    lastPlan,
+    lastCall,
+    supplements,
+    trace,
+    stopReason,
+    hypotheses: [...hypotheses.values()],
+  };
 }

@@ -153,3 +153,26 @@ test("maxRounds 非法时立即失败", async () => {
     /maxRounds/
   );
 });
+
+test("跨轮假设按陈述合并，保留最新状态", async () => {
+  const packages = { auth: { document: { package_id: "ev-auth" } } };
+  const plans = [
+    { action: "read_activity", reason: "r1", hypotheses: [{ statement: "存在未授权提权", status: "open", evidence_refs: ["ev-auth"] }] },
+    { action: "summarize", reason: "r2", hypotheses: [{ statement: "存在未授权提权", status: "refuted", evidence_refs: ["ev-auth", "ev-activity"] }] },
+  ];
+  const result = await runInvestigation({
+    maxRounds: 3,
+    packages,
+    allowedActionsFor: (current) => {
+      const allowed = ["summarize", "human_review"];
+      if (!current.activity) allowed.push("read_activity");
+      return allowed;
+    },
+    plan: async (input) => ({ plan: plans[input.round - 1], call: { call_id: `c${input.round}` } }),
+    fetchGroup: async () => ({ package: { document: { package_id: "ev-activity" } } }),
+    evaluate: () => ({ verdict: "insufficient" }),
+  });
+  assert.equal(result.hypotheses.length, 1);
+  assert.equal(result.hypotheses[0].status, "refuted");
+  assert.equal(result.trace[0].hypotheses[0], "存在未授权提权");
+});
