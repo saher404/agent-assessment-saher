@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>安全运营 Agent · 控制台</title>
+    <link rel="stylesheet" href="/assets/bff.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <h1>安全运营 Agent · 控制台</h1>
+          <p class="hint">前端只触发 agent-compose scheduler 并展示 Guest 报告；不直连 Agent、OctoBus 后端或模型。</p>
+        </div>
+        <div class="who" id="who" hidden>
+          <span id="role-label"></span>
+          <button id="logout" type="button">退出</button>
+        </div>
+      </header>
+
+      <section id="login-panel" class="card login">
+        <h2>登录</h2>
+        <form id="login-form">
+          <label>操作员令牌
+            <input id="token" type="password" autocomplete="current-password" required />
+          </label>
+          <button type="submit">登录</button>
+        </form>
+        <p id="message" class="message" role="status"></p>
+      </section>
+
+      <section id="app" hidden>
+        <div class="grid">
+          <div class="card">
+            <h2>运行概览</h2>
+            <div id="overview" class="muted">加载中…</div>
+            <div class="actions">
+              <button id="run-baseline" type="button">触发基线巡检</button>
+              <button id="run-triage" type="button">触发应急轮询</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>案件人工动作</h2>
+            <form id="case-form">
+              <label>案件 ID <input id="case-id" placeholder="IR-..." required /></label>
+              <label>Revision <input id="case-revision" type="number" min="1" value="1" /></label>
+              <label>原因 <input id="case-reason" placeholder="处置依据" required /></label>
+              <div class="actions">
+                <button type="submit" data-action="confirm">确认结案</button>
+                <button type="submit" data-action="reopen">重开</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <h2>调度运行</h2>
+            <button id="refresh-runs" type="button" class="ghost">刷新</button>
+          </div>
+          <div class="table-wrap"><table id="runs"><thead><tr><th>Run</th><th>Agent</th><th>触发</th><th>状态</th><th>开始</th><th>耗时</th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <h2>Guest 报告</h2>
+            <div class="actions">
+              <select id="report-workflow">
+                <option value="">全部</option>
+                <option value="baseline">基线</option>
+                <option value="triage">应急</option>
+              </select>
+              <button id="refresh-reports" type="button" class="ghost">刷新</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table id="reports"><thead><tr><th>报告</th><th>类型</th><th>大小</th><th>更新时间</th><th>结论</th></tr></thead><tbody></tbody></table></div>
+          <pre id="report-view" class="report-view" hidden></pre>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/assets/bff.js"></script>
+  </body>
+</html>
