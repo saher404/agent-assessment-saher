@@ -28,9 +28,13 @@
     "inventory_version": { "type": "string", "minLength": 1 },
     "policy_version": { "type": "string", "minLength": 1 },
     "collector_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-    "source": { "enum": ["docker_cli", "fixtures"] },
+    "source": { "enum": ["docker_cli", "fixtures", "host_collector"] },
     "clock_status": { "enum": ["normal", "backwards"] },
     "collection_status": { "enum": ["complete", "partial", "failed"] },
+    "host_facts": {
+      "type": "object",
+      "description": "主机基线事实（host_collector 发布）；旧资产快照不含该字段。"
+    },
     "targets": {
       "type": "array",
       "items": {

@@ -1,7 +1,7 @@
 // host-triage 调度脚本：每 15 分钟轮询已发布案件；无案件时不调模型。
 // 运行在 agent-compose scheduler runtime（无 import/require，宿主注入 scheduler）。
 
-const GUEST_IMAGE = "baseline-guest:t08";
+const GUEST_IMAGE = "baseline-guest:t09";
 
 function capabilityToken() {
   if (typeof process !== "undefined" && process.env) {
@@ -80,4 +80,7 @@ function main(payload) {
   return runTriage({ reason: "manual", payload: payload ?? {} });
 }
 
-// 2026-12-12：按 docs/switchover-plan.md 停用测试性 cron；手动入口 main(payload) 保留。
+// 2026-12-12：恢复受控定时触发（每 15 分钟轮询，无案件时空闲）；手动入口 main(payload) 保留。
+scheduler.cron("host-triage-poll", "*/15 * * * *", function () {
+  return runTriage({ reason: "cron", payload: {} });
+}, { timezone: "Asia/Shanghai" });

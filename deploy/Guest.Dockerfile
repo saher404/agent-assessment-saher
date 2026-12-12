@@ -6,6 +6,7 @@ USER root
 WORKDIR /opt/baseline
 
 COPY agent /opt/baseline/agent
+COPY baseline /opt/baseline/baseline
 COPY knowledge /opt/baseline/knowledge
 COPY schemas /opt/baseline/schemas
 COPY package.json /opt/baseline/package.json

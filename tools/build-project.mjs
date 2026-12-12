@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const composePath = path.join(root, "agent-compose.yml");
-const IMAGE = "baseline-guest:t08";
+const IMAGE = "baseline-guest:t09";
 
 const INDENT = " ".repeat(8);
 const AGENTS = [

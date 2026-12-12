@@ -2,7 +2,7 @@
 // 运行在 agent-compose 的 scheduler runtime：不提供 import/require，
 // 宿主注入全局 scheduler 对象与兼容 timer。顶层只做注册，副作用留到回调里。
 
-const GUEST_IMAGE = "baseline-guest:t08";
+const GUEST_IMAGE = "baseline-guest:t09";
 const WORKSPACE_ID = "baseline-workflow";
 
 function capabilityToken() {
@@ -37,7 +37,7 @@ function runScan(context) {
 
   const execResult = scheduler.exec({
     command: "node",
-    args: ["/opt/baseline/agent/main.mjs"],
+    args: ["/opt/baseline/agent/host-baseline/main.mjs"],
     cwd: "/opt/baseline",
     env: {
       BASELINE_RUN_CONTEXT: JSON.stringify(context),
@@ -103,4 +103,7 @@ function main(payload) {
   });
 }
 
-// 2026-12-12：按 docs/switchover-plan.md 停用测试性 cron；手动入口 main(payload) 保留。
+// 2026-12-12：恢复受控定时触发（每 6 小时，上海时区）；手动入口 main(payload) 保留。
+scheduler.cron("baseline-scan", "0 */6 * * *", function () {
+  return runScan({ reason: "cron", payload: {} });
+}, { timezone: "Asia/Shanghai" });
