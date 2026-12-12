@@ -1,87 +1,137 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>安全运营 Agent · 控制台</title>
-    <link rel="stylesheet" href="/assets/bff.css" />
-  </head>
-  <body>
-    <main class="shell">
-      <header class="topbar">
-        <div>
-          <h1>安全运营 Agent · 控制台</h1>
-          <p class="hint">前端只触发 agent-compose scheduler 并展示 Guest 报告；不直连 Agent、OctoBus 后端或模型。</p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>安全运营中心 · 控制台</title>
+  <link rel="stylesheet" href="/assets/bff.css">
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V12c0 4.4 3.5 7.5 8.5 10 5-2.5 8.5-5.6 8.5-10V5.5Z"/><path d="m8 12 2.7 2.7 5.6-6"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="pie" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10 2.5a10 10 0 1 0 11.5 11H10zM12 1v10.5h10.5A10.5 10.5 0 0 0 12 1Z"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3.4 9a9 9 0 1 1 .5 7M3 4v5h5m4-2v5l3 2"/></symbol>
+    <symbol id="files" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h6"/></symbol>
+    <symbol id="case" viewBox="0 0 24 24"><path d="M3 7h18v14H3zM8 7V3h8v4M3 12h7m4 0h7m-11-1h4v3h-4z"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 7m0-13v6h-6"/></symbol>
+    <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="1.5"/><path d="M12 17v4m-5 0h10M6 11h3l2-4 2.5 7 2-4H18"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1"/></symbol>
+    <symbol id="schedule" viewBox="0 0 24 24"><path d="M13 20H3V5h18v6M7 3v4m10-4v4M3 10h10"/><circle cx="17.5" cy="17" r="5"/><path d="M17.5 14v3l2 1"/></symbol>
+    <symbol id="radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5.5"/><path d="m12 12 7.1-7.1M2 12h2m16 0h2M12 2v2m0 16v2"/></symbol>
+    <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-2a7.5 6 0 0 1 15 0v2Z"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4"/></symbol>
+    <symbol id="fold" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18m-11-9h11m-11 4h11M6 9l-3 3 3 3"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z"/></symbol>
+  </svg>
+  <header class="topbar">
+    <h1><svg class="brand" viewBox="0 0 36 38" aria-hidden="true"><path fill="#5ccfff" d="m18 1 16 6v12L18 37 2 19V7z"/><path fill="#087de4" d="M18 1v36L2 19V7z"/><path fill="#fff" d="m8 17 7 7 14-14-4-1-10 10-4-4Z"/></svg>安全运营中心</h1>
+    <div id="who" hidden>
+      <div class="toolbar">
+        <button id="refresh-all"><svg><use href="#refresh"/></svg>手动刷新</button>
+        <label for="interval">自动刷新</label>
+        <select id="interval" aria-label="自动刷新间隔"><option value="0">不刷新</option><option value="30">每 30 秒</option><option value="60">每分钟</option><option value="300">每 5 分钟</option></select>
+      </div>
+      <div class="identity">
+        <span class="beijing"><svg><use href="#clock"/></svg>北京时间 <time id="now"></time></span>
+        <span><svg><use href="#user"/></svg><span id="role-label"></span></span>
+        <button id="logout"><svg><use href="#exit"/></svg>退出</button>
+      </div>
+    </div>
+  </header>
+  <div id="message" role="status" hidden></div>
+  <section id="login-panel" hidden>
+    <form id="login-form" class="panel">
+      <h2><svg><use href="#shield"/></svg>登录控制台</h2>
+      <label for="token">访问令牌</label>
+      <input id="token" type="password" autocomplete="current-password" placeholder="请输入访问令牌" required>
+      <button type="submit" class="primary">登录</button>
+    </form>
+  </section>
+  <div id="app" hidden>
+    <aside>
+      <button id="collapse" aria-label="收起导航" aria-expanded="true"><svg><use href="#fold"/></svg></button>
+      <nav aria-label="主导航">
+        <a href="#home" title="运营总览"><svg><use href="#grid"/></svg><span>运营总览</span></a>
+        <a href="#records" title="运行记录"><svg><use href="#history"/></svg><span>运行记录</span></a>
+        <a href="#reports-center" title="报告中心"><svg><use href="#files"/></svg><span>报告中心</span></a>
+        <a href="#cases" title="案件处置"><svg><use href="#case"/></svg><span>案件处置</span></a>
+      </nav>
+      <div id="project"></div>
+    </aside>
+    <main>
+      <section id="overview">
+        <div class="section-title"><h2><svg><use href="#pie"/></svg>运行概览</h2><span id="updated"></span></div>
+        <div class="metrics">
+          <article class="panel metric"><h3>目标主机</h3><div><b id="host-count">—</b>台<svg><use href="#monitor"/></svg></div></article>
+          <article class="panel metric"><h3>巡检与应急任务</h3><div><b id="agent-count">—</b>项<svg><use href="#list"/></svg></div></article>
+          <article class="panel metric"><h3>已启用调度</h3><div><b id="scheduler-count">—</b>项<svg><use href="#schedule"/></svg></div></article>
+          <article class="panel distribution"><h3>运行状态<span id="recent-count"></span></h3><div id="legend"></div><div id="bar"></div></article>
         </div>
-        <div class="who" id="who" hidden>
-          <span id="role-label"></span>
-          <button id="logout" type="button">退出</button>
-        </div>
-      </header>
-
-      <section id="login-panel" class="card login">
-        <h2>登录</h2>
-        <form id="login-form">
-          <label>操作员令牌
-            <input id="token" type="password" autocomplete="current-password" required />
-          </label>
-          <button type="submit">登录</button>
-        </form>
-        <p id="message" class="message" role="status"></p>
+        <section class="panel dispatch">
+          <div class="panel-title"><h3>任务调度</h3><label>目标主机 <select id="run-host" required></select></label></div>
+          <div class="tasks">
+            <article><svg><use href="#shield"/></svg><div><h4>基线巡检</h4><span id="baseline-enabled">读取调度状态中…</span></div>
+              <button id="run-baseline" class="primary" disabled><svg><use href="#play"/></svg>立即巡检</button></article>
+            <article><svg><use href="#radar"/></svg><div><h4>应急轮询</h4><span id="triage-enabled">读取调度状态中…</span></div>
+              <button id="run-triage" class="outline" disabled><svg><use href="#play"/></svg>立即轮询</button></article>
+          </div>
+        </section>
       </section>
-
-      <section id="app" hidden>
-        <div class="grid">
-          <div class="card">
-            <h2>运行概览</h2>
-            <div id="overview" class="muted">加载中…</div>
+      <section id="run-panel">
+        <div class="section-title"><h2><svg><use href="#history"/></svg>运行记录</h2><a id="all-runs" href="#records">展开记录 ›</a></div>
+        <div class="panel">
+          <div class="filters">
+            <div id="run-tabs" role="group" aria-label="任务类型">
+              <button data-agent="" aria-pressed="true">全部任务</button>
+              <button data-agent="baseline-scanner" aria-pressed="false">基线巡检</button>
+              <button data-agent="host-triage" aria-pressed="false">应急轮询</button>
+            </div>
             <div class="actions">
-              <select id="run-host" aria-label="目标主机"></select>
-              <button id="run-baseline" type="button">触发基线巡检</button>
-              <button id="run-triage" type="button">触发应急轮询</button>
+              <select id="run-status" aria-label="运行状态"><option value="">全部状态</option></select>
+              <button id="refresh-runs" class="plain"><svg><use href="#refresh"/></svg>刷新</button>
             </div>
           </div>
-          <div class="card">
-            <h2>案件人工动作</h2>
-            <form id="case-form">
-              <label>目标主机 <select id="case-host"></select></label>
-              <label>案件 ID <input id="case-id" placeholder="IR-..." required /></label>
-              <label>Revision <input id="case-revision" type="number" min="1" value="1" /></label>
-              <label>原因 <input id="case-reason" placeholder="处置依据" required /></label>
-              <div class="actions">
-                <button type="submit" data-action="confirm">确认结案</button>
-                <button type="submit" data-action="reopen">重开</button>
-              </div>
-            </form>
-          </div>
+          <div class="table-wrap"><table id="runs"><thead><tr><th>运行编号</th><th>任务名称</th><th>触发方式</th><th>运行状态</th><th>开始时间（北京时间）</th><th>耗时</th><th>报告</th></tr></thead><tbody></tbody></table></div>
+          <div class="page" id="run-pages"></div>
         </div>
-
-        <div class="card">
-          <div class="row">
-            <h2>调度运行</h2>
-            <button id="refresh-runs" type="button" class="ghost">刷新</button>
-          </div>
-          <div class="table-wrap"><table id="runs"><thead><tr><th>Run</th><th>Agent</th><th>触发</th><th>状态</th><th>开始</th><th>耗时</th></tr></thead><tbody></tbody></table></div>
-        </div>
-
-        <div class="card">
-          <div class="row">
-            <h2>Guest 报告</h2>
+      </section>
+      <section id="report-panel" hidden>
+        <div class="section-title"><h2><svg><use href="#files"/></svg>报告中心</h2></div>
+        <div class="panel">
+          <form id="report-search" class="filters">
             <div class="actions">
-              <input id="report-q" placeholder="搜索报告/结论" class="search" />
-              <select id="report-workflow">
-                <option value="">全部</option>
-                <option value="baseline">基线</option>
-                <option value="triage">应急</option>
-              </select>
-              <button id="refresh-reports" type="button" class="ghost">刷新</button>
+              <select id="report-workflow" aria-label="报告类型"><option value="">全部类型</option><option value="baseline">基线巡检</option><option value="triage">应急排查</option></select>
+              <input type="search" id="report-q" aria-label="搜索报告" placeholder="运行编号、主机、报告或结论">
+              <button class="primary" type="submit">查询</button>
             </div>
-          </div>
-          <div class="table-wrap"><table id="reports"><thead><tr><th>报告</th><th>主机</th><th>类型</th><th>大小</th><th>更新时间</th><th>结论</th></tr></thead><tbody></tbody></table></div>
-          <pre id="report-view" class="report-view" hidden></pre>
+            <button id="refresh-reports" class="plain" type="button"><svg><use href="#refresh"/></svg>刷新</button>
+          </form>
+          <div class="table-wrap"><table id="reports"><thead><tr><th>报告名称</th><th>目标主机</th><th>运行编号</th><th>大小</th><th>更新时间（北京时间）</th><th>研判结论</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+          <div class="page" id="report-pages"></div>
+        </div>
+      </section>
+      <section id="case-panel" hidden>
+        <div class="section-title"><h2><svg><use href="#case"/></svg>案件处置</h2></div>
+        <div class="panel">
+          <div class="panel-title"><h3>人工处置</h3><a href="#reports-center">查看应急报告 ›</a></div>
+          <form id="case-form">
+            <p>请核对最新应急报告中的主机、案件编号和修订版本，再提交处置意见。</p>
+            <label>目标主机<select id="case-host" required></select></label>
+            <label>案件编号<input id="case-id" placeholder="IR-…" required></label>
+            <label>修订版本<input id="case-revision" type="number" min="1" step="1" value="1" required></label>
+            <label>处置原因<textarea id="case-reason" placeholder="填写结案依据或重开原因" minlength="2" rows="4" required></textarea></label>
+            <div class="actions"><button type="submit" class="primary" data-action="confirm" disabled>确认结案</button><button type="submit" class="outline" data-action="reopen" disabled>重开案件</button></div>
+          </form>
         </div>
       </section>
     </main>
-    <script type="module" src="/assets/bff.js"></script>
-  </body>
+  </div>
+  <dialog id="reader" aria-labelledby="report-title">
+    <header class="panel-title"><h3 id="report-title">报告详情</h3><div class="actions"><a id="download">下载原文</a><button class="plain" id="close-report">关闭</button></div></header>
+    <article id="report-view" hidden></article>
+  </dialog>
+  <script type="module" src="/assets/bff.js"></script>
+</body>
 </html>

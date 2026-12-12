@@ -123,10 +123,13 @@ export function createSchedulerClient({ runner, ...options } = {}) {
     async project() {
       return call(["inspect", "project"]);
     },
-    async runs(limit = 20) {
-      const data = await call(["scheduler", "runs"]);
+    async runs(limit = 20, agent) {
+      const args = ["scheduler", "runs"];
+      if (agent === "baseline-scanner") args.push("--agent", agent);
+      const count = Math.max(1, Math.min(Math.trunc(limit) || 1, agent === "baseline-scanner" ? 200 : 100));
+      const data = await call([...args, "--limit", String(count)]);
       const runs = Array.isArray(data?.runs) ? data.runs : [];
-      return { project: data?.project ?? null, runs: runs.slice(0, Math.max(1, Math.min(limit, 100))) };
+      return { project: data?.project ?? null, runs: runs.slice(0, count) };
     },
     async run(agent, payload = {}, { detach = false } = {}) {
       if (typeof agent !== "string" || !/^[a-z0-9-]{1,64}$/.test(agent)) {

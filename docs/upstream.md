@@ -1,5 +1,7 @@
 # 上游 Git 仓库核对记录与集成决策
 
+> **当前集成**　下方保留 2026-12-08 的接口调研。现行[基线调度](../agent/scheduler.js)每 6 小时调用 `agent/host-baseline/main.mjs`，[应急调度](../agent/triage/scheduler.js)每 15 分钟调用 `agent/triage/main.mjs`。实例与方法授权见 [OctoBus 审计](evidence/octobus-authorization-audit.md)。
+
 2026-12-08 读取两个公开仓库，使用 `git ls-remote` 取得 main 提交，浅克隆后用 `git rev-parse HEAD` 核对，再读取下列文件。这些提交固定了编写计划时查看的接口。服务器上的可用镜像、架构和实际 CLI 由 T00 另行核验。
 
 | 上游 | 核对的提交 | 本项目采用的部分 |

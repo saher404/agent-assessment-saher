@@ -1,15 +1,17 @@
-# 当前开发交接（2026-12-12 17:20 +08）
+# 当前开发交接（2026-12-12，北京时间）
 
 > **下一个接手者先读本文，再读 `AGENTS.md`、`README.md`、`docs/progress.md`。**
 > 可直接复制 [handoff-prompt.md](handoff-prompt.md) 作为新会话的第一条消息。
 > 本文替代 `docs/development-status.md` 与 `docs/handoff-expansion.md` 的旧状态；旧文保留仅作历史。
-> 当前本地 HEAD：`43643c6`（GitHub 连通性不稳定，远端可能落后，先 `git status` / `git log origin/main -2` 核对）。
+> 此轮本地与杭州机以 `a097ac0` 为基线。X19–X21 包含工作树修改和新增文件，接手时同时核对 `git status`、`git log --oneline -8` 和未跟踪文件，保留已有改动。
 
 ## 1. 一句话状态
 
-最终产品已按考核要求收敛为 **前端 BFF → agent-compose scheduler → Guest → OctoBus**：
+最终产品已按考核要求收敛为 **浏览器 → 前端 BFF → agent-compose scheduler → Guest → OctoBus**：
 两台真实主机（lab-a、北京 CentOS 7.9）的基线/应急可触发、经 OctoBus 取数、
 由 Guest 模型做深度分析并出报告；旧直连 mTLS 控制面已停用并归档。
+
+**本轮变化**　[X19 中文控制台](evidence/bff-console-zh.md)与 [X20 基线运行关联](evidence/bff-run-reports.md) 已上线。报告中心可按运行编号核对主机、研判来源和摘要。当前线上仍使用模型定性评级与规则兜底。[X21 百分制评分](baseline-risk-scoring.md)仅完成[历史试算](evidence/baseline-risk-scoring.md)，没有回填报告。
 
 ## 2. 运行中的组件
 
@@ -37,18 +39,10 @@
 ## 3. 架构与数据流
 
 ```text
-浏览器
-  └─ BFF（46443，登录/CSRF/RBAC）
-       ├─ Docker Engine API → agent-compose scheduler（run/trigger）
-       └─ 只读报告目录 deploy/data/**
-              │
-              ▼
-      agent-compose daemon（项目 baseline-agent）
-       ├─ baseline-scanner（Guest）── OctoBus baseline-evidence → 15 条规则 → Guest 模型 → 报告
-       └─ host-triage（Guest）────── OctoBus host-evidence → 规则/调查 → Guest 模型 → 报告
-                                          ▲
-                    杭州→北京受控 SSH（forced command，只读 tar 导出）
-                     └─ /var/lib/{baseline-collector,host-triage}
+浏览器 → BFF（HTTPS 46443）→ agent-compose scheduler（项目 baseline-agent）
+                              ├─ 基线 Guest → OctoBus 基线证据 → 规则与模型分析
+                              └─ 应急 Guest → OctoBus 案件证据 → 调查与按需研判
+Guest 报告 → 持久卷 → BFF 只读展示 → 浏览器
 ```
 
 - BFF **不直连 Agent/OctoBus/模型**；模型调用只发生在 Guest。
@@ -89,6 +83,8 @@
 | Guest 模型深度分析（P0/P1/P2、整改阶段、残余风险、兜底） | 同上；lab-a response `ddae37d9…`，bj action 6 条 |
 | 真实应急案件（含调查循环与模型） | `IR-20261212-BJ1/BJ2`、`docs/evidence/*` |
 | BFF 登录、触发、报告筛选/下载、案件 confirm/reopen | [stage8-bff-cutover.md](evidence/stage8-bff-cutover.md)、[stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md) |
+| 中文控制台、北京时间、运行筛选与分页、报告表格及折叠明细 | [X19 发布记录](evidence/bff-console-zh.md) |
+| 基线运行直达报告、按编号搜索、主机与研判摘要 | [X20 关联与验证范围](evidence/bff-run-reports.md) |
 | 杭州→北京 SSH 证据通道 | [bj-ssh-channel.md](evidence/bj-ssh-channel.md) |
 | 旧直连控制面/Python Agent 归档 | `archive/legacy-control-plane/README.md`、tag `legacy-control-plane-retired-20261212` |
 | 告警降噪（Stage 4） | **暂停**；用户无人工真值；代码/构造样本保留 |
@@ -103,6 +99,7 @@ docker exec -w /data/work agent-compose agent-compose ls
 docker exec -w /data/work agent-compose agent-compose scheduler ls --json
 docker exec octobus octobus status
 
+# 以下操作会运行真实任务或发布证据，只读接手时跳过。
 # 触发基线（host_id 可选 lab-a / bj-centos79）
 docker exec -w /data/work agent-compose agent-compose scheduler run baseline-scanner --json \
   --payload '{"host_id":"bj-centos79"}'
@@ -126,23 +123,26 @@ BFF 重新部署命令见 [deploy-bff.md](deploy-bff.md)（镜像 `baseline-gues
 
 ## 8. 测试与验证
 
+在仓库根目录、具备 Node 与 Python 的隔离环境中执行。杭州宿主机可使用现有 `baseline-guest:t09` 临时容器，见[隔离回归记录](evidence/docs-sync-20261212.md)。
+
 ```bash
-npm test                                  # Node 225/225（最后全量 2026-12-12）
-python -m unittest discover -s tests      # Python 178（3 项环境跳过）
-node tools/check-doc-links.mjs            # 文档链接
-node tools/build-project.mjs --check      # agent-compose.yml 与调度源码一致
+npm test
+python3 -m unittest discover -s tests
+node tools/build-project.mjs --check
+node tools/check-doc-links.mjs
 ```
 
-浏览器验收：`tools/bff-browser-check.mjs`（headless Edge，登录/触发/筛选/下载/查看报告，
-截图在 `docs/evidence/ui/bff-*.png`）。人工点选仍建议交接后复核一次。
+杭州 Linux 隔离环境通过 Node 236/236、Python 178/178（0 跳过）。文档数量与链接检查结果见[最新进度](progress.md)。
+
+线上静态资源、匿名访问保护和容器内真实报告关联已核验。Edge 已用固定样本测试新版登录后交互。真实操作员可在受信任客户端用已有运行复核，无需新建任务。`tools/bff-browser-check.mjs` 会发起真实任务，不用于只读接手。
 
 ## 9. 已知缺口与风险
 
-1. **BFF 报告仍是原始 Markdown `<pre>`**，表格/折叠/复制体验一般；需要前端渲染。
+1. **新版控制台仍待真实操作员复核**。界面筛选最近 20 次运行，报告中心查询最近 200 次基线运行来绑定编号。无法可靠匹配时显示「未关联」，可按报告编号查找。
 2. **BFF 挂载 docker.sock**，属管理员组件；生产应改为受限 daemon API/本地代理。
-3. **Ubuntu 目标机未接**；两台真机为 Ubuntu 控制机 + CentOS 目标机。
+3. **独立 Ubuntu 目标机未接**；两台真机为 Ubuntu 控制机 + CentOS 目标机。
 4. **FILE-002 仍 unknown**（未生成关键文件哈希参考基线），两台主机都如此。
-5. **模型成本**：基线每次约 20 秒、数千 tokens；两台主机 cron 6h 跑，需关注额度。
+5. **模型成本**：基线每次约 20 秒、数千 tokens；基线调度周期为 6 小时，需关注额度。
 6. **OctoBus token 长期静态**，无轮换/到期；审计导出未做。
 7. **SSH 通道依赖杭州 EIP** 与专用 key；EIP 变更/密钥轮换需同步 `from=`。
 8. **监控/备份/日志轮转/证书续期**未做；BFF 容器日志无上限。
@@ -153,8 +153,9 @@ node tools/build-project.mjs --check      # agent-compose.yml 与调度源码一
 
 | 优先级 | 任务 | 验收 |
 |---|---|---|
-| P0 | 接入一台 Ubuntu 目标机（service allowedHosts/新 triage instance、SSH 或发布器、双规则报告） | Ubuntu 基线 + 应急报告均成功，OctoBus 审计可见 |
-| P0 | BFF 报告 HTML 渲染（表格/逐条卡片/下载保留） | 浏览器点选可读，表格不散 |
+| P0 | 接入一台独立 Ubuntu 目标机（service allowedHosts/新 triage instance、SSH 或发布器、双规则报告） | Ubuntu 基线 + 应急报告均成功，OctoBus 审计可见 |
+| P0 | 操作员复核已上线的 X19–X20 | 从已关联运行和按编号搜索打开同一报告，核对主机、结论、北京时间、明细与下载 |
+| 待排期 | X21 风险评分接入与校准 | 同一快照的模型正常、异常和规则兜底路径所得分数与等级一致，缺证明确标记 |
 | P1 | 基线 FILE-002 参考哈希生成与复测流程 | unknown→pass/fail，有证据 |
 | P1 | OctoBus token 轮换/到期与审计导出 | 新 token 生效，旧 token 失效，可导出日志 |
 | P1 | 备份/日志轮转/证书续期 + SSH/模型告警 | timer 成功、日志有上限、失败有通知 |
@@ -167,7 +168,7 @@ node tools/build-project.mjs --check      # agent-compose.yml 与调度源码一
 - 不要停 `agent-compose` / `octobus` / `agent-bff`；不要删除 `deploy/data` 旧报告与 Guest 状态库。
 - 不要轮换 token/证书/SSH key，不要改安全组，除非用户明确批准。
 - 不要把真实日志、私钥、token、模型密钥写入仓库或提交。
-- 修改 Guest 代码后：`node tools/build-project.mjs` → `docker build -t baseline-guest:t09` →
+- 修改 Guest 代码后：`node tools/build-project.mjs` → `docker build -f deploy/Guest.Dockerfile -t baseline-guest:t09 .` →
   `agent-compose up` → 触发一次真实任务验证。
 - 每次交付同步更新 `docs/progress.md`、相关 evidence 与验收项，并跑全量测试。
 - 旧直连控制面代码仅作参考；不要重新把 BFF 接到 mTLS Agent 或服务器直连模型。
@@ -186,4 +187,5 @@ node tools/build-project.mjs --check      # agent-compose.yml 与调度源码一
 | `deploy/bj-evidence-pull.sh`、`bj-publish-case.sh` | 杭州拉取/发布案件 |
 | `server/bff-*`、`server/scheduler-client.mjs`、`server/report-store.mjs` | BFF 与调度/报告读取 |
 | `archive/legacy-control-plane/` | 旧链路归档与回退说明 |
-| `docs/evidence/` | 全部真机证据与截图 |
+| `server/web/bff.*`、`tests/bff.test.mjs` | 中文界面与 BFF 回归测试 |
+| `docs/evidence/` | 发布记录、脱敏证据与标明来源的示例截图 |

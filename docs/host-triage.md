@@ -1,13 +1,15 @@
 # 主机应急排查 · 工作流与证据契约
 
-**业务入口**　值班人员收到“某台主机的 SSH 登录是否导致未经批准的管理操作”这一线索，登记主机、观察时间窗和线索来源。Agent 还原登录、会话及特权操作的时间线，检查当时有效的运维授权，判断是否存在可证明的失陷，并给出值班人员可执行的处置或补证建议。首版覆盖自有 Ubuntu 主机上的这一条排查路径。
+**当前部署（2026-12-12）**　BFF 经 `agent-compose scheduler` 触发 Guest 轮询，或提交人工确认与重开。案件由采集端发布，Guest 经 OctoBus 只读获取证据，按需调用模型并将案件状态写入独立 SQLite。报告中心展示案件结论。真实验证范围见[迁移与验收](evidence/stage9-migration-and-acceptance.md)。
+
+**业务入口**　值班人员收到“某台主机的 SSH 登录是否导致未经批准的管理操作”这一线索，登记主机、观察时间窗和线索来源。Agent 还原登录、会话及特权操作的时间线，检查当时有效的运维授权，判断是否存在可证明的失陷，并给出值班人员可执行的处置或补证建议。当前已配置 `lab-a` 和 `bj-centos79` 两台主机。
 
 **与基线模块的关系**　同一个安全运营项目下保留 `baseline-scanner`，新增 `host-triage` 执行角色。两者复用 daemon、Guest 镜像基础、已打通的模型通道和运行 ID 规范，分别绑定自己的网关凭据、证据目录和状态卷。基线发现可作为人工开案时的线索引用，端口违规本身不足以判定主机失陷。
 
 ## 案件如何进入、执行和结束
 
-1. 值班人员通过拟建的 `collector/triage_case.py` 在开发机登记授权案件。输入为白名单 host ID、UTC 起止时间和线索类型，生成不可变 case ID。宿主采集器由该入口触发，只读取指定时间窗内允许的记录。相同案件补入新材料时发布递增 revision，保留旧版本及其摘要。
-2. `host-triage` 使用文件型源码生成内联调度脚本，沿用 T01 已验证的生成方式。通过 cron 轮询已发布案件，或由演示者手动触发同一处理流程。空队列返回空闲状态；取数失败记录错误并保留游标。
+1. 值班人员通过 `collector/triage_case.py` 登记授权案件。输入为白名单 host ID、UTC 起止时间和线索类型，生成不可变 case ID。宿主采集器由该入口触发，只读取指定时间窗内允许的记录。相同案件补入新材料时发布递增 revision，保留旧版本及其摘要。
+2. `host-triage` 使用文件型源码生成内联调度脚本，沿用 T01 已验证的生成方式。每 15 分钟轮询已发布案件，或由演示者手动触发同一处理流程。空队列返回空闲状态；取数失败记录错误并保留游标。
 3. 代码校验清单、范围、摘要和证据覆盖度，按时序重建可归属的事件。模型从允许动作中选取最有价值的下一组材料，说明要解决的疑点；取证完成后，模型再基于已落库事实输出结构化研判（归属、假设、影响、建议、建议结论），代码校验后写入独立章节。每案每版最多追加两次网关取证；缺失的必要证据列为待人工确认。
 4. 生成 JSON 与 Markdown 案件报告，写入独立的 SQLite 状态。报告列出结论、依据、反证、无法回答的问题、处置建议、负责角色及下一次复核条件。可建议值班人员核对操作、保全日志、升级事件或评估隔离；本模块的自动权限止于只读取证和报告。
 
@@ -21,14 +23,14 @@
 
 宿主侧使用受限采集器读取指定源。若部署未启用 audit 或日志已轮转，记录缺失原因及可见时间窗。合并 journald、syslog 的重复转发前保留来源和记录 ID；转发的同一事件只计一次。跨来源关联使用有来源依据的会话映射；可用时组合主机、boot ID 和 audit session。字段是否存在必须以实际镜像验证。发布给 Guest 的证据限结构化白名单，去除密钥、命令原文、环境变量、完整 IP 和无关账户数据。独立人工标签和演练答案仅供评估。[systemd Journal 字段定义](https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html)
 
-| 拟建接口 | 请求 | 响应与约束 |
+| 接口 | 请求 | 响应与约束 |
 |---|---|---|
-| `triage.v1.CaseService/ListCases` | 已授权的 `hostId`、`afterCursor`、有上限的 `limit` | 按发布序号升序返回 case ID、revision、发布序号、线索及可用证据组摘要、后续游标。修订及空页可区分；游标可恢复 |
-| `triage.v1.CaseService/GetCaseEvidence` | `hostId, caseId, revision, group`；group 仅限上表三值 | 返回规范化证据包 ID、显式覆盖状态、来源窗口、事件清单与 SHA-256；校验固定版本、归属和大小。拒绝任意命令、路径及未授权主机选择 |
+| `triage.v1.TriageService/ListCases` | 已授权的 `hostId`、`cursor`、`limit`，可按 `prefix` 或 `since` 筛选 | 返回案件摘要列表、后续游标与总数。摘要包括案件编号、主机、修订、时间窗、线索类型与发布序号 |
+| `triage.v1.TriageService/GetCaseEvidence` | `hostId, caseId, revision, group`，证据组仅限上表三值 | 返回证据编号、证据包、SHA-256、修订、证据组和事件数 |
 
-注册独立 service `host-evidence`、instance `lab-host-evidence`、capset `host-triage-reader`，只显式公开上表两个 unary 方法。使用同一私网 Connect RPC。基线 capset 继续只公开其原有两个方法；两个执行角色各自仅获所属 token。跨 capset 拒绝用真实 Guest 验证，并核对网关 access.log。
+[接口定义](../services/host-evidence/proto/triage.proto)由 `host-evidence` 提供。`triage-reader` 绑定 `lab-triage` 和 `bj-triage`，只授权上述两个方法。基线使用独立的 `baseline-reader`。见 [OctoBus 授权审计](evidence/octobus-authorization-audit.md)。
 
-案件资料独立于 T02。拟建 `schemas/triage-case.schema.json`、`schemas/triage-evidence.schema.json`、`schemas/triage-report.schema.json`；其版本为 `triage_schema_version: 1`。最小事件字段为 `event_id, host_id, observed_at, source, event_type, result, account_ref, session_ref, evidence_id`，允许未知字段值显式为空；记录来源覆盖和时钟可信度。每条事实引用不可变证据包的 ID、摘要及 JSON Pointer。查询成功且已完整观察到零条、查询窗口缺失、来源不可用分别编码。
+案件资料独立于 T02。使用 `schemas/triage-case.schema.json`、`schemas/triage-evidence.schema.json`、`schemas/triage-report.schema.json`；其版本为 `triage_schema_version: 1`。最小事件字段为 `event_id, host_id, observed_at, source, event_type, result, account_ref, session_ref, evidence_id`，允许未知字段值显式为空；记录来源覆盖和时钟可信度。每条事实引用不可变证据包的 ID、摘要及 JSON Pointer。查询成功且已完整观察到零条、查询窗口缺失、来源不可用分别编码。
 
 ## 判据、模型与人工取舍
 
@@ -55,6 +57,8 @@
 | H06 | 处理失败重试、重复页、旧版晚到、人工关闭后收到新材料 | 案件不重复创建，游标不跳过失败案件；新旧结论及重开依据均可查 |
 
 H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 使用可标记的安全演练或脱敏回放，不把演练写成真实失陷；其余用例分别注明实测或构造。以整案为单位预标注并留出，输入中剔除预期 verdict；保留当时确实存在的运维事实。用固定样本比较完整规则、移除强会话关联、移除独立授权核实三组输出，记录误判失陷、漏升级、转人工和引用完整率的绝对数及分母。真实模型运行另存一例，展示其选择取证组、网关调用和重判过程。
+
+> 下面按日期保留各阶段的测试与部署状态。后续上线情况以[当前交接](handoff-current.md)为准。
 
 ## Stage 0 人工操作修订校验（2026-12-11）
 

@@ -1,230 +1,588 @@
-const $ = (id) => document.getElementById(id);
+// The API, report downloads and identifiers keep their original wire values.
+const labels = new Map(Object.entries({
+  operator: "操作员", viewer: "只读用户", admin: "管理员", auditor: "审计员",
+  "baseline-scanner": "基线巡检", "host-triage": "应急轮询", "baseline-agent": "安全运营",
+  baseline: "基线巡检", triage: "应急排查", manual: "手动触发", cron: "定时触发",
+  scheduled: "定时触发", trigger: "事件触发", webhook: "外部触发", api: "接口触发",
+  succeeded: "成功", success: "成功", successful: "成功", failed: "失败", failure: "失败",
+  error: "异常", timed_out: "超时", timeout: "超时", running: "运行中", started: "已启动",
+  pending: "待执行", queued: "排队中", waiting: "等待中", cancelled: "已取消", canceled: "已取消",
+  skipped: "已跳过", completed: "已完成", done: "已完成", idle: "空闲", aborted: "已中止",
+  enabled: "已启用", disabled: "已停用", confirm: "确认结案", reopen: "重开案件",
+  explained: "已解释", suspected: "疑似异常", suspicious: "可疑", confirmed: "已证实",
+  insufficient: "证据不足", open: "待处置", closed: "已结案", reopened: "已重开",
+  pass: "通过", fail: "未通过", unknown: "未知", not_applicable: "不适用", "n/a": "不适用",
+  excepted: "已豁免", ok: "正常", normal: "正常", missing: "缺失", available: "可用",
+  unavailable: "不可用", partial: "部分覆盖", complete: "完整", rotated: "日志已轮转",
+  critical: "严重", high: "高", medium: "中", low: "低", info: "提示", none: "无",
+  fallback: "规则兜底", accepted: "已接受", rejected: "已拒绝", stale: "已过期",
+  awaiting_review: "待复核", satisfied: "满足", not_satisfied: "不满足", trusted: "可信", skewed: "存在偏差",
+  auth: "身份验证", activity: "操作记录", journal: "系统日志", auth_log: "认证日志", ssh_login: "SSH 登录",
+  session_open: "会话开始", session_close: "会话结束", privilege_action: "特权操作", maintenance_authorization: "维护授权",
+  "host-baseline": "主机基线", sessions: "登录会话", processes: "进程", accounts: "账户", network: "网络", persistence: "持久化",
+  authorization: "授权记录", authentication: "身份验证", maintenance: "维护授权", files: "文件",
+}));
+const label = (value) => labels.get(String(value).toLowerCase()) ?? (value || "—");
+const tones = {
+  good: ["succeeded", "success", "successful", "completed", "ok", "pass", "explained", "normal", "closed"],
+  bad: ["failed", "failure", "error", "timeout", "timed_out", "fail", "confirmed", "critical"],
+  active: ["running", "started", "pending", "queued", "waiting", "open", "reopened"],
+  warn: ["insufficient", "suspected", "suspicious", "partial", "unknown", "high"],
+};
+function tone(value) {
+  return Object.keys(tones).find(key => tones[key].includes(String(value).toLowerCase())) ?? "neutral";
+}
+
+const clock = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+export function beijingTime(value) {
+  if (value == null || value === "") return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return clock.format(date).replaceAll("/", "-");
+}
+
+function triggerText(source) {
+  const value = String(source ?? "").trim();
+  if (!/^cron\b/i.test(value)) return label(value);
+  const cron = value.replace(/^cron[:\s]*/i, "").split("@")[0].trim().replace(/\s+/g, " ");
+  if (cron === "*/15 * * * *") return "定时触发（每 15 分钟）";
+  if (cron === "0 */6 * * *") return "定时触发（每 6 小时）";
+  return "定时触发";
+}
+function duration(value) {
+  if (value == null || !Number.isFinite(Number(value)) || value < 0) return "—";
+  if (value < 1000) return `${value} 毫秒`;
+  return `${Number((value / 1000).toFixed(2))} 秒`;
+}
+export function runDisplay(run) {
+  return [run.run_short_id ?? run.short_id ?? run.id ?? "—", label(run.agent_name),
+    triggerText(run.trigger_source || run.trigger_kind), label(run.status),
+    beijingTime(run.started_at), duration(run.duration_ms)];
+}
+
+const timestamp = /\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b/g;
+function localTimes(text) {
+  return text.replace(timestamp, value => {
+    const local = beijingTime(value);
+    return local === "—" ? value : local;
+  });
+}
+export function reportText(text) {
+  return localTimes(text).replace(/(?<![\w./@-])(?:n\/a|[a-z][a-z_]*(?:-[a-z]+)*)(?![\w./@-])/g,
+    word => labels.get(word) ?? word);
+}
+export function splitRow(line) {
+  return line.trim().slice(1, -1).split(/(?<!\\)\|/).map(s => s.trim().replaceAll("\\|", "|"));
+}
+
+const $ = id => document.getElementById(id);
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function badge(status) {
+  return element("span", label(status), `badge ${tone(status)}`);
+}
+function row(values) {
+  const tr = element("tr");
+  for (const value of values) {
+    const cell = element("td");
+    cell.append(value);
+    tr.append(cell);
+  }
+  return tr;
+}
+
+// Render only the subset produced by Guest. Neither HTML nor links in reports are executed.
+function inline(parent, text) {
+  for (const part of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g)) {
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      const value = part.slice(1, -1);
+      parent.append(element("code", labels.get(value) ?? localTimes(value)));
+    } else if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      parent.append(element("strong", reportText(part.slice(2, -2))));
+    } else parent.append(reportText(part));
+  }
+  return parent;
+}
+function reportTable(lines, index, parent) {
+  const wrap = element("div", null, "table-wrap");
+  const table = element("table");
+  const header = table.createTHead().insertRow();
+  const columns = splitRow(lines[index]);
+  for (const text of columns) header.append(inline(element("th"), text));
+  const body = table.createTBody();
+  index += 2;
+  while (index < lines.length && /^\|.*\|$/.test(lines[index])) {
+    const tr = body.insertRow();
+    splitRow(lines[index++]).forEach((text, i) => {
+      const cell = tr.insertCell();
+      if (["结论", "状态", "覆盖"].includes(columns[i]) && labels.has(text)) cell.append(badge(text));
+      else inline(cell, text);
+    });
+  }
+  wrap.append(table);
+  parent.append(wrap);
+  return index;
+}
+function reportFileId(report) {
+  const base = report.name.replace(/\.(md|json)$/, "");
+  return base.replace(/^host-baseline-\d{17}-/, "").replace(/^tr-(?=IR-)/, "");
+}
+export function reportName(report) {
+  return `${label(report.workflow)}报告 · ${report.run_short_id ?? reportFileId(report)}`;
+}
+
+const reportKeys = new Map(Object.entries({
+  workflow: "工作流", report_id: "报告编号", host_id: "主机", app_run_id: "工作流内部编号", case_id: "案件编号",
+  revision: "修订版本", rules_version: "规则版本", policy_version: "策略版本", schema_version: "格式版本",
+  triage_schema_version: "应急报告版本", snapshot_id: "快照编号", snapshot_sha256: "快照 SHA-256",
+  generated_at: "生成时间", captured_at: "采集时间", observed_at: "观测时间", started_at: "开始时间",
+  finished_at: "完成时间", updated_at: "更新时间", duration_ms: "耗时（毫秒）", verdict: "结论",
+  status: "状态", severity: "严重性", case_status: "案件状态", summary: "摘要", rule_id: "规则编号",
+  checks: "判定依据", findings: "检查结果", counts: "统计", observed: "实际观测", expected: "期望",
+  risk: "风险", remediation: "修复建议", validation: "验证方式", evidence: "证据", detail: "详情",
+  title: "标题", coverage: "覆盖情况", exceptions: "例外", timeline: "时间线", reason: "原因",
+  source: "来源", event_type: "事件类型", result: "结果", group: "证据组", clock: "时钟",
+  evidence_refs: "证据引用", evidence_packages: "证据包", model_analysis: "模型分析", model_call: "模型调用",
+  analysis_error: "分析异常", rpc_calls: "网关调用", model: "模型", method: "方法", outcome: "执行结果",
+  call_id: "调用编号", response_id: "响应编号", priority: "优先级", overall_risk: "总体风险", confidence: "置信度",
+  gaps: "证据缺口", next_actions: "后续动作", impact_scope: "影响范围", counter_evidence: "反证",
+  required_confirmations: "待确认事项", next_steps: "下一步", residual_risks: "残余风险", priority_actions: "优先处置",
+}));
+const enumFields = new Set(["workflow", "status", "case_status", "verdict", "outcome", "severity", "coverage",
+  "clock", "source", "result", "event_type", "group", "overall_risk", "confidence", "proposed_verdict"]);
+export function reportJson(source) {
+  // Match complete quoted strings, never keys inside escaped text. Keep numeric evidence verbatim.
+  const token = /"([a-z_0-9]+)"(\s*:\s*)(?:"([a-z_\-]+)")?|"(?:\\.|[^"\\])*"/g;
+  return localTimes(source).replace(token, (original, key, separator, value) => {
+    if (!key) return original;
+    const field = reportKeys.get(key) ?? labels.get(key) ?? key;
+    const text = value && enumFields.has(key) ? label(value) : value;
+    return `"${field}"${separator}${value ? JSON.stringify(text) : ""}`;
+  });
+}
+function renderReport(parent, source, name) {
+  parent.replaceChildren();
+  if (name.endsWith(".json") || source.length > 250000) {
+    parent.append(element("pre", name.endsWith(".json") ? reportJson(source) : reportText(source)));
+    return;
+  }
+  const lines = source.split(/\r?\n/).map(line => line.trim());
+  let section = parent;
+  let rules = false;
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i++];
+    if (!line) continue;
+    if (line.startsWith("|") && /^\|(?:\s*:?-+:?\s*\|)+$/.test(lines[i] ?? "")) {
+      i = reportTable(lines, i - 1, section);
+      continue;
+    }
+    const heading = /^(#{1,3}) (.+)$/.exec(line);
+    if (heading) {
+      const level = heading[1].length;
+      section = parent;
+      if (level < 3) rules = heading[2] === "逐条巡检明细";
+      if (rules && level === 3) {
+        section = element("details");
+        section.append(inline(element("summary"), heading[2]));
+        parent.append(section);
+      } else parent.append(inline(element(`h${level + 1}`), heading[2]));
+    } else if (line.startsWith("- ")) {
+      if (section.lastElementChild?.tagName !== "UL") section.append(element("ul"));
+      section.lastElementChild.append(inline(element("li"), line.slice(2)));
+    } else if (line.startsWith("> ")) section.append(inline(element("blockquote"), line.slice(2)));
+    else section.append(inline(element("p"), line));
+  }
+}
+
 let csrf = "";
 let role = "";
-
-function message(text, isError = true) {
-  const el = $("message");
-  el.textContent = text || "";
-  el.style.color = isError ? "#a33a3a" : "#1c6b3a";
+let runs = [];
+let agentFilter = "";
+let busy = false;
+let generation = 0;
+let refreshTimer, noticeTimer;
+const pages = { runs: 1, reports: 1 };
+const requests = new Map();
+function message(text, error = false) {
+  clearTimeout(noticeTimer);
+  const box = $("message");
+  box.textContent = text;
+  box.hidden = !text;
+  box.classList.toggle("error", error);
+  if (text) noticeTimer = setTimeout(() => { box.hidden = true; }, error ? 8500 : 5000);
 }
 
 async function api(path, options = {}) {
-  const headers = { ...(options.headers || {}) };
-  if (options.body !== undefined) headers["content-type"] = "application/json";
-  if (options.method && options.method !== "GET" && csrf) headers["x-csrf-token"] = csrf;
-  const response = await fetch(path, { ...options, headers, credentials: "same-origin" });
-  if (response.status === 204) return null;
+  const headers = {};
+  if (options.body != null) headers["content-type"] = "application/json";
+  if (options.method && csrf) headers["x-csrf-token"] = csrf;
+  const response = await fetch(`/api/v1/${path}`, { ...options, credentials: "same-origin", headers });
   if (!response.ok) {
-    let detail = `HTTP ${response.status}`;
-    try {
-      const body = await response.json();
-      detail = body?.error?.message ?? detail;
-    } catch {
-      // ignore
-    }
-    throw new Error(detail);
+    const data = await response.json().catch(() => null);
+    if (response.status === 401 && role && !options.signal?.aborted) setSession(null);
+    const detail = data?.error?.message;
+    const fallback = response.status === 401 ? "请重新登录" : `请求失败（${response.status}）`;
+    throw new Error(response.status >= 500 ? "服务暂时不可用，请稍后重试" :
+      (detail || fallback).replace(/operator/g, "操作员").replace(/case_id/g, "案件编号").replace(/agent\b/gi, "任务"));
   }
   return response;
 }
-
 async function jsonApi(path, options) {
-  const response = await api(path, options);
-  return response.json();
+  return (await api(path, options)).json();
 }
-
-function setLoggedIn(loggedIn) {
-  $("login-panel").hidden = loggedIn;
-  $("app").hidden = !loggedIn;
-  $("who").hidden = !loggedIn;
-  if (loggedIn) $("role-label").textContent = `角色：${role}`;
+function failure(error) {
+  if (error.name !== "AbortError") message(error instanceof TypeError ? "加载失败，请检查网络连接后重试" : error.message, true);
 }
-
-function cell(text) {
-  const td = document.createElement("td");
-  td.textContent = text ?? "";
-  return td;
+// Cancel obsolete reads on a new query or logout. Never replay a mutation.
+async function load(key, path, apply) {
+  requests.get(key)?.abort();
+  const controller = new AbortController();
+  requests.set(key, controller);
+  try {
+    const data = await jsonApi(path, { signal: controller.signal });
+    if (!controller.signal.aborted && role) apply(data);
+  } finally {
+    if (requests.get(key) === controller) requests.delete(key);
+  }
 }
-
-async function loadOverview() {
-  const data = await jsonApi("/api/v1/overview");
-  const project = data.project;
-  const wrap = $("overview");
-  wrap.textContent = "";
-  const p = document.createElement("p");
-  p.textContent = project
-    ? `项目 ${project.name ?? "-"} · 修订 ${project.current_revision ?? "-"} · Agent ${project.agent_count ?? "-"} · Scheduler ${project.scheduler_count ?? "-"}`
-    : "未读取到项目";
-  wrap.appendChild(p);
-  for (const agent of data.agents ?? []) {
-    const line = document.createElement("p");
-    line.className = "muted";
-    line.textContent = `· ${agent.name}（${agent.image}，scheduler ${agent.scheduler_enabled ? "enabled" : "disabled"}）`;
-    wrap.appendChild(line);
+function updateActions() {
+  const readOnly = role !== "operator";
+  for (const button of document.querySelectorAll(".tasks button, #case-form button")) {
+    button.disabled = readOnly || busy || !$(button.closest("form") ? "case-host" : "run-host").value;
+    button.title = readOnly ? "只读用户无法提交操作" : "";
+  }
+}
+function overview(data) {
+  const { project, agents = [], hosts = [], schedulers = [] } = data;
+  $("updated").textContent = `更新于 ${beijingTime(data.generated_at)}（北京时间）`;
+  $("project").textContent = project ? `${label(project.name)} · 修订版 ${project.current_revision ?? "—"}` : "未获取到项目信息";
+  $("host-count").textContent = hosts.length;
+  $("agent-count").textContent = project?.agent_count ?? agents.length;
+  $("scheduler-count").textContent = schedulers.length ? schedulers.filter(s => s.enabled).length : agents.filter(a => a.scheduler_enabled).length;
+  for (const [name, id] of [["baseline-scanner", "baseline-enabled"], ["host-triage", "triage-enabled"]]) {
+    const agent = agents.find(a => a.name === name);
+    const enabled = agent?.scheduler_enabled ?? schedulers.find(s => s.agent_name === name)?.enabled;
+    const node = $(id);
+    node.textContent = enabled == null ? "调度状态未知" : enabled ? "定时调度已启用" : "定时调度已停用";
+    node.className = `schedule ${enabled ? "good" : "neutral"}`;
+    node.title = agent?.image ? `运行镜像 ${agent.image}` : "";
   }
   for (const id of ["run-host", "case-host"]) {
     const select = $(id);
-    if (select.options.length > 0) continue;
-    for (const host of data.hosts ?? []) {
-      const option = document.createElement("option");
-      option.value = host;
-      option.textContent = host;
-      select.appendChild(option);
+    const selected = select.value;
+    select.replaceChildren(...hosts.map(host => new Option(host, host)));
+    if (hosts.includes(selected)) select.value = selected;
+    else if (selected || !hosts.length) select.insertBefore(new Option("请选择目标主机", "", true, true), select.firstChild);
+  }
+  updateActions();
+}
+function showStats() {
+  const groups = new Map([["good", "成功"], ["bad", "失败"], ["active", "执行中"], ["neutral", "其他"]]);
+  const counts = new Map();
+  for (const run of runs) {
+    const style = tone(run.status);
+    const group = groups.has(style) ? style : "neutral";
+    counts.set(group, (counts.get(group) ?? 0) + 1);
+  }
+  $("recent-count").textContent = `最近 ${runs.length} 次`;
+  $("legend").replaceChildren();
+  $("bar").replaceChildren();
+  for (const [style, name] of groups) {
+    const count = counts.get(style) ?? 0;
+    const item = element("span", name, style);
+    item.append(element("b", count));
+    $("legend").append(item);
+    if (count) {
+      const segment = element("span", null, style);
+      segment.style.flex = String(count);
+      $("bar").append(segment);
     }
   }
 }
 
-function runRow(run) {
-  const tr = document.createElement("tr");
-  tr.appendChild(cell(run.run_short_id ?? run.short_id ?? run.id ?? "-"));
-  tr.appendChild(cell(run.agent_name ?? "-"));
-  tr.appendChild(cell(run.trigger_source ?? run.trigger_kind ?? "-"));
-  tr.appendChild(cell(run.status ?? "-"));
-  tr.appendChild(cell(run.started_at ?? "-"));
-  tr.appendChild(cell(run.duration_ms == null ? "-" : `${run.duration_ms} ms`));
-  return tr;
-}
-
-async function loadRuns() {
-  const data = await jsonApi("/api/v1/runs?limit=20");
-  const body = $("runs").querySelector("tbody");
-  body.textContent = "";
-  for (const run of data.runs ?? []) body.appendChild(runRow(run));
-}
-
-async function triggerRun(agent, payload, label) {
-  message(`正在触发 ${label}…`, false);
-  try {
-    const data = await jsonApi("/api/v1/runs", {
-      method: "POST",
-      body: JSON.stringify({ agent, payload: { ...payload, host_id: $("run-host").value } }),
-    });
-    const run = data.run ?? {};
-    message(`${label} 完成：${run.status ?? "unknown"}（${run.short_id ?? run.id ?? "-"}）`, false);
-    await loadRuns();
-  } catch (error) {
-    message(error.message);
+function pageTable(id, items, renderRow, size, pager) {
+  const table = $(id);
+  const body = table.tBodies[0];
+  const max = Math.max(1, Math.ceil(items.length / size));
+  const page = pages[id] = Math.min(max, pages[id]);
+  const headings = table.tHead.rows[0].cells;
+  body.replaceChildren(...items.slice((page - 1) * size, page * size).map(item => {
+    const tr = renderRow(item);
+    Array.from(tr.cells).forEach((cell, i) => { cell.dataset.heading = headings[i].textContent; });
+    return tr;
+  }));
+  if (!items.length) {
+    const cell = body.insertRow().insertCell();
+    cell.className = "empty";
+    cell.colSpan = table.tHead.rows[0].cells.length;
+    cell.textContent = id === "runs" ? "暂无符合条件的运行记录" : "暂无符合条件的报告";
   }
+  pager.replaceChildren(element("span", `共 ${items.length} 条`));
+  if (max === 1) return;
+  function step(text, delta, disabled) {
+    const button = element("button", text);
+    button.disabled = disabled;
+    button.onclick = () => {
+      pages[id] += delta;
+      pageTable(id, items, renderRow, size, pager);
+      table.scrollIntoView({ block: "nearest" });
+    };
+    return button;
+  }
+  pager.append(step("上一页", -1, page === 1), `${page} / ${max}`, step("下一页", 1, page === max));
 }
-
-function reportRow(report) {
-  const tr = document.createElement("tr");
-  tr.appendChild(cell(report.name));
-  tr.appendChild(cell(report.host ?? "-"));
-  tr.appendChild(cell(report.workflow));
-  tr.appendChild(cell(`${report.size} B`));
-  tr.appendChild(cell(report.updated_at));
-  tr.appendChild(cell(report.verdict ?? report.status ?? "-"));
-  const actions = document.createElement("td");
-  const download = document.createElement("a");
-  download.href = `/api/v1/reports/${report.workflow}/${encodeURIComponent(report.name)}?download=1`;
-  download.textContent = "下载";
-  download.style.marginRight = "10px";
-  actions.appendChild(download);
-  const view = document.createElement("button");
-  view.className = "link";
-  view.textContent = "查看";
+function renderRuns() {
+  const status = $("run-status").value;
+  const filtered = runs.filter(run => (!agentFilter || run.agent_name === agentFilter) && (!status || run.status === status));
+  pageTable("runs", filtered, run => {
+    const columns = runDisplay(run);
+    columns[3] = badge(run.status);
+    if (run.report?.host) {
+      const task = element("div", columns[1]);
+      task.append(element("small", run.report.host, "secondary"));
+      columns[1] = task;
+    }
+    columns.push(run.report ? viewButton(run.report, "查看报告") : "—");
+    return row(columns);
+  }, $("overview").hidden ? 20 : 8, $("run-pages"));
+}
+function loadRuns() {
+  return load("runs", "runs?limit=20", data => {
+    runs = data.runs ?? [];
+    const select = $("run-status");
+    const previous = select.value;
+    const options = new Set(runs.map(run => run.status).filter(Boolean));
+    if (previous) options.add(previous);
+    select.replaceChildren(new Option("全部状态", ""), ...Array.from(options, s => new Option(label(s), s)));
+    select.value = previous;
+    showStats();
+    renderRuns();
+  });
+}
+export function conclusionText(report) {
+  if (report.workflow === "triage") return report.verdict ? label(report.verdict) : "暂无结论";
+  if (!report.overall_risk) return report.verdict ? label(report.verdict) : "暂无研判";
+  const source = report.analysis_source === "rules" ? "规则兜底" : "AI 研判";
+  return `${source} · ${label(report.overall_risk)}风险`;
+}
+function conclusion(report, compact) {
+  const block = element("div", null, compact ? "report-result" : "report-summary");
+  const risk = report.overall_risk;
+  const style = ({ critical: "bad", high: "bad", medium: "warn", low: "good" })[risk] ?? tone(report.verdict);
+  const text = conclusionText(report);
+  block.append(element("span", text, risk || report.verdict ? `badge ${style}` : "muted"));
+  if (report.analysis_summary) {
+    const summary = element("div", reportText(report.analysis_summary), "analysis-text");
+    if (compact) summary.title = summary.textContent;
+    block.append(summary);
+  }
+  return block;
+}
+function reportPath(report) {
+  return `reports/${report.workflow}/${encodeURIComponent(report.name)}`;
+}
+function viewButton(report, text) {
+  const view = element("button", text, "link");
+  const path = reportPath(report);
   view.onclick = async () => {
+    const current = generation;
+    view.disabled = true;
     try {
-      const response = await api(`/api/v1/reports/${report.workflow}/${encodeURIComponent(report.name)}`);
-      $("report-view").hidden = false;
-      $("report-view").textContent = await response.text();
-    } catch (error) {
-      message(error.message);
-    }
+      const source = await (await api(path)).text();
+      if (current !== generation) return;
+      $("report-title").textContent = [reportName(report), report.host, "北京时间"].filter(Boolean).join(" · ");
+      $("download").href = `/api/v1/${path}?download=1`;
+      const article = $("report-view");
+      renderReport(article, source, report.name);
+      if (report.overall_risk) article.prepend(conclusion(report, false));
+      article.hidden = false;
+      if (!$("reader").open) $("reader").showModal();
+      $("reader").scrollTop = 0;
+    } catch (error) { failure(error); }
+    finally { view.disabled = false; }
   };
-  actions.appendChild(view);
-  tr.appendChild(actions);
-  return tr;
+  return view;
 }
-
-async function loadReports() {
+function reportRow(report) {
+  const link = element("a", "下载");
+  link.href = `/api/v1/${reportPath(report)}?download=1`;
+  const actions = element("div");
+  actions.append(viewButton(report, "查看"), link);
+  const title = element("div", `${label(report.workflow)}报告`, "report-name");
+  title.title = report.name;
+  title.append(element("small", `报告编号 ${reportFileId(report)}`, "secondary"));
+  const size = report.size >= 1024 ? `${(report.size / 1024).toFixed(1)} KB` : `${report.size} 字节`;
+  const runId = element("span", report.run_short_id ?? "未关联", report.run_short_id ? "run-id" : "muted");
+  return row([title, report.host || "未记录", runId, size, beijingTime(report.updated_at), conclusion(report, true), actions]);
+}
+function loadReports() {
+  const params = new URLSearchParams();
   const workflow = $("report-workflow").value;
   const query = $("report-q").value.trim();
-  const params = new URLSearchParams();
   if (workflow) params.set("workflow", workflow);
-  if (query) params.set("q", query);
-  const data = await jsonApi(`/api/v1/reports${params.toString() ? `?${params}` : ""}`);
-  const body = $("reports").querySelector("tbody");
-  body.textContent = "";
-  for (const report of data.reports ?? []) body.appendChild(reportRow(report));
+  if (query) {
+    const match = [...labels].find(([key, text]) => text === query && !key.includes("-"));
+    params.set("q", match?.[0] ?? query);
+  }
+  return load("reports", `reports?${params}`, data => {
+    pageTable("reports", data.reports ?? [], reportRow, 12, $("report-pages"));
+  });
 }
-
-async function submitCase(action, form) {
-  const caseId = $("case-id").value.trim();
-  const reason = $("case-reason").value.trim();
-  const hostId = $("case-host").value;
-  const revision = Number($("case-revision").value) || 1;
-  if (!caseId || !reason) {
-    message("请填写案件 ID 与原因");
+async function refresh() {
+  if (!role) return;
+  const results = await Promise.allSettled([load("overview", "overview", overview), loadRuns(), loadReports()]);
+  const failed = results.find(r => r.status === "rejected" && r.reason.name !== "AbortError");
+  if (failed && role) failure(failed.reason);
+}
+async function submit(path, body, action) {
+  if (busy || role !== "operator") return;
+  const current = generation;
+  busy = true;
+  updateActions();
+  message(`正在提交${action}…`);
+  try {
+    const { run = {} } = await jsonApi(path, { method: "POST", body: JSON.stringify(body) });
+    if (current !== generation) return;
+    const id = run.run_short_id ?? run.short_id ?? run.id;
+    message(`${action}：${label(run.status)}${id ? `（${id}）` : ""}`, tone(run.status) === "bad");
+    if (path.startsWith("cases/") && tone(run.status) === "good") $("case-form").reset();
+    pages.runs = 1;
+    await refresh();
+  } catch (error) { failure(error); }
+  finally { if (current === generation) { busy = false; updateActions(); } }
+}
+function navigate() {
+  const links = [...document.querySelectorAll("nav a")];
+  if (role) message("");
+  const current = links.find(link => link.hash === location.hash) ?? links[0];
+  for (const link of links) {
+    if (link === current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  const view = current.hash;
+  $("overview").hidden = $("all-runs").hidden = view !== "#home";
+  $("run-panel").hidden = !["#home", "#records"].includes(view);
+  $("report-panel").hidden = view !== "#reports-center";
+  $("case-panel").hidden = view !== "#cases";
+  pages.runs = 1;
+  renderRuns();
+  window.scrollTo(0, 0);
+}
+function setSession(data) {
+  generation++;
+  csrf = data?.csrf ?? "";
+  role = data?.role ?? "";
+  busy = false;
+  message("");
+  $("app").hidden = $("who").hidden = !role;
+  $("login-panel").hidden = Boolean(role);
+  $("role-label").textContent = label(role);
+  $("token").value = "";
+  if (role) {
+    navigate();
+    refresh();
     return;
   }
-  message(`正在提交 ${action}…`, false);
-  try {
-    const data = await jsonApi(`/api/v1/cases/${encodeURIComponent(caseId)}/${action}`, {
-      method: "POST",
-      body: JSON.stringify({ reason, revision, hostId }),
-    });
-    message(`已提交：${data.run?.status ?? "unknown"}`, false);
-    await loadRuns();
-  } catch (error) {
-    message(error.message);
-  }
-  form.reset();
+  for (const request of requests.values()) request.abort();
+  clearInterval(refreshTimer);
+  $("interval").value = "0";
+  $("reader").close();
+  $("case-form").reset();
+  $("report-search").reset();
+  $("run-status").replaceChildren(new Option("全部状态", ""));
+  agentFilter = "";
+  for (const tab of document.querySelectorAll("#run-tabs button")) tab.setAttribute("aria-pressed", String(!tab.dataset.agent));
+  for (const id of ["host-count", "agent-count", "scheduler-count", "baseline-enabled", "triage-enabled", "project", "updated", "recent-count"]) $(id).textContent = "—";
+  $("report-view").hidden = true;
+  for (const id of ["report-view", "run-host", "case-host", "report-pages", "run-pages", "legend", "bar"]) $(id).replaceChildren();
+  for (const id of ["reports", "runs"]) $(id).tBodies[0].replaceChildren();
+  runs = [];
+  pages.reports = 1;
+  updateActions();
 }
 
-async function restoreSession() {
-  try {
-    const data = await jsonApi("/api/v1/session");
-    csrf = data.csrf;
-    role = data.role;
-    setLoggedIn(true);
-    await Promise.all([loadOverview(), loadRuns(), loadReports()]);
-  } catch {
-    setLoggedIn(false);
+function start() {
+  const tick = () => { $("now").textContent = beijingTime(new Date()); };
+  tick();
+  setInterval(tick, 1000);
+  window.addEventListener("hashchange", navigate);
+  $("collapse").onclick = () => {
+    const compact = $("app").classList.toggle("compact");
+    $("collapse").setAttribute("aria-expanded", String(!compact));
+    $("collapse").setAttribute("aria-label", compact ? "展开导航" : "收起导航");
+  };
+  $("login-form").onsubmit = async event => {
+    event.preventDefault();
+    const submitter = event.currentTarget.querySelector("button");
+    submitter.disabled = true;
+    try {
+      setSession(await jsonApi("session", { method: "POST", body: JSON.stringify({ token: $("token").value }) }));
+    } catch (error) { failure(error); }
+    finally { submitter.disabled = false; }
+  };
+  $("logout").onclick = async () => {
+    try {
+      await api("session", { method: "DELETE" });
+      setSession(null);
+    } catch (error) { failure(error); }
+  };
+  $("refresh-all").onclick = refresh;
+  $("interval").onchange = () => {
+    clearInterval(refreshTimer);
+    const seconds = Number($("interval").value);
+    if (seconds) refreshTimer = setInterval(() => {
+      if (!document.hidden && !busy && !requests.size) refresh();
+    }, seconds * 1000);
+  };
+  for (const [id, agent] of [["run-baseline", "baseline-scanner"], ["run-triage", "host-triage"]]) {
+    $(id).onclick = () => submit("runs", { agent, payload: { host_id: $("run-host").value } }, label(agent));
   }
+  $("run-host").onchange = $("case-host").onchange = updateActions;
+  $("case-form").onsubmit = event => {
+    event.preventDefault();
+    const action = event.submitter?.dataset.action;
+    if (!action) return;
+    const caseId = $("case-id").value.trim();
+    const reason = $("case-reason").value.trim();
+    if (!/^IR-[A-Za-z0-9._-]{1,80}$/.test(caseId)) return message("请填写以 IR- 开头的案件编号", true);
+    if (reason.length < 2) return message("请填写至少两个字的处置原因", true);
+    submit(`cases/${encodeURIComponent(caseId)}/${action}`, {
+      hostId: $("case-host").value, reason, revision: Number($("case-revision").value),
+    }, label(action));
+  };
+  $("refresh-runs").onclick = () => loadRuns().catch(failure);
+  $("run-status").onchange = () => { pages.runs = 1; renderRuns(); };
+  const tabs = document.querySelectorAll("#run-tabs button");
+  for (const button of tabs) button.onclick = () => {
+    for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab === button));
+    agentFilter = button.dataset.agent;
+    pages.runs = 1;
+    renderRuns();
+  };
+  function search() {
+    pages.reports = 1;
+    loadReports().catch(failure);
+  }
+  $("report-search").onsubmit = event => { event.preventDefault(); search(); };
+  $("report-workflow").onchange = $("refresh-reports").onclick = search;
+  $("case-panel").querySelector("a").onclick = () => {
+    $("report-workflow").value = "triage";
+    $("report-q").value = "";
+    search();
+  };
+  $("close-report").onclick = () => $("reader").close();
+  $("reader").onclose = () => {
+    $("report-view").hidden = true;
+    $("report-view").replaceChildren();
+    $("download").removeAttribute("href");
+  };
+  jsonApi("session").then(setSession).catch(() => setSession(null));
 }
-
-restoreSession();
-
-$("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  message("");
-  try {
-    const data = await jsonApi("/api/v1/session", {
-      method: "POST",
-      body: JSON.stringify({ token: $("token").value }),
-    });
-    csrf = data.csrf;
-    role = data.role;
-    setLoggedIn(true);
-    await Promise.all([loadOverview(), loadRuns(), loadReports()]);
-  } catch (error) {
-    message(error.message);
-  }
-});
-
-$("logout").addEventListener("click", async () => {
-  try {
-    await api("/api/v1/session", { method: "DELETE" });
-  } catch {
-    // ignore
-  }
-  csrf = "";
-  role = "";
-  setLoggedIn(false);
-});
-
-$("run-baseline").addEventListener("click", () => triggerRun("baseline-scanner", {}, "基线巡检"));
-$("run-triage").addEventListener("click", () => triggerRun("host-triage", {}, "应急轮询"));
-$("refresh-runs").addEventListener("click", () => loadRuns().catch((error) => message(error.message)));
-$("refresh-reports").addEventListener("click", () => loadReports().catch((error) => message(error.message)));
-$("report-workflow").addEventListener("change", () => loadReports().catch((error) => message(error.message)));
-$("report-q").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") loadReports().catch((error) => message(error.message));
-});
-
-$("case-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const action = event.submitter?.dataset?.action ?? "confirm";
-  submitCase(action, event.currentTarget);
-});
+if (typeof document !== "undefined") start();

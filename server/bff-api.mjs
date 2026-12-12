@@ -150,7 +150,16 @@ export function createBffHandler({
     if (parts[2] === "runs" && parts.length === 3 && method === "GET") {
       identity(req);
       const limit = Number(url.searchParams.get("limit") ?? 20);
-      return json(res, 200, await scheduler.runs(Number.isFinite(limit) ? limit : 20));
+      const data = await scheduler.runs(Number.isFinite(limit) ? limit : 20);
+      const byRun = new Map();
+      try {
+        const reports = listReports(dataDir, "baseline", { runs: data.runs, linkedOnly: true, limit: data.runs.length });
+        for (const report of reports) byRun.set(report.run_short_id, report);
+      } catch (error) {
+        if (!(error instanceof ReportError)) throw error;
+      }
+      const runs = data.runs.map(run => ({ ...run, report: byRun.get(run.run_short_id) }));
+      return json(res, 200, { ...data, runs });
     }
 
     if (parts[2] === "runs" && parts.length === 3 && method === "POST") {
@@ -174,10 +183,16 @@ export function createBffHandler({
       const query = url.searchParams.get("q") ?? "";
       const limit = Number(url.searchParams.get("limit") ?? 30);
       const effective = Number.isFinite(limit) ? limit : 30;
-      if (workflow) return json(res, 200, { workflow, reports: listReports(dataDir, workflow, { limit: effective, query }) });
+      // 应急轮询频率更高，单独从基线历史取关联。调度暂不可用时仍可浏览报告。
+      let runs = [];
+      if (!workflow || workflow === "baseline") {
+        try { runs = (await scheduler.runs(200, "baseline-scanner")).runs; }
+        catch { /* 无运行编号时继续展示本地报告 */ }
+      }
+      if (workflow) return json(res, 200, { workflow, reports: listReports(dataDir, workflow, { limit: effective, query, runs }) });
       return json(res, 200, {
         reports: [
-          ...listReports(dataDir, "baseline", { limit: effective, query }),
+          ...listReports(dataDir, "baseline", { limit: effective, query, runs }),
           ...listReports(dataDir, "triage", { limit: effective, query }),
         ].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
       });

@@ -2,8 +2,8 @@
 
 这是供实施者执行并供考官复核的清单。实施阶段从空白证据目录开始，把实际命令、版本、时间、执行视角和结果填入 `docs/evidence/index.md`。开发者按[Workbench 接入手册](aliyun-workbench.md)进入指定阿里云实例，在云端项目目录执行命令；需要进入容器时使用部署脚本或 docker compose exec。考官按 A07 和 A10 单独核验其公钥 SSH 入口。
 
-> **当前产品验收（2026-12-12 架构切换后）**：最终链路为 BFF → agent-compose → Guest → OctoBus，
-> 请优先看 X13–X18。X01–X12 是旧直连控制面的历史验收记录，仅作留档。
+> **2026-12-12 验收导读**　先看[扩展验收 X13–X21](#extended-acceptance)。X13–X14 记录迁移前的模型与应急验证。当前产品从 X15 起使用浏览器 → BFF → agent-compose scheduler → Guest → OctoBus 只读取证，模型仅在 Guest 内调用。
+> X19–X20 已上线，登录后的新版操作仍待线上复核。X21 只验收了设计和试算。下方 A 系列和 X01–X12 保留各阶段的验证范围，部署请使用[当前交接](handoff-current.md)和 [BFF 部署说明](deploy-bff.md)。
 
 ## 验收矩阵
 
@@ -122,7 +122,25 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | 10 分钟 | 4 分钟基线整改，6 分钟应急案件研判 | 在原始证据上重跑一次对照，再展示缺独立授权材料时结论如何变化 |
 | 5 分钟 | 选 2–3 个实施时实际遇到的问题 | 给出故障证据、定位、修复、复测与仍存在的局限 |
 
-## 扩展阶段验收项（多主机，Stage 0–6）
+<a id="extended-acceptance"></a>
+
+## 扩展验收 X13–X21
+
+| 编号 | 验收项 | 状态 | 证据 / 说明 |
+|---|---|---|---|
+| X13 | 手动模型研判（advisory）：只读事实、结构校验、报告展示、不改变判定 | 已验证（云端真实调用 deepseek-flash） | [stage5-model-advisory.md](evidence/stage5-model-advisory.md) |
+| X14 | host-triage 控制面任务闭环（证据采集→规则→手动模型研判→报告/审计） | 已验证（CentOS 7.9 真机，insufficient 案例；operator 授权证据 maintenance 真机验证） | [stage3-control-plane-triage.md](evidence/stage3-control-plane-triage.md)、[stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md)；正常/可疑/证实案例与第二 OS 未做 |
+| X15 | 前端 BFF 只调用 agent-compose scheduler、只读展示 Guest 报告；直连控制面停用 | 已验证（HTTPS 46443，真实触发 baseline/host-triage） | [stage8-bff-cutover.md](evidence/stage8-bff-cutover.md) |
+| X16 | 主机基线/应急迁入 Guest、cron 恢复、OctoBus 授权审计、BFF 浏览器验收与旧链路归档 | 已验证（2026-12-12） | [stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md)、[octobus-authorization-audit.md](evidence/octobus-authorization-audit.md) |
+| X17 | 杭州→北京受控 SSH 证据通道：专用密钥、from/restrict、forced command、定时拉取 | 已验证（shell 拒绝、基线/案件拉取成功） | [bj-ssh-channel.md](evidence/bj-ssh-channel.md) |
+| X18 | 基线报告逐条明细与 Guest 模型深度分析（P0/P1/P2、验证、整改计划、兜底） | 已验证（lab-a + bj-centos79） | [stage9-baseline-deep-analysis.md](evidence/stage9-baseline-deep-analysis.md) |
+| X19 | 中文控制台、北京时间、运行筛选分页、报告表格与折叠明细、原文下载 | 已上线，隔离测试、46443 资源与匿名登录页已验证，待真实操作员复核 | [bff-console-zh.md](evidence/bff-console-zh.md) |
+| X20 | 基线运行直达报告、按运行编号搜索、主机与 AI 结论、规则兜底标识 | 已上线。真实调度记录和报告匹配、隔离测试与浏览器样本验证通过，待操作员线上点选 | [bff-run-reports.md](evidence/bff-run-reports.md) |
+| X21 | 基线风险评分试行标准、AI 评级依据及历史复算 | 设计与试算已验证，未接入线上研判 | [试行标准](baseline-risk-scoring.md)、[试算证据](evidence/baseline-risk-scoring.md) |
+
+**待复核**　操作员登录后，在两台主机间切换，用已有成功运行核对「查看报告」与按编号查询是否指向同一份报告，再检查主机、研判来源、结论、北京时间、明细和原文下载。见[只读验证步骤](deploy-bff.md)。X21 的线上评分、校准和异常处理尚未验收。
+
+## 早期阶段记录 X01–X12
 
 | 编号 | 验收项 | 状态 | 证据 / 说明 |
 |---|---|---|---|
@@ -137,12 +155,6 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
 | X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
 | X11 | 停旧测试 cron 并保留旧数据 | 已验证（2026-12-12，用户批准） | [stage6-switchover.md](evidence/stage6-switchover.md) |
-| X18 | 基线报告逐条明细与 Guest 模型深度分析（P0/P1/P2、验证、整改计划、兜底） | 已验证（lab-a + bj-centos79） | [stage9-baseline-deep-analysis.md](evidence/stage9-baseline-deep-analysis.md) |
-| X17 | 杭州→北京受控 SSH 证据通道：专用密钥、from/restrict、forced command、定时拉取 | 已验证（shell 拒绝、基线/案件拉取成功） | [bj-ssh-channel.md](evidence/bj-ssh-channel.md) |
-| X16 | 主机基线/应急迁入 Guest、cron 恢复、OctoBus 授权审计、BFF 浏览器验收与旧链路归档 | 已验证（2026-12-12） | [stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md)、[octobus-authorization-audit.md](evidence/octobus-authorization-audit.md) |
-| X15 | 前端 BFF 只调用 agent-compose scheduler、只读展示 Guest 报告；直连控制面停用 | 已验证（HTTPS 46443，真实触发 baseline/host-triage） | [stage8-bff-cutover.md](evidence/stage8-bff-cutover.md) |
-| X14 | host-triage 控制面任务闭环（证据采集→规则→手动模型研判→报告/审计） | 已验证（CentOS 7.9 真机，insufficient 案例；operator 授权证据 maintenance 真机验证） | [stage3-control-plane-triage.md](evidence/stage3-control-plane-triage.md)、[stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md)；正常/可疑/证实案例与第二 OS 未做 |
-| X13 | 手动模型研判（advisory）：只读事实、结构校验、报告展示、不改变判定 | 已验证（云端真实调用 deepseek-flash） | [stage5-model-advisory.md](evidence/stage5-model-advisory.md) |
-| X12 | 真实多主机试点与范围决策 | 试点已完成并转常驻（Ubuntu 24.04 + CentOS 7.9，公网受限 mTLS；用户确认长期开放与 systemd 常驻）；EOL/范围决策待用户 | [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md) |
+| X12 | 真实多主机试点与范围决策 | 历史试点已完成（Ubuntu 24.04 + CentOS 7.9）。旧直连 mTLS 和常驻 Agent 已停用，现行链路见 X15–X17 | [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md) |
 
-结论：X01–X04、X06–X10、X13–X18 已验证；X05、X11、X12 需要用户授权或真实目标主机；X07 按用户决定暂停；X08 的人工复核（headless 点选已通过）仍列为待办。
+X05 已覆盖 Ubuntu 和 CentOS 7.9，Debian 未单独实测。X07 按用户决定暂停。X08 记录的是当时版本的浏览器验证。X11 的旧测试调度已停用，现行两条定时任务见 X16。X12 的旧接入方式仅作历史记录。

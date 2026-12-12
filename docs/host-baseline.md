@@ -1,6 +1,10 @@
-# 全主机基线契约（Stage 2）
+# 主机基线巡检与报告契约
 
-状态：**进行中**。已实现 Ubuntu/Debian 与 CentOS 7.9 的只读采集与规则判定（模块级）；尚未接入控制面任务、未在真实目标主机运行、未实现例外管理/趋势/修复。
+**当前范围（2026-12-12）**　`lab-a`（杭州 Ubuntu 24.04 控制宿主机）与 `bj-centos79`（北京 CentOS 7.9 目标机）均已完成 [15 条规则的真实巡检和深度分析](evidence/stage9-baseline-deep-analysis.md)。独立 Ubuntu 目标机接入与 Debian 真机验证仍待完成。
+
+1. 采集端按授权范围发布主机快照。BFF 通过 `agent-compose scheduler` 调度 `baseline-scanner`。浏览器请求不会直接读取主机证据。
+2. [Guest 工作流](../agent/host-baseline/main.mjs)经 OctoBus 只读获取快照，调用[规则引擎](../baseline/rules.py)判定，再在 Guest 内调用模型生成研判和建议。模型不改变规则结果。
+3. Guest 写出 Markdown 和 JSON 报告，BFF 只读展示。执行成功表示流程已完成，具体风险看逐条判定和研判结论。
 
 ## 1. 平台矩阵
 
@@ -10,11 +14,13 @@
 | Debian | `ID=debian` | dpkg / systemd / sshd | 支持 |
 | CentOS 7.9 | `ID=centos`, `VERSION_ID=7` | rpm / systemd / sshd | 兼容接入；**EOL**：报告必须提示已停止维护，不得暗示仍有厂商更新 |
 
-未知发行版返回 `not_applicable`/`unknown`，不按 Debian 规则静默套用。
+无法识别发行版时，OS-001 返回 `unknown`。已识别但不受支持的系统返回 `fail`。不适用于已知平台家族的检查返回 `not_applicable`。
 
 ## 2. 证据模型
 
-```json
+下例为采集端证据结构示意，省略部分字段。Guest 从 OctoBus 返回的快照读取 `facts`。
+
+```text
 {
   "schema_version": 1,
   "host_id": "lab-a",
@@ -63,13 +69,33 @@
 | LOG-001 审计子系统已启用 | `auditd active` → pass；`inactive/failed` → fail；命令不可用 → unknown；报告附 `journalctl --disk-usage` 与 `/var/log/audit` 是否存在 |
 | PROC-001 无可疑可执行路径的进程 | 只读扫描 `/proc/*/exe`；从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动 → fail；只记录分类与 PID，不保存完整路径/命令行；`/proc` 不可读 → unknown |
 
-状态集合：`pass / fail / unknown / not_applicable`。**未知与采集失败不得记为 pass**；规则不适用于该平台家族时显式 `not_applicable`。
+基础状态为 `pass / fail / unknown / not_applicable`。**未知与采集失败不得记为通过**。规则引擎传入有效例外策略时还可产生 `excepted`，表示已接受的风险。当前 Guest 调用只传入主机事实，未加载本地例外策略或哈希参考文件。
 
 ## 4. 报告
 
 `evaluate(evidence)` 输出：`rules_version`、`platform`、`coverage`、`findings[{rule_id,title,status,severity,detail,evidence}]`、`counts`、`eol`。每条 finding 带事实字段指针（`facts.*`），便于回溯证据。
 
-## 5. Agent 流程
+### 4.1 线上研判与试行评分
+
+规则明细还包括观测值、期望值、风险、修复建议和验证方式。Guest 校验[模型输出结构](../schemas/host-baseline-analysis.schema.json)与引用的规则编号。线上 `model_analysis.overall_risk` 采用低、中、高、严重四档定性评级，P0/P1/P2 表示整改优先级。
+
+模型调用失败或输出无效时，Guest 使用 `fallbackAnalysis` 并标记「规则兜底」。按下列顺序取第一条满足的条件。
+
+| 条件 | 兜底等级 |
+|---|---|
+| 至少一条高危检查未通过 | 高风险 |
+| 仍有其他未通过项，或存在未知项 | 中风险 |
+| 无未通过项且无未知项 | 低风险 |
+
+[X21 百分制试行标准](baseline-risk-scoring.md)仍待校准和接入。两台主机的分值见[历史试算](evidence/baseline-risk-scoring.md)，线上模型和兜底逻辑均未使用试行分数。
+
+### 4.2 运行编号与报告编号
+
+BFF 按文件主名合并 Markdown 与配套 JSON。对成功的基线运行，同时核对调度结果中的报告文件名与 Guest `app_run_id`，匹配后才提供「查看报告」和运行编号检索。报告列表显示主机、研判来源、等级和摘要。匹配不唯一或缺少必要字段时保留文件，显示「未关联」。详见 [X20 验证记录](evidence/bff-run-reports.md)。
+
+## 5. 采集工具与历史 Agent 流程
+
+> 下述认领和回传流程以及第 5.3、5.4 节仅作历史记录。旧控制面和常驻 Agent 已停用，请按[当前架构](handoff-current.md)接入主机。第 5.1、5.2 节描述本地采集与规则模块。
 
 `baseline/agent.py` 提供 Agent 侧闭环：`claim`（认领主机任务）→ 只读采集与规则判定 → `report` 回传结果摘要。
 
@@ -102,7 +128,7 @@ python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-
 - 文件哈希参考：`python -m baseline.run --hash-reference /path/hashes.json` 首次生成，之后每次比较；
   参考文件只含路径与 SHA-256，不含文件内容，应放在受控路径。
 
-## 5.3 Agent 与控制面 mTLS
+## 5.3 Agent 与控制面 mTLS（历史）
 
 - `https_transport` 使用设备客户端证书 + CA 校验访问控制面 mTLS 端口；主机名校验关闭（依赖 CA 与证书指纹绑定），
   `certfile/keyfile` 参数顺序已修正并用真实证书验证。
@@ -110,9 +136,9 @@ python -m baseline.run --host-id devbox --out /tmp/devbox-evidence.json --print-
   `errorClass=unsupported_workflow`，不采集、不伪造结果（其它执行器负责相应工作流）。
 - 端到端测试 `tests/test_control_agent_mtls_e2e.py`：签发服务端/设备证书 → 注册绑定指纹 → 审批 → mTLS 认领 →
   固定采集 → 回传 → 任务 `succeeded`；未绑定证书返回 `unauthenticated`。
-- 生产启用需在控制面挂载 PKI 目录并设置 `CONTROL_MTLS_*`，云端当前未启用。
+- 旧控制面已退出产品路径，保留上述实现与测试说明供追溯。
 
-## 5.4 常驻入口
+## 5.4 常驻入口（历史）
 
 ```bash
 python3 -m baseline.agent_cli --control-url https://<host>:8788 --host-id lab-a \
@@ -121,12 +147,10 @@ python3 -m baseline.agent_cli --control-url https://<host>:8788 --host-id lab-a 
 
 - 只处理 `workflow=baseline`；输出仅 `ok/idle/error_class/task_id`，不含凭据与原始事实；
 - `--once` 单次验证、`--max-runs N` 有限轮、异常不退出循环；
-- 安装步骤与网络前提见 [agent-onboarding.md](agent-onboarding.md)（**未在任何目标机安装**）。
+- 旧接入流程曾在 CentOS 7.9 验证，见[历史接入记录](agent-onboarding.md)。
 
 ## 6. 已知限制
 
-- 覆盖上表 14 项；进程启动项详情、用户登录历史、文件内容变更审计（仅哈希漂移）尚未实现。
-- 已在自有 Ubuntu 24.04 开发机完成只读真实验证（见证据）；Debian 与 CentOS 7.9 尚无真实主机证据。
-- 已实现主机角色/例外（负责人/到期日/过期留痕）；历史趋势与差异对比、修复建议生成未实现。
-- 不执行任何整改动作；结果只读。
-- CentOS 7.9 的 EOL 是事实，不是配置错误；报告需同时给出迁移建议（后续实现）。
+- 两台主机的 FILE-002 均缺少参考基线，当前为 `unknown`。首轮留存参考值与后续复核须单独验收。
+- 15 条检查只覆盖上述规则。文件哈希用于识别漂移，不能还原内容变化。基线报告未提供跨期整改趋势，登录线索另走[主机应急排查](host-triage.md)。
+- CentOS 7.9 已停止维护。报告可给出整改和迁移建议，系统不自动修改主机。

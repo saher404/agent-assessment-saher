@@ -1,93 +1,67 @@
 # 安全运营 Agent · 基线巡检与主机应急排查
 
-基于 **agent-compose + OctoBus** 的安全运营 Agent：Guest 工作流通过 OctoBus 只读 RPC 取数，
-在 agent-compose scheduler 中完成基线巡检/主机应急，模型由 Guest 侧模型服务参与；
-另加一个**前端页面**负责任务触发、运行查看、报告展示与人工确认。
+值班人员可以在中文控制台发起巡检、按运行编号查找报告、查看风险依据，并对主机应急案件确认结案或重开。控制台使用北京时间，报告原文保留原始标识和时间戳。
 
-> 当前状态（2026-12-12）：agent-compose daemon、OctoBus、两个 Guest 工作流（baseline-scanner / host-triage）
-> 与前端 BFF 已在云上联调；直连 Agent 的旧控制面路径已停用并归档。主机基线 15 条规则已迁入 Guest，
-> 报告含逐条观测/期望/证据/修复/验证与 Guest 模型深度分析；baseline 6 小时 / triage 15 分钟定时触发已恢复；
-> 杭州→北京受控 SSH 证据通道已启用；BFF 浏览器点选验收通过。测试：Node **225/225**、Python **178**。
-> 告警降噪（Stage 4）按用户决定**暂停**。
+**2026-12-12 交付状态**　杭州已上线中文控制台和基线报告关联。百分制风险评分完成了设计与历史试算，尚未接入线上研判。
 
-## 架构
+| 能力 | 当前状态 | 验证记录 |
+|---|---|---|
+| 主机基线巡检 | 15 条规则，报告展示实际观测、预期、证据、修复建议和验证方法。Guest 生成研判摘要、处置优先级和分阶段建议 | [X18 基线深度分析](docs/evidence/stage9-baseline-deep-analysis.md) |
+| 中文控制台 | 已上线。运营总览、运行筛选与分页、报告中心、案件处置，支持手机布局 | [X19 中文界面与北京时间](docs/evidence/bff-console-zh.md) |
+| 运行与报告关联 | 已上线。基线运行直达报告，支持按编号搜索，展示主机、研判来源、等级和摘要 | [X20 报告关联](docs/evidence/bff-run-reports.md) |
+| 风险评分 | 仅试算。已用 3 份历史报告复算，未改变线上评级或历史报告 | [X21 评分方案](docs/baseline-risk-scoring.md) · [试算记录](docs/evidence/baseline-risk-scoring.md) |
+| 主机应急排查 | 通过只读证据还原案件时间线，Guest 生成报告。人工确认结案和重开写入 Guest SQLite | [工作流与验收](docs/evidence/stage9-migration-and-acceptance.md) |
+
+## 使用控制台
+
+1. 在信任部署证书的浏览器中打开 `https://<杭州控制机>:46443`。操作员可发起任务，只读用户可浏览记录与报告。
+2. 在「运营总览」选择 `lab-a` 或 `bj-centos79`。需要新任务时点击「立即巡检」或「立即轮询」。查看已有报告可直接进入「运行记录」或「报告中心」。
+3. 在成功且已关联的基线运行旁点击「查看报告」。也可以复制**运行编号**，到「报告中心」输入编号并查询，核对目标主机和研判结论。运行成功只说明任务完成，风险等级和规则结果见报告。
+4. 报告列表显示结论摘要。打开报告可查看完整结论、表格和可折叠的逐条明细。「下载原文」保留文件内容。页面中的时间按 `Asia/Shanghai` 显示，原文件不会被改写。
+
+### 为什么有时显示「未关联」？
+
+运行编号由调度器生成，报告编号来自文件名。BFF 核对调度返回的报告文件名和 Guest 内部运行编号，同名 Markdown 与 JSON 合并为一条记录。前者用于阅读，后者提供主机与研判信息。
+
+- 运行记录筛选最近 20 次运行。报告中心单独查询最近 200 次**基线运行**来关联报告，默认每类返回最多 30 份匹配报告。
+- 超出关联范围、缺少配套数据、标识冲突或调度历史不可用时，可按报告编号检索。若仍有主机信息，也可按主机查询。系统不按时间猜测归属。应急报告按案件结论查看。
+
+## 如何理解风险等级
+
+**线上研判**使用 [15 条基线规则](docs/host-baseline.md)，其中高危 10 条、中危 4 条、低危 1 条。Guest 根据检查结果调用模型生成低、中、高、严重四档定性评级。P0、P1、P2 表示整改优先级。基线风险本身不能证明主机已失陷。
+
+**规则兜底**只在模型调用失败或输出未通过校验时使用。有高危项未通过就判高风险。没有高危项未通过，但有其他未通过项或未知项时判中风险。其余情况判低风险。页面区分「AI 研判」和「规则兜底」，历史报告缺少研判时显示「暂无研判」。
+
+**X21 试行方案尚未上线。** 仅对未通过项按高危 20、中危 10、低危 5 分累加，封顶 100 分。低、中、高、严重分别对应 0–19、20–49、50–79、80–100 分。证据不足单列，低于 20 分且仍有未知项时暂不判低风险。固定快照试算中，`lab-a` 为 65 分，`bj-centos79` 为 70 分。详见[评分和补证规则](docs/baseline-risk-scoring.md)。
+
+## 架构与部署
 
 ```text
-浏览器
-  └─ 前端 BFF（HTTPS 46443，登录/RBAC/CSRF）
-       ├─ 触发/查询 agent-compose scheduler（daemon）
-       └─ 只读展示 Guest 报告（deploy/data）
-  └─ 杭州定时经受控 SSH 拉取北京证据（forced command，只读导出）
-  └─ 本机发布基线事实 / 应急案件（只写 OctoBus 证据卷）
-             │
-             ▼
-      agent-compose daemon
-       ├─ baseline-scanner（Guest，baseline-guest:t09）
-       └─ host-triage（Guest，baseline-guest:t09）
-             ├─ OctoBus RPC（service → instance → capset）只读取证
-             ├─ Guest 模型服务（研判/规划，密钥在部署侧）
-             └─ 报告写入持久卷
+浏览器 → 前端 BFF → agent-compose scheduler → Guest 工作流 → OctoBus（只读取证）
+             │                               ├─ 基线巡检 baseline-scanner
+             │                               ├─ 应急排查 host-triage
+             │                               └─ 在 Guest 内按需调用模型
+             └─ 只读展示 Guest 写入持久卷的报告
 ```
 
-边界：
+- 项目 `baseline-agent` 使用 `baseline-guest:t09`。基线巡检每 6 小时触发，应急轮询每 15 分钟触发。轮询无案件时不调用模型。
+- `lab-a` 是杭州 Ubuntu 24.04 控制宿主机，本机定时发布快照。`bj-centos79` 是北京 CentOS 7.9 目标机，杭州经受控 SSH 通道每 15 分钟拉取证据。证据发布与浏览器请求独立。
+- BFF 负责会话、权限校验、调度调用和报告读取，不直连 Agent、OctoBus 后端或模型。Guest 只经 OctoBus 授权的只读 RPC 取证。旧直连 mTLS 控制面已停止并归档。
 
-- **BFF 不直连 Agent、不直连 OctoBus 后端、不直接调用模型**；只调用 scheduler 与读取报告。
-- Guest 的取数必须经 OctoBus 能力（gRPC/Connect RPC），不允许绕过网关直接访问后端。
-- 模型只在 Guest 工作流内、按任务预算调用；轮询无案件时不调模型。
-- 控制面对外必须登录；当前 BFF 使用操作员令牌换会话，并校验 CSRF。
+### 已部署环境的只读检查
 
-## 现在能做什么
-
-| 能力 | 状态 | 说明 |
-|---|---|---|
-| agent-compose 执行面 | ✅ | daemon v2607.10.0；项目 `baseline-agent`；两个 Guest Agent、scheduler 启用；手动触发与报告留存 |
-| OctoBus 取数 | ✅ | 只读证据服务、capset 授权、Guest 侧 RPC 调用与审计；不向公网发布 |
-| 基线巡检 | ✅ | Guest `baseline-scanner`：15 条规则 + 逐条观测/期望/证据/修复/验证；Guest 模型输出优先级处置、分阶段整改与残余风险；lab-a + 北京 CentOS 7.9 双机验证 |
-| 主机应急 | ✅ | Guest `host-triage`：案件/证据组/登录会话/授权还原，规则结论 + 模型研判 + 报告；支持 confirm/reopen；已在 lab-a 与 bj-centos79 两台真实主机验证 |
-| 前端页面 | ✅ | 登录、运行列表、目标主机选择、触发基线/应急、报告搜索/下载/查看、案件确认/重开、项目与 Agent 状态 |
-| 告警降噪 | ⏸ 暂停 | 确定性降噪/留出评测代码保留；无人工复核真值，真实盲测暂不可行 |
-| 旧直连控制面 | 已退出产品路径 | mTLS Agent 认领/上报、服务器直连模型仅保留代码参考；容器已停用 |
-
-## 快速开始
-
-### 1. 基础设施
-
-需要已部署并运行的 **agent-compose daemon** 与 **OctoBus**（部署步骤见
-[上游固定版本与集成](docs/upstream.md)、[控制面部署](docs/deploy-control-plane.md) 中与旧链路相关的部分）。
-确认：
+在杭州控制机核对基础服务与两个定时触发器。首次部署见[前端 BFF 部署](docs/deploy-bff.md)和[上游集成说明](docs/upstream.md)。
 
 ```bash
 docker exec agent-compose agent-compose status --json
 docker exec -w /data/work agent-compose agent-compose ls
-# 预期看到 baseline-scanner / host-triage；scheduler ls 应有两个 cron 触发器
+docker exec -w /data/work agent-compose agent-compose scheduler ls --json
+docker exec octobus octobus status
 ```
 
-### 2. 启动前端 BFF
+### 手动调度与证据发布（运维）
 
-BFF 是只读展示 + scheduler 调用层，建议以独立容器运行（管理员权限，挂载 docker.sock）：
-
-```bash
-docker run -d --name agent-bff --restart always \
-  -p 127.0.0.1:8790:8790 -p 46443:46443 \
-  -v /root/agent-assessment:/app:ro \
-  -v /root/agent-assessment/deploy/data:/data-reports:ro \
-  -v /root/control-plane/tokens.json:/run/secrets/tokens.json:ro \
-  -v /root/control-plane/pki:/pki:ro \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -w /app \
-  -e BFF_TOKENS_FILE=/run/secrets/tokens.json \
-  -e BFF_DATA_DIR=/data-reports \
-  -e BFF_PORT=8790 -e BFF_HOST=0.0.0.0 \
-  -e BFF_HTTPS_PORT=46443 -e BFF_HTTPS_HOST=0.0.0.0 \
-  -e BFF_HTTPS_KEY=/pki/server/server.key -e BFF_HTTPS_CERT=/pki/server/server.pem \
-  -e BFF_SCHEDULER_TRANSPORT=docker \
-  --entrypoint node baseline-guest:t09 server/bff-standalone.mjs
-```
-
-浏览器打开 `https://<host>:46443`，用 operator 令牌登录；页面可选 `lab-a` / `bj-centos79` 目标主机。
-部署细节与安全组要求见 [前端 BFF 部署](docs/deploy-bff.md)。
-
-### 3. 手动触发（不经过 BFF 也可）
+下列操作会创建真实运行、变更案件或发布证据。日常查看报告只需登录控制台。
 
 ```bash
 # 基线巡检
@@ -98,7 +72,7 @@ docker exec -w /data/work agent-compose \
 docker exec -w /data/work agent-compose \
   agent-compose scheduler run host-triage --json --payload '{}'
 
-# 单案件 / 人工确认 / 重开
+# 人工确认案件示例，执行前核对案件编号和修订版本
 docker exec -w /data/work agent-compose agent-compose scheduler run host-triage --json \
   --payload '{"case_id":"IR-...","action":"confirm","operator":"oncall-a","reason":"授权核对完成","revision":1}'
 ```
@@ -117,10 +91,13 @@ python3 -m collector.triage_case --collect --case-file /tmp/case.json \
 
 ## 测试
 
+在项目根目录执行。杭州 Linux 隔离环境的回归结果为 Node **236/236**、Python **178/178**（0 跳过）。不同平台的跳过项以测试输出为准。[本次回归](docs/evidence/docs-sync-20261212.md)列出验证范围，[进度记录](docs/progress.md)保留各轮结果。
+
 ```bash
-npm test                       # Node 225（含 BFF/调度客户端）
-python -m unittest discover -s tests   # Python 177
-node tools/check-doc-links.mjs         # 文档链接
+npm test
+python3 -m unittest discover -s tests
+node tools/build-project.mjs --check
+node tools/check-doc-links.mjs
 ```
 
 ## 代码结构
@@ -128,11 +105,11 @@ node tools/check-doc-links.mjs         # 文档链接
 | 路径 | 说明 |
 |---|---|
 | `server/bff-api.mjs`、`server/bff-standalone.mjs` | 前端 BFF：登录/会话/CSRF、触发 scheduler、报告查看、案件动作 |
-| `server/scheduler-client.mjs` | 只读调用 agent-compose scheduler（CLI 或 Docker Engine API） |
-| `server/report-store.mjs` | Guest 报告列表/读取（目录固定、文件名白名单） |
+| `server/scheduler-client.mjs` | 通过 CLI 或 Docker Engine API 查询和触发调度任务 |
+| `server/report-store.mjs` | 报告合并、运行关联、研判摘要提取和只读下载 |
 | `server/web/bff.*` | 前端页面 |
 | `agent/scheduler.js`、`agent/triage/scheduler.js` | 生成 `agent-compose.yml` 的调度源码 |
-| `agent/main.mjs`、`agent/triage/main.mjs` | Guest 工作流：取数、规则、模型、报告 |
+| `agent/host-baseline/main.mjs`、`agent/triage/main.mjs` | Guest 工作流：取数、规则、模型、报告 |
 | `services/baseline-evidence/`、`services/host-evidence/` | OctoBus 只读证据服务（proto + 逻辑 + 入口） |
 | `knowledge/`、`schemas/` | 规则/资产策略/案件知识与 JSON 契约 |
 | `deploy/` | compose、Guest 镜像、bootstrap、数据卷 |
@@ -146,11 +123,11 @@ node tools/check-doc-links.mjs         # 文档链接
 |---|---|
 | **[当前开发交接](docs/handoff-current.md)** | **先读：部署现状、已完成/待办、操作命令与接手约束** |
 | [前端 BFF 部署](docs/deploy-bff.md) | BFF 容器、环境变量、端口与安全边界 |
-| [控制面/旧链路部署](docs/deploy-control-plane.md) | agent-compose、OctoBus、证书与历史部署 |
+| [接手提示词](docs/handoff-prompt.md) | 只读核对步骤、回归与优先级 |
 | [上游与集成](docs/upstream.md) | agent-compose/OctoBus 版本、capset 与 RPC |
 | [主机应急](docs/host-triage.md) | 案件、证据组、结论/处置契约 |
-| [基线契约](docs/contracts.md) | 资产基线、报告与状态机 |
-| [验收清单](docs/acceptance.md) | 验收项与证据 |
+| [主机基线](docs/host-baseline.md) · [资产基线契约](docs/contracts.md) | 主机巡检规则和早期资产基线契约 |
+| [验收清单](docs/acceptance.md) | X13–X21 的验收范围、发布状态与证据 |
 | [BFF 切换](docs/evidence/stage8-bff-cutover.md)、[迁移与验收](docs/evidence/stage9-migration-and-acceptance.md) | 46443 登录、触发、报告下载/筛选、案件动作与截图 |
 | [OctoBus 授权审计](docs/evidence/octobus-authorization-audit.md) | service→instance→capset→token 与方法绑定、访问日志 |
 | [杭州→北京 SSH 通道](docs/evidence/bj-ssh-channel.md) | 专用密钥、forced command、拉取 timer 与安全边界 |
@@ -169,11 +146,7 @@ node tools/check-doc-links.mjs         # 文档链接
 
 ## 已知限制与下一步
 
-- 前端：报告仍是原始 Markdown（未做 HTML 表格渲染）、运行日志详情/操作审计展示待补；搜索与下载已支持。
-- 应急：真实正常/可疑/证实案例不足；第二 OS 案件待补；人工动作以 Guest SQLite 状态为准。
-- 基线/应急：已接 lab-a 与北京 CentOS 7.9 两台真实主机；Ubuntu 目标机尚未接入。
-- 北京机证据经杭州→北京受控 SSH 通道每 15 分钟拉取；密钥轮换/失败告警待补。
-- 基线 FILE-002 两台主机均为 unknown（尚无关键文件哈希参考基线）。
-- OctoBus：token 仍为长期静态值，缺轮换/过期与审计导出；已核对方法与实例最小权限。
-- 运维：容器日志未轮转、备份需手动、证书无自动续期/CRL。
-- 告警降噪：暂停，等人工复核真值。
+- `lab-a` 已覆盖 Ubuntu 控制宿主机，独立 Ubuntu 目标机仍待接入。主机应急还需补充不同结论的真实案例。
+- 中文控制台与报告关联已核对线上资源和容器内真实数据。登录后的新版交互通过固定样本测试，真实操作员点选仍待复核。运行日志详情和操作审计页面待补。
+- 两台主机的 `FILE-002` 尚缺参考基线。风险评分仍需校准及接入验证。历史试算不回填既有报告。
+- 备份、日志轮转、证书续期、凭据轮换和失败告警等事项见[路线图](docs/roadmap-gap-analysis.md)。告警降噪按用户决定暂停，等待人工复核数据。

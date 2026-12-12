@@ -1,8 +1,8 @@
-# 开发现状与交接（2026-12-10）
+# 开发阶段快照（2026-12-10）
 
-> 给下一位接手的大模型/开发者。先读本文件，再读 `AGENTS.md`、`docs/progress.md`、`docs/superpowers/plans/2026-12-08-implementation.md`。
-> 新会话交接时，可直接把 [`docs/handoff-prompt.md`](handoff-prompt.md) 的整段提示词作为第一条消息。
-> 写作时 HEAD：`296f41f`；其后有文档同步提交，当前 HEAD 与 `origin/main` 位置以 `git log -1` / `git log --oneline origin/main -2` 为准。
+> 交接请先读[当前开发交接](handoff-current.md)与[路线图缺口](roadmap-gap-analysis.md)。以下内容记录 2026-12-10 的进度与验收范围。
+
+> 写作时 HEAD 为 `296f41f`。新会话可使用[当前接手提示词](handoff-prompt.md)。
 
 ## 1. 一句话状态
 

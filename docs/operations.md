@@ -1,6 +1,6 @@
-# 控制面与 Agent 运维手册
+# 旧控制面与 Agent 运维手册（历史记录）
 
-适用于当前部署：杭州 `control-plane` 容器 + 北京 CentOS 7.9 `baseline-agent`。
+> 杭州 `control-plane` 和北京常驻 Agent 已停用。以下命令仅用于追溯旧部署。现行服务核对见[当前交接](handoff-current.md)，控制台验证见 [BFF 部署说明](deploy-bff.md)。
 
 ## 1. 健康检查
 
