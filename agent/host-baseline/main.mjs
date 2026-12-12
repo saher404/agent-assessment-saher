@@ -1,6 +1,7 @@
 // 主机基线 Guest 工作流：从 OctoBus baseline-evidence 读主机事实快照，
 // 调用镜像内 Python 规则评估 15 条基线，生成报告。不直接访问宿主机。
-import { mkdirSync, spawnSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
