@@ -89,6 +89,37 @@ class AgentTests(unittest.TestCase):
             agent.report("task-3", "e", "succeeded", result={"counts": {}})
 
 
+    def test_profile_exception_downgrades_fail(self):
+        collector = Collector(
+            runner_for({("ufw", "status"): "Status: inactive\n"}),
+            host_id="lab-a",
+            clock=lambda: "2026-12-11T00:00:00Z",
+            process_reader=lambda: {"status": "ok", "scanned": 50, "suspicious": []},
+        ).collect()
+        profile = {
+            "exceptions": [
+                {
+                    "rule_id": "FW-001",
+                    "reason": "lab network firewall handled upstream",
+                    "owner": "ops",
+                    "expires_at": "2027-01-01",
+                }
+            ]
+        }
+        transport = FakeTransport(
+            claim_body={
+                "task": {"taskId": "task-p", "workflow": "baseline", "scope": {"profile": profile}},
+                "envelope": "v1.p",
+            }
+        )
+        agent = AgentClient(transport, host_id="lab-a", collector_factory=lambda: collector)
+        result = agent.run_once()
+        self.assertTrue(result["ok"])
+        report = transport.report_call()["body"]["result"]
+        firewall = next(item for item in report["findings"] if item["rule_id"] == "FW-001")
+        self.assertEqual(firewall["status"], "excepted")
+        self.assertTrue(report["exceptions"])
+
     def test_rejects_unsupported_workflow(self):
         transport = FakeTransport(
             claim_body={"task": {"taskId": "task-3", "workflow": "alert"}, "envelope": "v1.y.z"}

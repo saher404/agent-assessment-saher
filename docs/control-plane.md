@@ -121,6 +121,9 @@ npm run start:control-plane                         # 仅 127.0.0.1:8787
 
 - 环境变量：`MODEL_BASE_URL`（如 `https://api.deepseek.com`）、`MODEL_API_KEY`、`MODEL_NAME`（默认 `deepseek-flash`）、
   `MODEL_TIMEOUT_MS`；未配置时接口返回 503，不影响其它功能。
+- baseline 任务 `scope.profile` 可携带例外（`exceptions[{rule_id,reason,owner,expires_at}]`，到期日 `YYYY-MM-DD`），
+  Agent 会校验并只把 `fail` 降级为 `excepted`，报告含 `exceptions`；host-triage `scope.maintenance_authorizations`
+  可携带运维授权记录，Agent 生成 maintenance 证据包。
 - `POST /api/v1/tasks/{id}/review {hostId?}` 仅对 `succeeded` 主机生效；模型只看到规则事实摘要（规则 ID/状态/覆盖/版本），
   输出经结构校验（结论枚举、证据引用必须是已有规则、处置必须带 `requires_approval`），保存到任务
   `hosts[host].modelAdvisory` 并写审计 `model_review`。

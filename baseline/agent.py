@@ -133,7 +133,13 @@ class AgentClient:
             return {"ok": False, "idle": False, "error_class": "unsupported_workflow"}
         try:
             evidence = self.collector_factory()
-            report = evaluate(evidence)
+            profile = (task.get("scope") or {}).get("profile")
+            if profile is not None:
+                from baseline.exceptions import validate_profile
+                from baseline.rules import RULES
+
+                validate_profile(profile, {rule["id"] for rule in RULES})
+            report = evaluate(evidence, profile=profile)
             result = {
                 "rules_version": report["rules_version"],
                 "platform": {
@@ -147,6 +153,7 @@ class AgentClient:
                     for item in report["findings"][:MAX_FINDINGS_IN_RESULT]
                 ],
                 "coverage": report.get("coverage"),
+                "exceptions": report.get("exceptions"),
             }
             self.report(task_id, envelope, "succeeded", result=result)
             return {

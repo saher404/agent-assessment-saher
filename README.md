@@ -25,7 +25,7 @@
 | 告警降噪 | `alerts/{normalize,suppress,store,review,evaluate,cli}.py` | [docs/alerts.md](docs/alerts.md) |
 | 切换预案 | `docs/switchover-plan.md` | 未执行，需用户批准 |
 
-当前测试：Node **220/220**、Python **172**（本机；含 2 项需本机 Node 的跨语言 E2E，云端宿主无 Node 时跳过）。扩展阶段状态与待授权事项见 [`docs/handoff-expansion.md`](docs/handoff-expansion.md)。
+当前测试：Node **220/220**、Python **174**（本机；含 2 项需本机 Node 的跨语言 E2E，云端宿主无 Node 时跳过）。扩展阶段状态与待授权事项见 [`docs/handoff-expansion.md`](docs/handoff-expansion.md)。
 
 现云端周期性基线巡检与主机溯源轮询属于测试性任务；新系统接替并验收后按计划停用，停用前需单独确认，不提前停机，历史数据保留。
 

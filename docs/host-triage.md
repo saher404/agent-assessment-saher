@@ -115,7 +115,9 @@ H01 优先在已授权的隔离测试账户采集真实正常维护记录。H02 
 ## Stage 3 控制面接入（2026-12-12）
 
 - 控制面 `host-triage` 任务通过 `scope` 传递案件参数：
-  `{case_id, revision, window:{start,end}, groups:[auth,activity,maintenance], allowed_accounts:[...], maintenance_path?}`。
+  `{case_id, revision, window:{start,end}, groups:[auth,activity,maintenance], allowed_accounts:[...], maintenance_path?,
+maintenance_authorizations?}`；`maintenance_authorizations` 由 operator 提供授权记录（ticket/operator_ref/granted_from/granted_to/
+action_class/target），用于在无法读取主机授权文件时补齐 maintenance 证据。
 - 目标机 Agent 用 `collector` 生成本地证据包（`baseline/triage_agent.py`），只含白名单事件；窗口 ≤24 小时，
   单组事件上限 2000，未在 `allowed_accounts` 中的成功登录会被过滤（失败登录保留作线索）。
 - 控制面在报告阶段复用 `agent/triage/rules.mjs` 的 `evaluateTriage` 产出规则结论；手动“模型研判”复用

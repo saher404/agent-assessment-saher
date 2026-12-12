@@ -44,6 +44,9 @@ def validate_scope(scope):
         raise TriageScopeError("window.end 必须晚于 start")
     if (end - start).total_seconds() > MAX_WINDOW_SECONDS:
         raise TriageScopeError("窗口不能超过 24 小时")
+    authorizations = scope.get("maintenance_authorizations", [])
+    if not isinstance(authorizations, list) or any(not isinstance(item, dict) for item in authorizations):
+        raise TriageScopeError("maintenance_authorizations 必须是对象数组")
     groups = scope.get("groups", list(GROUPS))
     if not isinstance(groups, list) or not groups or any(group not in GROUPS for group in groups):
         raise TriageScopeError("groups 必须是 auth/activity/maintenance 的非空子集")
@@ -57,6 +60,7 @@ def validate_scope(scope):
         "groups": groups,
         "allowed_accounts": allowed_accounts,
         "maintenance_path": scope.get("maintenance_path"),
+        "maintenance_authorizations": authorizations,
     }
 
 
@@ -67,6 +71,12 @@ def collect_triage(scope, host_id, sources_factory=None):
     )
     sources = factory()
     reads = sources.read(parsed["window"])
+    if parsed["maintenance_authorizations"]:
+        reads["maintenance"] = {
+            "status": "ok",
+            "records": parsed["maintenance_authorizations"],
+            "notes": ["operator-provided authorizations"],
+        }
     packages = {}
     for group in parsed["groups"]:
         document, canonical = build_package(

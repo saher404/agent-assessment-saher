@@ -45,6 +45,29 @@ class TriageAgentTests(unittest.TestCase):
         self.assertEqual(len(result["packages"]["auth"]["sha256"]), 64)
         self.assertEqual(auth["events"][0]["evidence_id"], auth["package_id"])
 
+    def test_operator_authorization_becomes_maintenance_package(self):
+        scope = {
+            **SCOPE,
+            "groups": ["auth", "maintenance"],
+            "maintenance_authorizations": [
+                {
+                    "operator_ref": "ops-1",
+                    "granted_from": "2026-12-11T00:10:00Z",
+                    "granted_to": "2026-12-11T00:50:00Z",
+                    "action_class": "ssh_login",
+                    "target": "lab-a",
+                    "ticket": "CHG-1",
+                    "decision": "approved",
+                }
+            ],
+        }
+        result = collect_triage(scope, "lab-a", sources_factory=lambda: FakeSources(READS))
+        self.assertIn("maintenance", result["packages"])
+        maintenance = result["packages"]["maintenance"]["document"]
+        self.assertEqual(len(maintenance["events"]), 1)
+        self.assertEqual(maintenance["events"][0]["event_type"], "maintenance_authorization")
+        self.assertEqual(maintenance["events"][0]["result"], "success")
+
     def test_rejects_bad_scope(self):
         with self.assertRaises(TriageScopeError):
             collect_triage({**SCOPE, "case_id": "X-1"}, "lab-a", sources_factory=lambda: FakeSources(READS))

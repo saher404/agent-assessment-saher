@@ -129,7 +129,7 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X04 | 基线规则 14 条、未知不判 pass、角色/例外到期 | 已验证（Ubuntu 24.04 真实） | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md) |
 | X05 | Debian/CentOS 7.9 真实主机兼容与 EOL 决策 | 已验证（Ubuntu 24.04 + CentOS 7.9） | [stage2-centos.md](evidence/stage2-centos.md)、[stage2-devbox.md](evidence/stage2-devbox.md)；Debian 未单独实测 |
 | X06 | 受限调查循环、假设跟踪、双层结论、跨主机守卫/聚合 | 已验证（单元/契约） | [host-triage.md](host-triage.md)；真实两 OS 主机验收未做 |
-| X07 | 告警归一化/降噪/决策库/研判/留出指标 | 已验证（构造样本） | [alerts.md](alerts.md)、[stage4-alerts-eval.md](evidence/stage4-alerts-eval.md) |
+| X07 | 告警归一化/降噪/决策库/研判/留出指标 | **暂停（用户决定）**：无人工复核真值，真实盲测暂不可行；构造样本仍在 | [alerts.md](alerts.md)、[stage4-alerts-eval.md](evidence/stage4-alerts-eval.md) |
 | X08 | 控制台登录、会话/CSRF、设备/任务/报告/告警/审计页 | 已验证（HTTP 级 + 无头 Edge 冒烟 + 六页截图/明细渲染） | [stage5-ui-verification.md](evidence/stage5-ui-verification.md)；设备批准/撤销/轮换与任务发布的人工交互验收未做 |
 | X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
 | X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
@@ -138,4 +138,4 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X13 | 手动模型研判（advisory）：只读事实、结构校验、报告展示、不改变判定 | 已验证（云端真实调用 deepseek-flash） | [stage5-model-advisory.md](evidence/stage5-model-advisory.md) |
 | X12 | 真实多主机试点与范围决策 | 试点已完成并转常驻（Ubuntu 24.04 + CentOS 7.9，公网受限 mTLS；用户确认长期开放与 systemd 常驻）；EOL/范围决策待用户 | [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md) |
 
-结论：X01–X04、X06–X10 已验证；X05、X11、X12 需要用户授权或真实目标主机；X08 的人工浏览器验收仍列为待办。
+结论：X01–X04、X06–X10、X13–X14 已验证；X05、X11、X12 需要用户授权或真实目标主机；X07 按用户决定暂停；X08 的人工浏览器验收仍列为待办。
