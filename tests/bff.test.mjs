@@ -68,15 +68,14 @@ async function login(base, token) {
 test("scheduler client 构造 CLI 参数并解析 JSON", async () => {
   const calls = [];
   const client = createSchedulerClient({
-    execFile: async (cmd, args) => {
-      calls.push({ cmd, args });
-      return { stdout: JSON.stringify({ ok: true, runs: [{ run_short_id: "r1" }] }) };
+    runner: async (args) => {
+      calls.push({ args });
+      return JSON.stringify({ ok: true, runs: [{ run_short_id: "r1" }] });
     },
   });
   const result = await client.run("baseline-scanner", { snapshot_id: "lab-a-1" });
   assert.equal(result.ok, true);
-  assert.equal(calls[0].cmd, "docker");
-  assert.deepEqual(calls[0].args.slice(0, 7), ["exec", "-w", "/data/work", "agent-compose", "agent-compose", "scheduler", "run"]);
+  assert.deepEqual(calls[0].args.slice(0, 2), ["scheduler", "run"]);
   assert.ok(calls[0].args.includes("baseline-scanner"));
   assert.ok(calls[0].args.includes("--payload"));
   const runs = await client.runs(5);
@@ -84,7 +83,7 @@ test("scheduler client 构造 CLI 参数并解析 JSON", async () => {
 });
 
 test("scheduler client 拒绝非法 agent 与非法输出", async () => {
-  const client = createSchedulerClient({ execFile: async () => ({ stdout: "not-json" }) });
+  const client = createSchedulerClient({ runner: async () => "not-json" });
   await assert.rejects(client.run("bad agent!"), (error) => error.kind === "invalid_input");
   await assert.rejects(client.status(), (error) => error.kind === "invalid_output");
 });

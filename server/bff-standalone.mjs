@@ -5,7 +5,7 @@ import https from "node:https";
 import path from "node:path";
 
 import { createBffHandler } from "./bff-api.mjs";
-import { createSchedulerClient } from "./scheduler-client.mjs";
+import { createDockerExecRunner, createSchedulerClient } from "./scheduler-client.mjs";
 
 function required(env, name) {
   const value = env[name];
@@ -25,6 +25,15 @@ function buildConfig(env) {
     httpsKey: env.BFF_HTTPS_KEY ?? null,
     httpsCert: env.BFF_HTTPS_CERT ?? null,
     scheduler: createSchedulerClient({
+      runner:
+        env.BFF_SCHEDULER_TRANSPORT === "docker"
+          ? createDockerExecRunner({
+              socketPath: env.BFF_DOCKER_SOCKET ?? "/var/run/docker.sock",
+              container: env.BFF_SCHEDULER_CONTAINER ?? "agent-compose",
+              workdir: env.BFF_SCHEDULER_WORKDIR ?? "/data/work",
+              timeoutMs: Number(env.BFF_SCHEDULER_TIMEOUT_MS ?? 240000),
+            })
+          : undefined,
       container: env.BFF_SCHEDULER_CONTAINER ?? "agent-compose",
       workdir: env.BFF_SCHEDULER_WORKDIR ?? "/data/work",
       timeoutMs: Number(env.BFF_SCHEDULER_TIMEOUT_MS ?? 240000),
