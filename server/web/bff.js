@@ -160,6 +160,20 @@ async function submitCase(action, form) {
   form.reset();
 }
 
+async function restoreSession() {
+  try {
+    const data = await jsonApi("/api/v1/session");
+    csrf = data.csrf;
+    role = data.role;
+    setLoggedIn(true);
+    await Promise.all([loadOverview(), loadRuns(), loadReports()]);
+  } catch {
+    setLoggedIn(false);
+  }
+}
+
+restoreSession();
+
 $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   message("");

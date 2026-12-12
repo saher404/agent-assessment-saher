@@ -107,6 +107,9 @@ test("BFF：登录、查看、触发、viewer 拒绝与案件动作", async () =
     const viewer = await login(base, VIEWER);
     const overview = await fetch(`${base}/api/v1/overview`, { headers: { cookie: viewer.cookie } });
     assert.equal(overview.status, 200);
+    const session = await fetch(`${base}/api/v1/session`, { headers: { cookie: viewer.cookie } });
+    assert.equal(session.status, 200);
+    assert.equal((await session.json()).role, "viewer");
 
     const denied = await fetch(`${base}/api/v1/runs`, {
       method: "POST",

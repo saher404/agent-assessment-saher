@@ -105,6 +105,12 @@ export function createBffHandler({
     const parts = url.pathname.split("/").filter(Boolean);
     const method = req.method;
 
+    if (parts[2] === "session" && parts.length === 3 && method === "GET") {
+      const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+      const session = sessions.get(sessionId);
+      if (!session) throw new HttpError(401, "unauthenticated", "会话已过期");
+      return json(res, 200, { role: session.identity.role, csrf: session.csrf });
+    }
     if (parts[2] === "session" && parts.length === 3 && method === "POST") {
       const key = req.socket?.remoteAddress ?? "unknown";
       const verdict = rateLimiter.check(key, "login");
