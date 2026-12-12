@@ -75,7 +75,7 @@ exceptions=[]（无前端异常）
 
 ## 6. 限制
 
-- 北京机的快照/案件目前通过受控传输落到杭州证据卷（人工/脚本），未做常驻反向发布；
+- 北京机的快照/案件已由杭州经受控 SSH 通道拉取（15 分钟 timer，forced command），见 [bj-ssh-channel.md](bj-ssh-channel.md)；
 - 第二 OS 仍指 Ubuntu（当前两台均为 CentOS/Ubuntu 控制机，Ubuntu 目标机未接）；
 - 人工动作未回写 `case.json`（保留发布快照），以 Guest SQLite 状态为权威；
 - token 仍为长期静态值，待轮换/过期策略。

@@ -134,10 +134,11 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
 | X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
 | X11 | 停旧测试 cron 并保留旧数据 | 已验证（2026-12-12，用户批准） | [stage6-switchover.md](evidence/stage6-switchover.md) |
+| X17 | 杭州→北京受控 SSH 证据通道：专用密钥、from/restrict、forced command、定时拉取 | 已验证（shell 拒绝、基线/案件拉取成功） | [bj-ssh-channel.md](evidence/bj-ssh-channel.md) |
 | X16 | 主机基线/应急迁入 Guest、cron 恢复、OctoBus 授权审计、BFF 浏览器验收与旧链路归档 | 已验证（2026-12-12） | [stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md)、[octobus-authorization-audit.md](evidence/octobus-authorization-audit.md) |
 | X15 | 前端 BFF 只调用 agent-compose scheduler、只读展示 Guest 报告；直连控制面停用 | 已验证（HTTPS 46443，真实触发 baseline/host-triage） | [stage8-bff-cutover.md](evidence/stage8-bff-cutover.md) |
 | X14 | host-triage 控制面任务闭环（证据采集→规则→手动模型研判→报告/审计） | 已验证（CentOS 7.9 真机，insufficient 案例；operator 授权证据 maintenance 真机验证） | [stage3-control-plane-triage.md](evidence/stage3-control-plane-triage.md)、[stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md)；正常/可疑/证实案例与第二 OS 未做 |
 | X13 | 手动模型研判（advisory）：只读事实、结构校验、报告展示、不改变判定 | 已验证（云端真实调用 deepseek-flash） | [stage5-model-advisory.md](evidence/stage5-model-advisory.md) |
 | X12 | 真实多主机试点与范围决策 | 试点已完成并转常驻（Ubuntu 24.04 + CentOS 7.9，公网受限 mTLS；用户确认长期开放与 systemd 常驻）；EOL/范围决策待用户 | [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md) |
 
-结论：X01–X04、X06–X10、X13–X16 已验证；X05、X11、X12 需要用户授权或真实目标主机；X07 按用户决定暂停；X08 的人工浏览器验收仍列为待办。
+结论：X01–X04、X06–X10、X13–X17 已验证；X05、X11、X12 需要用户授权或真实目标主机；X07 按用户决定暂停；X08 的人工浏览器验收仍列为待办。

@@ -16,7 +16,8 @@
   └─ 前端 BFF（HTTPS 46443，登录/RBAC/CSRF）
        ├─ 触发/查询 agent-compose scheduler（daemon）
        └─ 只读展示 Guest 报告（deploy/data）
-  └─ 宿主机定时发布基线事实 / 发布应急案件（只写 OctoBus 证据卷）
+  └─ 杭州定时经受控 SSH 拉取北京证据（forced command，只读导出）
+  └─ 本机发布基线事实 / 应急案件（只写 OctoBus 证据卷）
              │
              ▼
       agent-compose daemon
@@ -150,6 +151,7 @@ node tools/check-doc-links.mjs         # 文档链接
 | [验收清单](docs/acceptance.md) | 验收项与证据 |
 | [BFF 切换](docs/evidence/stage8-bff-cutover.md)、[迁移与验收](docs/evidence/stage9-migration-and-acceptance.md) | 46443 登录、触发、报告下载/筛选、案件动作与截图 |
 | [OctoBus 授权审计](docs/evidence/octobus-authorization-audit.md) | service→instance→capset→token 与方法绑定、访问日志 |
+| [杭州→北京 SSH 通道](docs/evidence/bj-ssh-channel.md) | 专用密钥、forced command、拉取 timer 与安全边界 |
 | [旧链路归档](archive/legacy-control-plane/README.md) | 退出产品路径的组件与回退点 |
 | [进度记录](docs/progress.md)、[证据索引](docs/evidence/index.md) | 每轮变更与真机结果 |
 | [路线图缺口](docs/roadmap-gap-analysis.md) | 当前缺口与优先级（Stage 4 暂停） |
@@ -168,7 +170,7 @@ node tools/check-doc-links.mjs         # 文档链接
 - 前端：筛选/分页、运行日志详情、报告下载、操作审计展示待补。
 - 应急：真实正常/可疑/证实案例不足；第二 OS 案件待补；人工动作以 Guest SQLite 状态为准。
 - 基线/应急：已接 lab-a 与北京 CentOS 7.9 两台真实主机；Ubuntu 目标机尚未接入。
-- 北京机证据目前通过受控传输落到杭州证据卷，常驻远程发布待做。
+- 北京机证据经杭州→北京受控 SSH 通道每 15 分钟拉取；密钥轮换/失败告警待补。
 - OctoBus：token 仍为长期静态值，缺轮换/过期与审计导出；已核对方法与实例最小权限。
 - 运维：容器日志未轮转、备份需手动、证书无自动续期/CRL。
 - 告警降噪：暂停，等人工复核真值。
