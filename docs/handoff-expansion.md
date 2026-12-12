@@ -1,4 +1,6 @@
-# 扩展交接：当前状态与待授权事项
+# 扩展交接：当前状态与待授权事项（2026-12-11，已过时）
+
+> **已过时**：当前交接请看 [handoff-current.md](handoff-current.md)。本文仅保留历史记录。
 
 2026-12-11。本文是“多主机扩展”阶段的可交接快照；历史验收与 T10 收尾见 `docs/development-status.md`、`docs/progress.md`。
 

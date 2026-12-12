@@ -28,7 +28,7 @@ docker run -d --name agent-bff --restart always \
   -e BFF_HTTPS_PORT=46443 -e BFF_HTTPS_HOST=0.0.0.0 \
   -e BFF_HTTPS_KEY=/pki/server/server.key -e BFF_HTTPS_CERT=/pki/server/server.pem \
   -e BFF_SCHEDULER_TRANSPORT=docker \
-  --entrypoint node baseline-guest:t08 server/bff-standalone.mjs
+  --entrypoint node baseline-guest:t09 server/bff-standalone.mjs
 ```
 
 ## 3. 环境变量

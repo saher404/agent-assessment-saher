@@ -6,8 +6,9 @@
 
 > 当前状态（2026-12-12）：agent-compose daemon、OctoBus、两个 Guest 工作流（baseline-scanner / host-triage）
 > 与前端 BFF 已在云上联调；直连 Agent 的旧控制面路径已停用并归档。主机基线 15 条规则已迁入 Guest，
-> baseline 6 小时 / triage 15 分钟定时触发已恢复；BFF 浏览器点选验收通过。测试：Node **225/225**、
-> Python **177**（3 项环境相关跳过）。告警降噪（Stage 4）按用户决定**暂停**。
+> 报告含逐条观测/期望/证据/修复/验证与 Guest 模型深度分析；baseline 6 小时 / triage 15 分钟定时触发已恢复；
+> 杭州→北京受控 SSH 证据通道已启用；BFF 浏览器点选验收通过。测试：Node **225/225**、Python **178**。
+> 告警降噪（Stage 4）按用户决定**暂停**。
 
 ## 架构
 
@@ -21,8 +22,8 @@
              │
              ▼
       agent-compose daemon
-       ├─ baseline-scanner（Guest，baseline-guest:t08）
-       └─ host-triage（Guest，baseline-guest:t08）
+       ├─ baseline-scanner（Guest，baseline-guest:t09）
+       └─ host-triage（Guest，baseline-guest:t09）
              ├─ OctoBus RPC（service → instance → capset）只读取证
              ├─ Guest 模型服务（研判/规划，密钥在部署侧）
              └─ 报告写入持久卷
@@ -43,7 +44,7 @@
 | OctoBus 取数 | ✅ | 只读证据服务、capset 授权、Guest 侧 RPC 调用与审计；不向公网发布 |
 | 基线巡检 | ✅ | Guest `baseline-scanner`：15 条规则 + 逐条观测/期望/证据/修复/验证；Guest 模型输出优先级处置、分阶段整改与残余风险；lab-a + 北京 CentOS 7.9 双机验证 |
 | 主机应急 | ✅ | Guest `host-triage`：案件/证据组/登录会话/授权还原，规则结论 + 模型研判 + 报告；支持 confirm/reopen；已在 lab-a 与 bj-centos79 两台真实主机验证 |
-| 前端页面 | ✅ | 登录、运行列表、触发基线/应急、报告查看、案件确认/重开、项目与 Agent 状态 |
+| 前端页面 | ✅ | 登录、运行列表、目标主机选择、触发基线/应急、报告搜索/下载/查看、案件确认/重开、项目与 Agent 状态 |
 | 告警降噪 | ⏸ 暂停 | 确定性降噪/留出评测代码保留；无人工复核真值，真实盲测暂不可行 |
 | 旧直连控制面 | 已退出产品路径 | mTLS Agent 认领/上报、服务器直连模型仅保留代码参考；容器已停用 |
 
@@ -80,7 +81,7 @@ docker run -d --name agent-bff --restart always \
   -e BFF_HTTPS_PORT=46443 -e BFF_HTTPS_HOST=0.0.0.0 \
   -e BFF_HTTPS_KEY=/pki/server/server.key -e BFF_HTTPS_CERT=/pki/server/server.pem \
   -e BFF_SCHEDULER_TRANSPORT=docker \
-  --entrypoint node baseline-guest:t08 server/bff-standalone.mjs
+  --entrypoint node baseline-guest:t09 server/bff-standalone.mjs
 ```
 
 浏览器打开 `https://<host>:46443`，用 operator 令牌登录；页面可选 `lab-a` / `bj-centos79` 目标主机。
@@ -143,6 +144,7 @@ node tools/check-doc-links.mjs         # 文档链接
 
 | 文档 | 内容 |
 |---|---|
+| **[当前开发交接](docs/handoff-current.md)** | **先读：部署现状、已完成/待办、操作命令与接手约束** |
 | [前端 BFF 部署](docs/deploy-bff.md) | BFF 容器、环境变量、端口与安全边界 |
 | [控制面/旧链路部署](docs/deploy-control-plane.md) | agent-compose、OctoBus、证书与历史部署 |
 | [上游与集成](docs/upstream.md) | agent-compose/OctoBus 版本、capset 与 RPC |
@@ -167,10 +169,11 @@ node tools/check-doc-links.mjs         # 文档链接
 
 ## 已知限制与下一步
 
-- 前端：筛选/分页、运行日志详情、报告下载、操作审计展示待补。
+- 前端：报告仍是原始 Markdown（未做 HTML 表格渲染）、运行日志详情/操作审计展示待补；搜索与下载已支持。
 - 应急：真实正常/可疑/证实案例不足；第二 OS 案件待补；人工动作以 Guest SQLite 状态为准。
 - 基线/应急：已接 lab-a 与北京 CentOS 7.9 两台真实主机；Ubuntu 目标机尚未接入。
 - 北京机证据经杭州→北京受控 SSH 通道每 15 分钟拉取；密钥轮换/失败告警待补。
+- 基线 FILE-002 两台主机均为 unknown（尚无关键文件哈希参考基线）。
 - OctoBus：token 仍为长期静态值，缺轮换/过期与审计导出；已核对方法与实例最小权限。
 - 运维：容器日志未轮转、备份需手动、证书无自动续期/CRL。
 - 告警降噪：暂停，等人工复核真值。

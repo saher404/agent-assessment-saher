@@ -1,50 +1,62 @@
-# 路线图缺口分析（2026-12-12）
+# 路线图缺口分析（2026-12-12 17:20 现状）
 
-> 方向调整：用户确认**没有人工复核处置结果**，告警降噪真实盲测暂不可行，**Stage 4 暂停**；
-> 当前优先 Stage 3（主机应急排查）与 Stage 2（基线巡检）。
+> 方向：最终产品为 **BFF → agent-compose scheduler → Guest → OctoBus**；
+> 旧直连 mTLS 控制面已停用并归档。告警降噪（Stage 4）按用户决定**暂停**。
+> 详细交接见 [handoff-current.md](handoff-current.md)。
 
 ## 1. 各阶段状态
 
 | 阶段 | 状态 | 已有 | 主要缺口 |
 |---|---|---|---|
-| 1 控制面/设备身份 | ✅ | 注册审批撤销、任务状态机、幂等/租约、防重放、RBAC+host scope、SQLite、审计、限速、会话/CSRF、mTLS、心跳、证书轮换入口 | 证书自动续期/CRL；多实例会话；令牌轮换仅人工 |
-| 2 全主机基线 | ✅（Debian 未实测） | 15 条规则（新增 LOG-001 审计覆盖）；Ubuntu 24.04 + CentOS 7.9 真机；角色/例外（控制面任务 `scope.profile` 已生效）；进程路径；文件哈希漂移；Agent 常驻 | Debian 实测；启动项/登录历史；文件内容变更（仅哈希）；趋势/差异视图；控制台规则明细 |
-| 3 自主应急多主机 | 🟡 | 控制面 `host-triage` 任务闭环（Agent 证据包→规则→手动模型研判→报告/审计）；`maintenance_authorizations` 授权证据；跨主机守卫、多主机聚合、调查循环/假设跟踪/结论处置代码 | 正常/可疑/证实真实案例（当前仅 insufficient）；第二 OS 案件；控制台案件视图；调查循环尚未接控制面证据链；补证（新证据组）无回传通道 |
-| 4 告警研判降噪 | ⏸ 暂停 | 归一化、确定性降噪、维护窗口、决策库、CLI、留出评测、控制台只读报告页 | 用户无人工真值，真实盲测不可行；模型研判未接 CLI/UI；页面不能导入告警 |
-| 5 Web 控制台 | ✅ 基础 | 前端 BFF（登录/CSRF/RBAC）只触发 agent-compose scheduler、只读展示 Guest 报告、案件 confirm/reopen；46443 HTTPS；真实触发已验证 | 筛选/分页、运行日志详情、报告下载、操作审计 UI；BFF 的 docker.sock 权限需收敛 |
-| 6 切换停旧 | ✅ | 两个测试 cron 已移除，调度器为空，旧报告/案件保留 | 定期复核自然触发（人工） |
-| 7 授权试点 | ✅ 转常驻 | Ubuntu 24.04 + CentOS 7.9 同一任务；8788 长期开放；CentOS systemd 常驻 | EOL/范围决策；Debian；更多真实主机 |
+| 1 控制面/设备身份 | 归档 | 注册审批、任务状态机、mTLS、RBAC、SQLite、审计、限速 | 已退出产品路径；代码仅参考，不再部署 |
+| 2 全主机基线 | ✅ | Guest 15 条规则；lab-a + 北京 CentOS 7.9 真机；逐条观测/期望/证据/修复/验证；Guest 模型深度分析（P0/P1/P2、整改阶段、残余风险、兜底）；cron 6h | FILE-002 参考哈希未建立（unknown）；Ubuntu 目标机未接；报告仍为 Markdown 原文 |
+| 3 自主应急多主机 | ✅ 基础 | Guest host-triage：案件/证据组、受限调查循环、假设跟踪、结论/处置契约、模型研判；真实案件 `IR-20261212-BJ1/BJ2`；confirm/reopen 落 Guest SQLite | 正常/可疑/证实案例不足（当前多 insufficient）；Ubuntu 案件；BFF 案件列表/详情视图；案件发布仍靠 CLI |
+| 4 告警研判降噪 | ⏸ 暂停 | 归一化、确定性降噪、维护窗口、决策库、留出评测代码 | 用户无人工复核真值；不启动真实盲测 |
+| 5 Web 控制台 | ✅ 基础 | BFF 登录/CSRF/RBAC；触发基线/应急；目标主机选择；运行列表；报告搜索/下载/查看；案件 confirm/reopen；HTTPS 46443 | 报告 HTML 渲染、运行日志详情、操作审计 UI、分页；BFF 依赖 docker.sock |
+| 6 切换与调度 | ✅ | 旧直连控制面停止；旧资产采集 timer 停用；新 baseline 6h / triage 15m cron 恢复；旧数据保留 | 旧代码归档清理（非运行） |
+| 7 授权试点 | ✅ | lab-a + bj-centos79 两台真实主机；杭州→北京受控 SSH 证据通道；OctoBus 最小权限 | 更多主机、Ubuntu、EIP/密钥轮换 |
 
-## 2. 关键事实与风险
+## 2. 关键事实
 
-- **模型调用已存在但仅手动**：baseline 手动 advisory；host-triage 手动研判（deepseek-flash，单次约 1.5 万 tokens）。
-  轮询/调度不会自动调用，避免持续费用；模型不改变规则判定。
-- **应急闭环证据来源**：控制面证据包（目标机本地采集），不依赖 OctoBus；`maintenance` 不可读时可由 operator
-  通过 `maintenance_authorizations` 补齐。
-- **真实案例不足**：CentOS 仅有“登录成功 + 失败爆破 + 无动作 → insufficient”案例，缺正常/可疑/证实与第二 OS。
-- **基线覆盖域**：缺 audit/日志覆盖、启动项、登录历史；Debian 未实测；控制台缺规则明细视图。
-- **运维**：备份仅手动；容器日志无轮转上限；证书 90 天且无自动续期/CRL；无告警推送。
-- **单进程 SQLite**：多实例/共享会话未实现；限速为内存计数。
-- **测试**：Node 220、Python 174；缺真实两 OS 应急案件与浏览器人工交互验收。
-- **遗留组件**：OctoBus/agent-compose 仍在运行（调度停用），旧数据保留；未定义退役计划。
+- **执行面**：`agent-compose` 项目 `baseline-agent`，镜像 `baseline-guest:t09`；
+  两个 cron：`baseline-scan`（0 */6）、`host-triage-poll`（*/15，Asia/Shanghai）。
+- **取数**：Guest 经 OctoBus Connect RPC；`lab-evidence` 允许 lab-a/bj-centos79，
+  `lab-triage`/`bj-triage` 分主机；capset 方法最小化。
+- **证据来源**：lab-a 由宿主机 6h timer 发布 `host_facts`；bj-centos79 由杭州经
+  受限 SSH（专用密钥 + forced command + 15m timer）拉取。
+- **模型**：基线每次巡检 Guest 调 `deepseek-flash`（约 20s、数千 tokens）生成结构化深度分析；
+  失败时规则库兜底；模型不改变规则判定。
+- **BFF**：只调用 scheduler、只读报告；不直连 Agent/OctoBus/模型；挂 docker.sock 调 daemon。
+- **旧链路**：`control-plane` 停止、8787/8788 不再监听；`legacy-control-plane-retired-20261212` 标签；
+  CentOS 旧 `baseline-agent.service` 停用；旧数据保留。
 
-## 3. 建议优先级
+## 3. 已知风险
 
-| 优先级 | 事项 | 理由 |
+- GitHub 推送偶发 `Connection reset`，交接前核对本地/远端 HEAD；
+- BFF docker.sock 属管理员组件，来源地址/网络需收紧；
+- OctoBus token 长期静态，无轮换/到期；
+- SSH 通道依赖杭州 EIP 与专用 key，EIP 变更需同步 `from=`；
+- 监控、备份、日志轮转、证书续期未做；
+- 模型调用成本随主机数/巡检频率线性增长；
+- Stage 4 无真值，不能恢复盲测。
+
+## 4. 优先级
+
+| 优先级 | 事项 | 验收 |
 |---|---|---|
-| P0 | 应急真实案例（正常/可疑/证实）+ 第二 OS 案件 | 验证结论分布与跨平台证据，避免只有 insufficient |
-| P0 | 基线覆盖域：audit/日志覆盖、启动项、登录历史 | 补齐“巡检”实质内容，规则可验证 |
-| P1 | 控制台：基线明细/案件视图、筛选分页、报告下载、人工交互验收 | 功能已有但可读性与验收不足 |
-| P1 | 调查循环接控制面证据（规划→补证→结论） | 当前仅单次模型研判；补证需要 Agent 回传通道 |
-| P2 | 定时备份 + 容器日志轮转 | 小改动，需批准新增 timer/日志参数 |
-| P2 | Debian 实测、证书续期/CRL、监控告警 | 需测试机/额外设计 |
-| P⏸ | 告警降噪真实盲测 | 用户决定暂停，等待人工真值 |
+| P0 | Ubuntu 目标机接入（OctoBus 实例/白名单/发布通道） | 基线 + 应急报告成功，审计可见 |
+| P0 | BFF 报告 HTML 渲染（表格/逐条卡片/下载保留） | 浏览器点选可读 |
+| P1 | FILE-002 参考哈希生成与复测 | unknown→pass/fail |
+| P1 | OctoBus token 轮换/到期、审计导出 | 新 token 生效、旧 token 失效 |
+| P1 | 备份/日志轮转/证书续期/失败告警 | timer 成功、有上限、有通知 |
+| P2 | BFF 去 docker.sock（受限 daemon API） | 无 socket 可触发 |
+| P2 | 正常/可疑/证实案例 + Ubuntu 第二 OS | 四类结论覆盖 |
+| ⏸ | 告警降噪真实盲测 | 等人工真值 |
 
-## 4. 当前可演示闭环
+## 5. 当前可演示闭环
 
-1. 设备注册→批准→证书/mTLS 接入；
-2. 任务页发布 baseline → Ubuntu/CentOS 常驻 Agent 30 秒内认领 → 报告（含例外）；
-3. 任务页发布 host-triage（案件/窗口/允许账号/授权）→ 证据包 → 规则结论 → 手动模型研判 → 报告；
-4. 设备心跳、审计 CSV、告警只读报告。
-
-`alert` 任务仍无消费者（Stage 4 暂停，属预期）。
+1. BFF 登录（46443）→ 选 `lab-a` / `bj-centos79`；
+2. 触发基线 → Guest 经 OctoBus 取快照 → 15 条规则 → 模型深度分析 → 报告（搜索/下载/查看）；
+3. 触发应急（或发布北京案件）→ Guest 调查/模型 → 报告 → confirm/reopen；
+4. OctoBus `logs` 展示 capset/instance/method 调用；
+5. `scheduler ls/runs` 展示 cron 与手动触发。

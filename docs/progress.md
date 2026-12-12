@@ -387,3 +387,23 @@ Node 全量 **174/174**；Python **123**（本机含 2 项跨语言 E2E）。REA
 ### Stage 0 完成（2026-12-11）
 
 退出条件核对：数据一致性/发布恢复/来源覆盖/观测性风险均有先红后绿回归；测试性 cron 清单与停用/回滚预案写入 [证据汇总](evidence/stage0-baseline.md)；全程无未授权云端变更（未部署、未停任务、未动真实案件）。验证：云端 Node 123/123、Python 60/60、build --check 一致；本机 Python 60（3 项 POSIX 专用跳过）。唯一保留限制：历史窗口时区按采集时偏移，已在报告与证据中标注。Stage 0 收口，下一步 Stage 1：统一任务模型、设备注册/证书与模拟 Agent 契约测试。
+
+
+## 交接快照（2026-12-12 17:20）
+
+最终链路：**BFF → agent-compose scheduler → Guest → OctoBus**；旧直连 mTLS 控制面停止并归档
+（tag `legacy-control-plane-retired-20261212`）。两台真实目标机：lab-a（Ubuntu 控制机）、
+bj-centos79（北京 CentOS 7.9）。
+
+- Guest 镜像 `baseline-guest:t09`；项目 `baseline-agent` 两个 Agent；
+- cron：baseline `0 */6 * * *`、triage `*/15 * * * *`（Asia/Shanghai）；
+- OctoBus：baseline-evidence + host-evidence；lab-evidence 允许两主机，lab-triage/bj-triage 分主机；
+- 基线 15 条规则 + 逐条观测/期望/证据/修复/验证 + Guest 模型深度分析（P0/P1/P2、整改阶段、兜底）；
+- 应急案件 `IR-20261212-BJ1/BJ2` 经 OctoBus；BFF confirm/reopen 落 Guest SQLite；
+- 杭州→北京受控 SSH：专用 key、from/restrict/forced command、known_hosts、15m 拉取 timer；
+- BFF 46443：登录/CSRF/主机选择/触发/报告搜索下载/案件动作；headless 点选通过；
+- 测试：Node 225/225、Python 178、文档链接 241/241；`build-project --check` 一致；
+- 旧资产采集 `baseline-collector.timer` 停用；lab-a 基线发布 timer 6h；北京拉取 timer 15m。
+
+**交接文档：[handoff-current.md](handoff-current.md)。** 待办与风险见其第 9–10 节；测试数字以最后全量运行
+和 `progress.md` 后续记录为准。
