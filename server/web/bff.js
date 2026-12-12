@@ -109,6 +109,7 @@ async function triggerRun(agent, payload, label) {
 function reportRow(report) {
   const tr = document.createElement("tr");
   tr.appendChild(cell(report.name));
+  tr.appendChild(cell(report.host ?? "-"));
   tr.appendChild(cell(report.workflow));
   tr.appendChild(cell(`${report.size} B`));
   tr.appendChild(cell(report.updated_at));

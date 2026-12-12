@@ -34,6 +34,7 @@ function summaryOf(file, fullPath, workflow) {
     try {
       const doc = JSON.parse(readFileSync(fullPath, "utf8"));
       summary.verdict = doc.verdict ?? doc.result?.verdict ?? null;
+      summary.host = doc.host_id ?? doc.host?.host_id ?? null;
       summary.status = doc.status ?? null;
       summary.case_id = doc.case_id ?? doc.case?.case_id ?? null;
       summary.rules_version = doc.rules_version ?? null;
@@ -59,7 +60,7 @@ export function listReports(root, workflow, { limit = 50, query = "" } = {}) {
     .map((entry) => summaryOf(entry.name, path.join(dir, entry.name), workflow))
     .filter((item) => {
       if (!needle) return true;
-      return [item.name, item.id, item.verdict, item.status, item.case_id].filter(Boolean).join(" ").toLowerCase().includes(needle);
+      return [item.name, item.id, item.verdict, item.status, item.case_id, item.host].filter(Boolean).join(" ").toLowerCase().includes(needle);
     })
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const capped = files.slice(0, Math.max(1, Math.min(limit, 200)));
