@@ -49,7 +49,7 @@ export function createLiveAdapter({
   return {
     name: "live",
     model,
-    async generate(prompt, { system } = {}) {
+    async generate(prompt, { system, maxOutputTokens = 2000 } = {}) {
       const callId = `model-${randomUUID()}`;
       const startedAt = new Date().toISOString();
       let response;
@@ -66,7 +66,7 @@ export function createLiveAdapter({
               { role: "system", content: [{ type: "input_text", text: system ?? "" }] },
               { role: "user", content: [{ type: "input_text", text: prompt }] },
             ],
-            max_output_tokens: 2000,
+            max_output_tokens: maxOutputTokens,
           }),
           signal: AbortSignal.timeout(timeoutMs),
         });

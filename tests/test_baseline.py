@@ -259,3 +259,14 @@ class AuditRuleTests(unittest.TestCase):
     def test_auditd_unknown_is_unknown(self):
         finding = self._finding({("systemctl", "is-active", "auditd"): {"status": "missing", "stdout": "", "stderr": ""}})
         self.assertEqual(finding["status"], "unknown")
+
+
+class RuleMetaTests(unittest.TestCase):
+    def test_findings_include_action_meta(self):
+        evidence = Collector(runner_for(), host_id="lab-a", clock=lambda: "2026-12-11T00:00:00Z").collect()
+        report = evaluate(evidence)
+        for finding in report["findings"]:
+            self.assertIn("observed", finding)
+            self.assertTrue(finding.get("expected"), finding["rule_id"])
+            self.assertTrue(finding.get("remediation"), finding["rule_id"])
+            self.assertTrue(finding.get("validation"), finding["rule_id"])

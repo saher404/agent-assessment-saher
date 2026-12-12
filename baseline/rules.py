@@ -328,6 +328,14 @@ def evaluate(evidence, profile=None, now=None, hash_reference=None):
         from baseline.exceptions import apply_exceptions
 
         findings, exception_notes = apply_exceptions(findings, profile, now=now)
+    from baseline.rule_meta import RULE_META
+
+    for finding in findings:
+        meta = RULE_META.get(finding.get("rule_id"), {})
+        finding.setdefault("observed", finding.get("detail"))
+        for key in ("check", "expected", "risk", "remediation", "validation"):
+            if key in meta and not finding.get(key):
+                finding[key] = meta[key]
     counts = {}
     for finding in findings:
         counts[finding["status"]] = counts.get(finding["status"], 0) + 1
