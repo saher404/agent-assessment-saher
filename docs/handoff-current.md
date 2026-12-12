@@ -1,6 +1,7 @@
 # 当前开发交接（2026-12-12 17:20 +08）
 
 > **下一个接手者先读本文，再读 `AGENTS.md`、`README.md`、`docs/progress.md`。**
+> 可直接复制 [handoff-prompt.md](handoff-prompt.md) 作为新会话的第一条消息。
 > 本文替代 `docs/development-status.md` 与 `docs/handoff-expansion.md` 的旧状态；旧文保留仅作历史。
 > 当前本地 HEAD：`43643c6`（GitHub 连通性不稳定，远端可能落后，先 `git status` / `git log origin/main -2` 核对）。
 
