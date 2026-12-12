@@ -44,7 +44,7 @@ function summaryOf(file, fullPath, workflow) {
   return summary;
 }
 
-export function listReports(root, workflow, { limit = 50 } = {}) {
+export function listReports(root, workflow, { limit = 50, query = "" } = {}) {
   const dir = rootFor(root, workflow);
   let entries;
   try {
@@ -53,9 +53,14 @@ export function listReports(root, workflow, { limit = 50 } = {}) {
     if (error.code === "ENOENT") return [];
     throw new ReportError("unavailable", "报告目录不可读");
   }
+  const needle = String(query ?? "").trim().toLowerCase();
   const files = entries
     .filter((entry) => entry.isFile() && NAME_PATTERN.test(entry.name))
     .map((entry) => summaryOf(entry.name, path.join(dir, entry.name), workflow))
+    .filter((item) => {
+      if (!needle) return true;
+      return [item.name, item.id, item.verdict, item.status, item.case_id].filter(Boolean).join(" ").toLowerCase().includes(needle);
+    })
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const capped = files.slice(0, Math.max(1, Math.min(limit, 200)));
   // 同一报告同时有 json/md 时只保留较新的格式条目，避免列表成对出现

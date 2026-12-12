@@ -159,19 +159,24 @@ export function createBffHandler({
     if (parts[2] === "reports" && parts.length === 3 && method === "GET") {
       identity(req);
       const workflow = url.searchParams.get("workflow");
+      const query = url.searchParams.get("q") ?? "";
       const limit = Number(url.searchParams.get("limit") ?? 30);
       const effective = Number.isFinite(limit) ? limit : 30;
-      if (workflow) return json(res, 200, { workflow, reports: listReports(dataDir, workflow, { limit: effective }) });
+      if (workflow) return json(res, 200, { workflow, reports: listReports(dataDir, workflow, { limit: effective, query }) });
       return json(res, 200, {
-        reports: [...listReports(dataDir, "baseline", { limit: effective }), ...listReports(dataDir, "triage", { limit: effective })].sort(
-          (a, b) => b.updated_at.localeCompare(a.updated_at)
-        ),
+        reports: [
+          ...listReports(dataDir, "baseline", { limit: effective, query }),
+          ...listReports(dataDir, "triage", { limit: effective, query }),
+        ].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
       });
     }
 
     if (parts[2] === "reports" && parts.length === 5 && method === "GET") {
       identity(req);
       const report = readReport(dataDir, parts[3], parts[4]);
+      if (url.searchParams.get("download") === "1") {
+        res.setHeader("content-disposition", `attachment; filename="${report.name.replace(/[^A-Za-z0-9._-]/g, "_")}"`);
+      }
       return text(res, 200, report.body, report.contentType);
     }
 

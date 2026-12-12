@@ -104,6 +104,11 @@ function reportRow(report) {
   tr.appendChild(cell(report.updated_at));
   tr.appendChild(cell(report.verdict ?? report.status ?? "-"));
   const actions = document.createElement("td");
+  const download = document.createElement("a");
+  download.href = `/api/v1/reports/${report.workflow}/${encodeURIComponent(report.name)}?download=1`;
+  download.textContent = "下载";
+  download.style.marginRight = "10px";
+  actions.appendChild(download);
   const view = document.createElement("button");
   view.className = "link";
   view.textContent = "查看";
@@ -123,7 +128,11 @@ function reportRow(report) {
 
 async function loadReports() {
   const workflow = $("report-workflow").value;
-  const data = await jsonApi(`/api/v1/reports${workflow ? `?workflow=${encodeURIComponent(workflow)}` : ""}`);
+  const query = $("report-q").value.trim();
+  const params = new URLSearchParams();
+  if (workflow) params.set("workflow", workflow);
+  if (query) params.set("q", query);
+  const data = await jsonApi(`/api/v1/reports${params.toString() ? `?${params}` : ""}`);
   const body = $("reports").querySelector("tbody");
   body.textContent = "";
   for (const report of data.reports ?? []) body.appendChild(reportRow(report));
@@ -184,6 +193,9 @@ $("run-triage").addEventListener("click", () => triggerRun("host-triage", {}, "�
 $("refresh-runs").addEventListener("click", () => loadRuns().catch((error) => message(error.message)));
 $("refresh-reports").addEventListener("click", () => loadReports().catch((error) => message(error.message)));
 $("report-workflow").addEventListener("change", () => loadReports().catch((error) => message(error.message)));
+$("report-q").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") loadReports().catch((error) => message(error.message));
+});
 
 $("case-form").addEventListener("submit", (event) => {
   event.preventDefault();
