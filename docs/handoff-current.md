@@ -1,9 +1,9 @@
-# 当前开发交接（2026-12-12，北京时间）
+# 当前开发交接（2026-12-13，北京时间）
 
 > **下一个接手者先读本文，再读 `AGENTS.md`、`README.md`、`docs/progress.md`。**
 > 可直接复制 [handoff-prompt.md](handoff-prompt.md) 作为新会话的第一条消息。
 > 本文替代 `docs/development-status.md` 与 `docs/handoff-expansion.md` 的旧状态；旧文保留仅作历史。
-> 此轮本地与杭州机以 `a097ac0` 为基线。X19–X21 包含工作树修改和新增文件，接手时同时核对 `git status`、`git log --oneline -8` 和未跟踪文件，保留已有改动。
+> 此轮本地与杭州机以 `6a5409b` 为基线。X22–X24 包含工作树修改和新增文件，接手时同时核对 `git status`、`git log --oneline -8` 和未跟踪文件，保留已有改动。
 
 ## 1. 一句话状态
 
@@ -11,18 +11,21 @@
 两台真实主机（lab-a、北京 CentOS 7.9）的基线/应急可触发、经 OctoBus 取数、
 由 Guest 模型做深度分析并出报告；旧直连 mTLS 控制面已停用并归档。
 
-**本轮变化**　[X19 中文控制台](evidence/bff-console-zh.md)与 [X20 基线运行关联](evidence/bff-run-reports.md) 已上线。报告中心可按运行编号核对主机、研判来源和摘要。当前线上仍使用模型定性评级与规则兜底。[X21 百分制评分](baseline-risk-scoring.md)仅完成[历史试算](evidence/baseline-risk-scoring.md)，没有回填报告。
+**本轮变化**　[X24 应急证据链](evidence/triage-depth.md) 已上线。可按 `488169887ee5`、`f5e9d578118c` 核对来源分组、会话归属、时间线和授权缺口。规则版本为 `triage-rules-v2`，没有新增采集权限。
+
+[X23 独立应急调查](evidence/independent-triage.md)已上线。每次手动排查采集最近 24 小时的授权日志并生成独立报告。仅基线巡检定时运行。[X19 中文控制台](evidence/bff-console-zh.md)与 [X20 基线运行关联](evidence/bff-run-reports.md) 已上线。报告中心可按运行编号核对主机、研判来源和摘要。当前线上仍使用模型定性评级与规则兜底。[X21 百分制评分](baseline-risk-scoring.md)仅完成[历史试算](evidence/baseline-risk-scoring.md)，没有回填报告。
 
 ## 2. 运行中的组件
 
 | 组件 | 位置 | 状态/端口 | 说明 |
 |---|---|---|---|
 | `agent-bff` | 杭州控制机 Docker | **46443** HTTPS、127.0.0.1:8790 HTTP | 前端 BFF；登录/CSRF；挂 docker.sock 调 scheduler；只读报告卷 |
-| `agent-compose` | 杭州控制机 Docker | 127.0.0.1:7410 | daemon；项目 `baseline-agent`；scheduler 两个 cron |
+| `agent-compose` | 杭州控制机 Docker | 127.0.0.1:7410 | daemon；项目 `baseline-agent`；scheduler 仅一个基线 cron |
 | `octobus` | 杭州控制机 Docker | 内部 9000，**不发布** | 只读证据网关；Guest 经 `baseline-net` 调用 |
 | Guest 镜像 | `baseline-guest:t09` | — | 含 Node 22、Python 3.11、`agent/`、`baseline/`、`schemas/` |
 | `baseline-scanner` | Guest | scheduler enabled | cron `0 */6 * * *`（Asia/Shanghai），主机基线 |
-| `host-triage` | Guest | scheduler enabled | cron `*/15 * * * *`，应急轮询；无案件不调模型 |
+| `host-triage` | Guest | scheduler enabled | 应急排查仅手动触发，每次独立开案、采集并研判 |
+| `agent-triage-publish.socket` | 杭州宿主机 | 按需激活 | 仅本地发布回执，部署见 [BFF 手册](deploy-bff.md) |
 | `control-plane` | 杭州 Docker | **stopped / restart=no** | 旧直连控制面，仅保留代码与数据，不对外 |
 | `baseline-collector.timer` | 杭州宿主机 | **disabled** | 旧资产基线采集，已停 |
 | `agent-baseline-publish.timer` | 杭州宿主机 | enabled，6h | 发布 lab-a 主机基线快照 |
@@ -69,7 +72,7 @@ Guest 报告 → 持久卷 → BFF 只读展示 → 浏览器
 - 杭州 pin 北京 ED25519 host key，`UserKnownHostsFile=/root/.ssh/known_hosts_bj`；
 - 拉取脚本：`deploy/bj-evidence-pull.sh [baseline|triage|all]`；
 - 案件发布：`deploy/bj-publish-case.sh <case.json>`（host_id 必须 bj-centos79）；
-- 每 15 分钟由 `agent-bj-evidence-pull.timer` 拉取。
+- 每 15 分钟由 `agent-bj-evidence-pull.timer` 拉取证据，不会触发应急排查。
 
 详见 [bj-ssh-channel.md](evidence/bj-ssh-channel.md)。
 
@@ -77,7 +80,7 @@ Guest 报告 → 持久卷 → BFF 只读展示 → 浏览器
 
 | 能力 | 证据 |
 |---|---|
-| agent-compose daemon + 两个 Guest + cron 触发 | `agent-compose.yml`、`scheduler ls`、[stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md) |
+| agent-compose daemon + 两个 Guest + 一个基线 cron | `agent-compose.yml`、`scheduler ls`、[stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md) |
 | OctoBus service→instance→capset→token/方法 | [octobus-authorization-audit.md](evidence/octobus-authorization-audit.md) |
 | 主机基线 15 条 + 逐条观测/期望/证据/修复/验证 | [stage9-baseline-deep-analysis.md](evidence/stage9-baseline-deep-analysis.md) |
 | Guest 模型深度分析（P0/P1/P2、整改阶段、残余风险、兜底） | 同上；lab-a response `ddae37d9…`，bj action 6 条 |
@@ -103,7 +106,7 @@ docker exec octobus octobus status
 # 触发基线（host_id 可选 lab-a / bj-centos79）
 docker exec -w /data/work agent-compose agent-compose scheduler run baseline-scanner --json \
   --payload '{"host_id":"bj-centos79"}'
-# 触发应急轮询
+# 手动应急排查，触发真实采集与研判
 docker exec -w /data/work agent-compose agent-compose scheduler run host-triage --json \
   --payload '{"host_id":"bj-centos79"}'
 
@@ -132,13 +135,13 @@ node tools/build-project.mjs --check
 node tools/check-doc-links.mjs
 ```
 
-杭州 Linux 隔离环境通过 Node 236/236、Python 178/178（0 跳过）。文档数量与链接检查结果见[最新进度](progress.md)。
+杭州 Linux 隔离环境通过 Node 256/256、Python 180/180（0 跳过）。文档数量与链接检查结果见[最新进度](progress.md)。
 
 线上静态资源、匿名访问保护和容器内真实报告关联已核验。Edge 已用固定样本测试新版登录后交互。真实操作员可在受信任客户端用已有运行复核，无需新建任务。`tools/bff-browser-check.mjs` 会发起真实任务，不用于只读接手。
 
 ## 9. 已知缺口与风险
 
-1. **新版控制台仍待真实操作员复核**。界面筛选最近 20 次运行，报告中心查询最近 200 次基线运行来绑定编号。无法可靠匹配时显示「未关联」，可按报告编号查找。
+1. **新版控制台仍待真实操作员复核**。界面筛选最近 20 次运行，报告中心按基线和应急分别查询最近 200 次运行来绑定编号。无法可靠匹配时显示「未关联」，可按报告编号查找。
 2. **BFF 挂载 docker.sock**，属管理员组件；生产应改为受限 daemon API/本地代理。
 3. **独立 Ubuntu 目标机未接**；两台真机为 Ubuntu 控制机 + CentOS 目标机。
 4. **FILE-002 仍 unknown**（未生成关键文件哈希参考基线），两台主机都如此。
@@ -154,7 +157,7 @@ node tools/check-doc-links.mjs
 | 优先级 | 任务 | 验收 |
 |---|---|---|
 | P0 | 接入一台独立 Ubuntu 目标机（service allowedHosts/新 triage instance、SSH 或发布器、双规则报告） | Ubuntu 基线 + 应急报告均成功，OctoBus 审计可见 |
-| P0 | 操作员复核已上线的 X19–X20 | 从已关联运行和按编号搜索打开同一报告，核对主机、结论、北京时间、明细与下载 |
+| P0 | 操作员复核已上线的 X19–X20、X22–X24 | 从已关联运行和按编号搜索打开同一报告，核对主机、结论、北京时间、明细与下载 |
 | 待排期 | X21 风险评分接入与校准 | 同一快照的模型正常、异常和规则兜底路径所得分数与等级一致，缺证明确标记 |
 | P1 | 基线 FILE-002 参考哈希生成与复测流程 | unknown→pass/fail，有证据 |
 | P1 | OctoBus token 轮换/到期与审计导出 | 新 token 生效，旧 token 失效，可导出日志 |

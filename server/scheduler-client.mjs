@@ -104,8 +104,41 @@ export function createDockerExecRunner({
   };
 }
 
+// 平台可能省略较大的 result_json。只提取同一运行唯一、未截断的命令回执。
+function investigationReceipt(run, events) {
+  const completed = events.filter(e => e.run_id === run.run_id && e.agent_name === "host-triage" &&
+    e.type === "scheduler.command.completed");
+  if (completed.length !== 1) return null;
+  const [event] = completed;
+  const meta = typeof event.payload_json === "string" ? JSON.parse(event.payload_json) : event.payload_json;
+  if (meta?.success !== true || meta.exitCode !== 0 || meta.stdoutTruncated !== false) return null;
+  const output = JSON.parse(event.message.trim().split("\n").at(-1));
+  const {ok, host_id, case_id, app_run_id, report_id, revision, reports, duplicate} = output;
+  if (!ok || duplicate !== false || !app_run_id || !/^IR-OD-[0-9a-f]{24}$/.test(case_id) || revision !== 1 ||
+      !Array.isArray(reports) || !report_id || !host_id) return null;
+  return {ok:true, exitCode:0, stdout:JSON.stringify({ok,host_id,case_id,app_run_id,report_id,revision,reports,duplicate})};
+}
+
 export function createSchedulerClient({ runner, ...options } = {}) {
   const runCommand = runner ?? createCliRunner(options);
+  const receipts = new Map();
+  async function recover(run) {
+    if (run.result_json != null || run.agent_name !== "host-triage" || run.status !== "succeeded" ||
+        !/^[a-f0-9]{8,128}$/.test(run.run_id) || !run.run_short_id) return run;
+    try {
+      const payload = typeof run.payload_json === "string" ? JSON.parse(run.payload_json) : run.payload_json;
+      if (payload?.case_id || (payload?.action && payload.action !== "investigate")) return run;
+      if (!receipts.has(run.run_id)) {
+        if (receipts.size >= 200) receipts.delete(receipts.keys().next().value);
+        receipts.set(run.run_id, call(["scheduler", "logs", run.run_id])
+          .then(data => investigationReceipt(run, data.events)).catch(() => null));
+      }
+      const receipt = await receipts.get(run.run_id);
+      if (receipt) return {...run, result_json:receipt};
+      receipts.delete(run.run_id);
+    } catch { /* 无可靠回执时保留原记录 */ }
+    return run;
+  }
 
   async function call(args) {
     const stdout = await runCommand([...args, "--json"]);
@@ -123,13 +156,22 @@ export function createSchedulerClient({ runner, ...options } = {}) {
     async project() {
       return call(["inspect", "project"]);
     },
+    async triggers() {
+      return call(["scheduler", "ls"]);
+    },
     async runs(limit = 20, agent) {
       const args = ["scheduler", "runs"];
-      if (agent === "baseline-scanner") args.push("--agent", agent);
-      const count = Math.max(1, Math.min(Math.trunc(limit) || 1, agent === "baseline-scanner" ? 200 : 100));
+      const filtered = agent === "baseline-scanner" || agent === "host-triage";
+      if (filtered) args.push("--agent", agent);
+      const count = Math.max(1, Math.min(Math.trunc(limit) || 1, filtered ? 200 : 100));
       const data = await call([...args, "--limit", String(count)]);
       const runs = Array.isArray(data?.runs) ? data.runs : [];
-      return { project: data?.project ?? null, runs: runs.slice(0, count) };
+      const selected = runs.slice(0, count);
+      for (let i = 0; i < selected.length; i += 4) {
+        const batch = await Promise.all(selected.slice(i, i + 4).map(recover));
+        selected.splice(i, batch.length, ...batch);
+      }
+      return { project: data?.project ?? null, runs: selected };
     },
     async run(agent, payload = {}, { detach = false } = {}) {
       if (typeof agent !== "string" || !/^[a-z0-9-]{1,64}$/.test(agent)) {

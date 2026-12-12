@@ -1,65 +1,145 @@
 # 安全运营 Agent · 基线巡检与主机应急排查
 
-值班人员可以在中文控制台发起巡检、按运行编号查找报告、查看风险依据，并对主机应急案件确认结案或重开。控制台使用北京时间，报告原文保留原始标识和时间戳。
+值班人员可以在同一个 Web 控制台识别需要优先整改的主机配置，也能查清一次成功登录之后的操作是否有授权依据。通过运行编号，可以从任务找到对应报告，再核对证据和网关审计。
 
-**2026-12-12 交付状态**　杭州已上线中文控制台和基线报告关联。百分制风险评分完成了设计与历史试算，尚未接入线上研判。
+[运行架构](#21-当前实际运行架构) · [Web 使用流程](#3-web-控制台使用流程) · [研判依据](#4-研判依据) · [部署与复验](#5-部署与复验) · [问题复盘](#6-实际问题与处理)
 
-| 能力 | 当前状态 | 验证记录 |
-|---|---|---|
-| 主机基线巡检 | 15 条规则，报告展示实际观测、预期、证据、修复建议和验证方法。Guest 生成研判摘要、处置优先级和分阶段建议 | [X18 基线深度分析](docs/evidence/stage9-baseline-deep-analysis.md) |
-| 中文控制台 | 已上线。运营总览、运行筛选与分页、报告中心、案件处置，支持手机布局 | [X19 中文界面与北京时间](docs/evidence/bff-console-zh.md) |
-| 运行与报告关联 | 已上线。基线运行直达报告，支持按编号搜索，展示主机、研判来源、等级和摘要 | [X20 报告关联](docs/evidence/bff-run-reports.md) |
-| 风险评分 | 仅试算。已用 3 份历史报告复算，未改变线上评级或历史报告 | [X21 评分方案](docs/baseline-risk-scoring.md) · [试算记录](docs/evidence/baseline-risk-scoring.md) |
-| 主机应急排查 | 通过只读证据还原案件时间线，Guest 生成报告。人工确认结案和重开写入 Guest SQLite | [工作流与验收](docs/evidence/stage9-migration-and-acceptance.md) |
+## 1. 业务场景
 
-## 使用控制台
+| 场景 | 触发方式 | 数据与产物 |
+| --- | --- | --- |
+| 基线巡检 | 默认对 `lab-a` 每 6 小时巡检一次，也可手动选择主机 | 从最新已发布快照检查 15 条规则，给出实际观测、期望配置、风险等级、整改优先级和验证方法。 |
+| 应急排查 | 操作员手动发起，每次独立开案 | 采集所选主机最近 24 小时的授权日志，关联登录、会话、特权操作与维护记录，生成研判报告，由值班人员决定结案或重开。 |
 
-1. 在信任部署证书的浏览器中打开 `https://<杭州控制机>:46443`。操作员可发起任务，只读用户可浏览记录与报告。
-2. 在「运营总览」选择 `lab-a` 或 `bj-centos79`。需要新任务时点击「立即巡检」或「立即轮询」。查看已有报告可直接进入「运行记录」或「报告中心」。
-3. 在成功且已关联的基线运行旁点击「查看报告」。也可以复制**运行编号**，到「报告中心」输入编号并查询，核对目标主机和研判结论。运行成功只说明任务完成，风险等级和规则结果见报告。
-4. 报告列表显示结论摘要。打开报告可查看完整结论、表格和可折叠的逐条明细。「下载原文」保留文件内容。页面中的时间按 `Asia/Shanghai` 显示，原文件不会被改写。
+![运营总览：两台目标主机、两个任务、一个定时任务和最近运行记录](docs/images/console/overview.png)
 
-### 为什么有时显示「未关联」？
+> 本文截图使用当前 Web 前端和脱敏示例数据。图中的主机活动、编号、AI 摘要仅用于演示操作，请用自己页面上的编号查询。实际运行可查阅[基线巡检验证](docs/evidence/stage9-baseline-deep-analysis.md)和[双主机应急调查记录](docs/evidence/triage-depth.md)。
 
-运行编号由调度器生成，报告编号来自文件名。BFF 核对调度返回的报告文件名和 Guest 内部运行编号，同名 Markdown 与 JSON 合并为一条记录。前者用于阅读，后者提供主机与研判信息。
+## 2. 系统设计
 
-- 运行记录筛选最近 20 次运行。报告中心单独查询最近 200 次**基线运行**来关联报告，默认每类返回最多 30 份匹配报告。
-- 超出关联范围、缺少配套数据、标识冲突或调度历史不可用时，可按报告编号检索。若仍有主机信息，也可按主机查询。系统不按时间猜测归属。应急报告按案件结论查看。
+### 2.1 当前实际运行架构
 
-## 如何理解风险等级
+![安全运营人员经浏览器、前端 BFF 和 agent-compose 调度基线巡检与应急排查。两个 Guest 分别经 OctoBus 只读访问杭州和北京主机证据。](docs/images/architecture.svg)
 
-**线上研判**使用 [15 条基线规则](docs/host-baseline.md)，其中高危 10 条、中危 4 条、低危 1 条。Guest 根据检查结果调用模型生成低、中、高、严重四档定性评级。P0、P1、P2 表示整改优先级。基线风险本身不能证明主机已失陷。
+- **调度与展示**　浏览器只访问[前端 BFF](server/bff-api.mjs)。BFF 验证会话和权限，通过[调度客户端](server/scheduler-client.mjs)查询、触发任务，从只读报告卷展示结果。它不直连 Agent、取证后端或模型。
+- **计算与研判**　`agent-compose` 根据[项目配置](agent-compose.yml)启动两个 Guest 工作流。代码负责统计、规则判定、证据归属和引用校验。模型调用仅在 Guest 内发起，用于补证规划、解释事实和提出建议。模型不能改写检查事实或执行主机处置。
+- **按需采集**　[应急 Guest](agent/triage/publication.mjs) 通过本地 Unix 套接字通知[采集器](collector/triage_publish_request.py)发布证据。请求只携带授权主机和新案件编号，回执只有成功或失败。Guest 随后通过 OctoBus 读取本案清单和证据包。后台同步主机证据不会触发应急排查。
+- **只读取证**　两个角色分别使用独立的能力集、访问凭据和状态卷。OctoBus 不发布宿主机端口，按实例和方法授权。调用编号可以在[网关审计](docs/evidence/octobus-authorization-audit.md)中核对。
 
-**规则兜底**只在模型调用失败或输出未通过校验时使用。有高危项未通过就判高风险。没有高危项未通过，但有其他未通过项或未知项时判中风险。其余情况判低风险。页面区分「AI 研判」和「规则兜底」，历史报告缺少研判时显示「暂无研判」。
+### 2.2 工作流与权限
 
-**X21 试行方案尚未上线。** 仅对未通过项按高危 20、中危 10、低危 5 分累加，封顶 100 分。低、中、高、严重分别对应 0–19、20–49、50–79、80–100 分。证据不足单列，低于 20 分且仍有未知项时暂不判低风险。固定快照试算中，`lab-a` 为 65 分，`bj-centos79` 为 70 分。详见[评分和补证规则](docs/baseline-risk-scoring.md)。
+| Guest 工作流 | 能力集 | 服务与实例 | 允许的 Connect RPC |
+| --- | --- | --- | --- |
+| [基线巡检](agent/host-baseline/main.mjs) | `baseline-reader` | [baseline-evidence](services/baseline-evidence/) → `lab-evidence` | `GetSnapshot`、`GetChangeRecord` |
+| [应急排查](agent/triage/main.mjs) | `triage-reader` | [host-evidence](services/host-evidence/) → `lab-triage`、`bj-triage` | `ListCases`、`GetCaseEvidence` |
 
-## 架构与部署
+`lab-a` 对应杭州 Ubuntu 24.04 主机，`bj-centos79` 对应北京 CentOS 7.9 主机。基线证据按主机区分，应急实例各自限定一台授权主机。已启用的唯一 cron 是 `baseline-scan`，每天按北京时间 00:00、06:00、12:00、18:00 运行。
 
-```text
-浏览器 → 前端 BFF → agent-compose scheduler → Guest 工作流 → OctoBus（只读取证）
-             │                               ├─ 基线巡检 baseline-scanner
-             │                               ├─ 应急排查 host-triage
-             │                               └─ 在 Guest 内按需调用模型
-             └─ 只读展示 Guest 写入持久卷的报告
+## 3. Web 控制台使用流程
+
+### 第一步 · 登录并选择主机
+
+打开部署方提供的 HTTPS 控制台地址，确认浏览器信任站点证书，输入访问令牌并点击「登录」。**只读用户**可查看运行和报告，**操作员**还可发起任务、确认结案和重开案件。
+
+<img src="docs/images/console/login.png" alt="登录控制台的访问令牌输入框与登录按钮" width="366">
+
+登录后在[运营总览](#1-业务场景)的「任务调度」区域选择**目标主机**。顶部的「自动刷新」只更新页面数据，不会重新执行任务。页面时间统一显示为北京时间。
+
+### 第二步 · 选择巡检或排查
+
+- **核对日常配置**　点击「立即巡检」。任务分析最新已发布的快照。整改复查前，请先确认快照采集时间晚于整改时间。
+- **调查一次主机活动**　点击「立即排查」。每次点击都会生成新案件，无需提前建案。留在总览页，任务完成且报告关联成功后会自动打开本次报告。重复点击会发起新的调查。
+
+进入「运行记录」可按任务类型和状态筛选。找到对应行，记下**运行编号**，点击「查看报告」。下图中 `db904b8ac571` 是手动应急排查，`a8f2c16b930e` 是同一台主机的基线巡检。**运行成功表示任务执行完毕，主机风险要看报告。**
+
+![运行记录：同一台主机的应急与基线任务分别对应不同运行编号和报告入口](docs/images/console/runs.png)
+
+### 第三步 · 在报告中心找回同一次运行
+
+进入「报告中心」，输入你的运行编号并点击「查询」。示例中 `db904b8ac571` 对应列表第一行的应急报告。也可以像下图一样输入 `lab-a`，对比该主机不同时间和类型的报告。核对目标主机、运行编号和研判结论，点击「查看」打开正文，或点击「下载」保存原文。
+
+![报告中心按主机 lab-a 查询，展示运行编号、更新日期、研判来源和摘要](docs/images/console/reports.png)
+
+<details>
+<summary>运行编号和报告编号有什么区别？如何查找历史报告？</summary>
+
+运行编号由调度器生成，报告编号来自报告文件名。BFF 核对调度回执、Guest 内部运行编号和文件名，应急报告还核对主机、案件编号和修订版本。同名 Markdown 与 JSON 合并展示，系统不按时间猜测归属。
+
+「运行记录」筛选最近 20 次运行。「报告中心」分别查询两类任务最近各 200 次运行以关联报告，默认每类最多返回 30 份匹配报告。历史记录若显示「未关联」，可改用报告编号、主机或结论查询。「下载原文」保留原始标识和时间戳。
+
+</details>
+
+### 第四步 · 阅读研判报告
+
+**基线巡检**　先看风险摘要，再核对快照采集时间、规则总表和逐条明细。示例中根分区使用率为 92%，超过 90% 阈值。关键文件缺少参考哈希时显示「未知」，与检查失败分别统计。展开相应规则可查看整改建议和验证方法。
+
+![基线报告：风险摘要、采集时间和检查总表中的通过、未通过、未知结果](docs/images/console/baseline.png)
+
+**应急排查**　先看主机、调查时间窗和案件编号，再看规则结论与 AI 研判。示例案件 `IR-LAB-AUTH-0001` 中，1 次特权操作能关联到登录和有效授权。另有 10 次失败登录，不能仅按次数把它们归到同一操作者。
+
+![应急报告：运行 db904b8ac571 对应案件 IR-LAB-AUTH-0001，按登录、会话、特权操作和维护授权核对证据](docs/images/console/investigation.png)
+
+在「操作与授权核对」中找到操作编号，展开「完整时间线」和「证据引用」核对事件、证据包摘要及事件指针。调查范围是授权日志中的登录、会话、特权操作和维护授权，结论仅适用于本案时间窗和证据范围。
+
+### 第五步 · 记录处置决定
+
+在最新应急报告的「网关与模型」中核对修订版本。操作员进入「案件处置」，选择目标主机，填写**案件编号、修订版本和处置原因**。示例中应填写 `IR-LAB-AUTH-0001`，不能用运行编号代替。确认处置依据后点击「确认结案」，出现新线索时可填写原因并「重开案件」。操作记录由 Guest 写入 SQLite，系统不会自动修改目标主机。
+
+![案件处置：选择主机、填写案件编号与修订版本，记录核实依据后确认结案或重开](docs/images/console/case.png)
+
+## 4. 研判依据
+
+### 基线风险如何确定
+
+[规则引擎](baseline/rules.py)逐项判断配置是否符合[主机基线](docs/host-baseline.md)。模型根据检查结果给出低、中、高、严重四档定性风险和处置建议。P0、P1、P2 表示整改顺序，基线风险等级不能单独证明主机失陷。
+
+模型调用失败或输出校验不通过时，报告标注「规则兜底」。存在高危检查失败则判高风险，仅有其他检查失败或未知项则判中风险，其余判低风险。百分制分值只用于[历史报告对照实验](docs/evidence/baseline-risk-scoring.md)，线上评级采用上述定性规则。
+
+### 应急调查如何避免误判
+
+[规则配置](knowledge/triage-rules.yml)与[执行代码](agent/triage/rules.mjs)将认证、会话、已完成动作和授权分别核对。只有同一账户、同一来源和范围在 10 分钟内至少失败 3 次后又登录成功，才提示核实重试行为。该提示不单独升级案件。授权须同时匹配账户、动作类别、目标和有效时间。
+
+| 结论 | 关键条件 |
+| --- | --- |
+| IR01 · 已解释 | 证据覆盖完整，操作均可唯一归属，且均有匹配的授权。 |
+| IR02 · 疑似异常 | 满足覆盖和归属条件，但有操作既无匹配批准也无明确拒绝记录。 |
+| IR03 · 已证实 | 可归属的操作中存在独立、明确的拒绝授权材料，其他操作均有明确依据。 |
+| IR04 · 证据不足 | 只有登录没有已完成的操作，或存在覆盖缺口、会话歧义、时钟偏差或授权冲突，转人工核实。 |
+
+例如，同一操作的审批账户、类别和时间都吻合，但批准的目标是另一台主机。保留目标核对时判为「疑似异常」，只关闭目标匹配条件就会误判为「已解释」。详见[同证据对照与运行复核](docs/evidence/delivery-review.md)、[经验来源](knowledge/login-attribution.md)和[回放评测](docs/evidence/evaluation.md)。
+
+## 5. 部署与复验
+
+### 首次部署顺序
+
+1. 准备 Linux、Docker Engine、Docker Compose、Node.js 22.13+ 和 Python 3。在仓库根目录运行 `npm ci`，并对两个服务分别运行 `npm ci --prefix services/baseline-evidence`、`npm ci --prefix services/host-evidence`。Guest 构建会复制本地 `node_modules/yaml`。
+2. 参照[版本记录](deploy/versions.md)和[基础部署说明](deploy/README.md)配置镜像、持久卷、只读证据目录和模型桥接。以 [.env.example](.env.example) 为模板，在部署环境提供各角色凭据，使用 `docker compose --env-file .env -f deploy/compose.yml up -d` 启动两个基础服务。
+3. 按[上游集成说明](docs/upstream.md)和[授权表](docs/evidence/octobus-authorization-audit.md)配置服务、实例、主机白名单与能力集。初始化脚本为 [bootstrap-octobus.sh](deploy/bootstrap-octobus.sh) 和 [bootstrap-host-triage.sh](deploy/bootstrap-host-triage.sh)。按脚本要求给进程注入对应环境变量。双主机部署需分别绑定两个应急实例。
+4. 配置[基线快照发布](deploy/systemd/agent-baseline-publish.timer)、[跨主机证据同步](docs/evidence/bj-ssh-channel.md)和[按需采集套接字](docs/deploy-bff.md#应急排查的宿主采集器)。核对发布位置与网关只读挂载一致。
+5. 在项目根目录生成调度配置、构建 Guest 并注册项目。最后按 [BFF 部署手册](docs/deploy-bff.md)配置 HTTPS、用户角色、报告卷和调度客户端。BFF 挂载 Docker 套接字，按管理员组件限制访问来源。
+
+```bash
+node tools/build-project.mjs
+docker build -f deploy/Guest.Dockerfile -t baseline-guest:t09 .
+docker exec -w /data/work agent-compose agent-compose up
 ```
-
-- 项目 `baseline-agent` 使用 `baseline-guest:t09`。基线巡检每 6 小时触发，应急轮询每 15 分钟触发。轮询无案件时不调用模型。
-- `lab-a` 是杭州 Ubuntu 24.04 控制宿主机，本机定时发布快照。`bj-centos79` 是北京 CentOS 7.9 目标机，杭州经受控 SSH 通道每 15 分钟拉取证据。证据发布与浏览器请求独立。
-- BFF 负责会话、权限校验、调度调用和报告读取，不直连 Agent、OctoBus 后端或模型。Guest 只经 OctoBus 授权的只读 RPC 取证。旧直连 mTLS 控制面已停止并归档。
 
 ### 已部署环境的只读检查
 
-在杭州控制机核对基础服务与两个定时触发器。首次部署见[前端 BFF 部署](docs/deploy-bff.md)和[上游集成说明](docs/upstream.md)。
-
 ```bash
+systemctl is-active agent-baseline-publish.timer agent-triage-publish.socket
 docker exec agent-compose agent-compose status --json
 docker exec -w /data/work agent-compose agent-compose ls
 docker exec -w /data/work agent-compose agent-compose scheduler ls --json
 docker exec octobus octobus status
+docker exec octobus octobus capset list-instances baseline-reader
+docker exec octobus octobus capset list-instances triage-reader
 ```
 
-### 手动调度与证据发布（运维）
+预期可见项目 `baseline-agent`、两个执行角色、一个生效的基线 cron，以及上表中的三个能力实例。已有报告可从「报告中心」按运行编号查询，无需重新发起调查。
+
+<details>
+<summary>运维命令示例 · 手动调度、案件处置与证据发布</summary>
 
 下列操作会创建真实运行、变更案件或发布证据。日常查看报告只需登录控制台。
 
@@ -68,18 +148,18 @@ docker exec octobus octobus status
 docker exec -w /data/work agent-compose \
   agent-compose scheduler run baseline-scanner --json --payload '{}'
 
-# 应急轮询（无案件时空闲、不调模型）
+# 手动应急排查（真实采集并在 Guest 内研判）
 docker exec -w /data/work agent-compose \
-  agent-compose scheduler run host-triage --json --payload '{}'
+  agent-compose scheduler run host-triage --json --payload '{"host_id":"lab-a","action":"investigate"}'
 
 # 人工确认案件示例，执行前核对案件编号和修订版本
 docker exec -w /data/work agent-compose agent-compose scheduler run host-triage --json \
-  --payload '{"case_id":"IR-...","action":"confirm","operator":"oncall-a","reason":"授权核对完成","revision":1}'
+  --payload '{"host_id":"lab-a","case_id":"IR-...","action":"confirm","operator":"oncall-a","reason":"授权核对完成","revision":1}'
 ```
 
-报告目录：`deploy/data/baseline-agent/reports/`、`deploy/data/baseline-triage/reports/`。
+报告保存在 `deploy/data/baseline-agent/reports/`、`deploy/data/baseline-triage/reports/`。
 
-主机基线事实发布（宿主机 systemd，6 小时）与应急案件发布：
+以下命令供运维人员单独发布主机快照或已有案件材料。网页上的「立即排查」会自行发起采集。
 
 ```bash
 python3 -m collector.publish_host_baseline --root /var/lib/baseline-collector --host-id lab-a
@@ -87,66 +167,33 @@ python3 -m collector.triage_case --collect --case-file /tmp/case.json \
   --root /var/lib/host-triage --schemas schemas --allowed-hosts knowledge/triage-hosts.yml
 ```
 
-启用的 timer：`agent-baseline-publish.timer`；旧 `baseline-collector.timer` 已停用。
+</details>
 
-## 测试
-
-在项目根目录执行。杭州 Linux 隔离环境的回归结果为 Node **236/236**、Python **178/178**（0 跳过）。不同平台的跳过项以测试输出为准。[本次回归](docs/evidence/docs-sync-20261212.md)列出验证范围，[进度记录](docs/progress.md)保留各轮结果。
+### 测试与回放
 
 ```bash
 npm test
 python3 -m unittest discover -s tests
 node tools/build-project.mjs --check
 node tools/check-doc-links.mjs
+node evaluation/run.mjs --workflow host-triage --split all --variant all
 ```
 
-## 代码结构
+杭州 Linux 隔离环境通过 Node 256 项、Python 180 项测试。回放评测使用固定样本，不调用外部模型。实际模型调用、报告和网关记录见[交付复核](docs/evidence/delivery-review.md)。
 
-| 路径 | 说明 |
-|---|---|
-| `server/bff-api.mjs`、`server/bff-standalone.mjs` | 前端 BFF：登录/会话/CSRF、触发 scheduler、报告查看、案件动作 |
-| `server/scheduler-client.mjs` | 通过 CLI 或 Docker Engine API 查询和触发调度任务 |
-| `server/report-store.mjs` | 报告合并、运行关联、研判摘要提取和只读下载 |
-| `server/web/bff.*` | 前端页面 |
-| `agent/scheduler.js`、`agent/triage/scheduler.js` | 生成 `agent-compose.yml` 的调度源码 |
-| `agent/host-baseline/main.mjs`、`agent/triage/main.mjs` | Guest 工作流：取数、规则、模型、报告 |
-| `services/baseline-evidence/`、`services/host-evidence/` | OctoBus 只读证据服务（proto + 逻辑 + 入口） |
-| `knowledge/`、`schemas/` | 规则/资产策略/案件知识与 JSON 契约 |
-| `deploy/` | compose、Guest 镜像、bootstrap、数据卷 |
-| `collector/`、`baseline/` | 证据发布与 Guest 内规则；`baseline/agent*` 等 Agent 入口已归档 |
-| `archive/legacy-control-plane/` | 旧直连控制面/mTLS/Python Agent 归档说明（标签 `legacy-control-plane-retired-20261212`） |
-| `alerts/` | 告警降噪（Stage 4 暂停，保留代码） |
+## 6. 实际问题与处理
 
-## 文档地图
+| 现场问题 | 定位与处理 | 复核记录 |
+| --- | --- | --- |
+| 成功登录和特权操作无法直接关联 | 部分登录事件没有审计会话标识。用同账户、相邻两秒内的成功注册补充映射，排除晚于操作的登录和已结束的会话。归属不唯一时转人工。 | [日志与会话归属](docs/evidence/host-triage.md) |
+| 运行成功却找不到对应报告 | 调度编号与报告文件名不同，部分回执缺少结构化结果。只从同次运行唯一、完整的成功事件恢复回执，再交叉核对主机、案件、修订和文件名。 | [独立排查与报告关联](docs/evidence/independent-triage.md) |
+| 真实调查中模型响应超时 | 分开设置补证规划和最终分析的超时预算（15 秒、80 秒）。规划异常时补齐固定证据组，分析异常时保留规则结论、证据和来源标记。 | [超时与复测](docs/evidence/independent-triage.md) |
 
-| 文档 | 内容 |
-|---|---|
-| **[当前开发交接](docs/handoff-current.md)** | **先读：部署现状、已完成/待办、操作命令与接手约束** |
-| [前端 BFF 部署](docs/deploy-bff.md) | BFF 容器、环境变量、端口与安全边界 |
-| [接手提示词](docs/handoff-prompt.md) | 只读核对步骤、回归与优先级 |
-| [上游与集成](docs/upstream.md) | agent-compose/OctoBus 版本、capset 与 RPC |
-| [主机应急](docs/host-triage.md) | 案件、证据组、结论/处置契约 |
-| [主机基线](docs/host-baseline.md) · [资产基线契约](docs/contracts.md) | 主机巡检规则和早期资产基线契约 |
-| [验收清单](docs/acceptance.md) | X13–X21 的验收范围、发布状态与证据 |
-| [BFF 切换](docs/evidence/stage8-bff-cutover.md)、[迁移与验收](docs/evidence/stage9-migration-and-acceptance.md) | 46443 登录、触发、报告下载/筛选、案件动作与截图 |
-| [OctoBus 授权审计](docs/evidence/octobus-authorization-audit.md) | service→instance→capset→token 与方法绑定、访问日志 |
-| [杭州→北京 SSH 通道](docs/evidence/bj-ssh-channel.md) | 专用密钥、forced command、拉取 timer 与安全边界 |
-| [旧链路归档](archive/legacy-control-plane/README.md) | 退出产品路径的组件与回退点 |
-| [进度记录](docs/progress.md)、[证据索引](docs/evidence/index.md) | 每轮变更与真机结果 |
-| [路线图缺口](docs/roadmap-gap-analysis.md) | 当前缺口与优先级（Stage 4 暂停） |
+## 7. 源码与验证索引
 
-## 安全边界
-
-- 仅采集已授权资产/主机；应急受案件窗口与证据组限制。
-- Guest 只经 OctoBus 取数；BFF 不接触原始证据，只读报告。
-- BFF 持有 docker.sock 仅为调用 scheduler，属管理员组件；生产应限制来源地址/网络。
-- 模型建议不改变规则判定；处置需值班确认（confirm/reopen）。
-- 密钥、令牌、私钥、真实日志、未脱敏证据留在仓库外；README 不写口令/私钥。
-- 测试环境访问仅对考官来源开放；控制台必须登录。
-
-## 已知限制与下一步
-
-- `lab-a` 已覆盖 Ubuntu 控制宿主机，独立 Ubuntu 目标机仍待接入。主机应急还需补充不同结论的真实案例。
-- 中文控制台与报告关联已核对线上资源和容器内真实数据。登录后的新版交互通过固定样本测试，真实操作员点选仍待复核。运行日志详情和操作审计页面待补。
-- 两台主机的 `FILE-002` 尚缺参考基线。风险评分仍需校准及接入验证。历史试算不回填既有报告。
-- 备份、日志轮转、证书续期、凭据轮换和失败告警等事项见[路线图](docs/roadmap-gap-analysis.md)。告警降噪按用户决定暂停，等待人工复核数据。
+| 入口 | 用途 |
+| --- | --- |
+| [Web 控制台](server/web/) · [报告存储与关联](server/report-store.mjs) | 查看界面、按编号检索与下载逻辑 |
+| [基线调度](agent/scheduler.js) · [应急调度](agent/triage/scheduler.js) · [生成器](tools/build-project.mjs) | 查看触发策略、Guest 入口与凭据隔离 |
+| [知识与规则](knowledge/) · [数据契约](schemas/) · [应急调查说明](docs/host-triage.md) | 核对规则来源、证据引用及结论边界 |
+| [测试用例](tests/) · [验收手册](docs/acceptance.md) · [证据索引](docs/evidence/index.md) | 复验调度、真实调用、报告与异常处理 |

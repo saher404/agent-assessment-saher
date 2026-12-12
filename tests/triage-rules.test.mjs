@@ -16,7 +16,7 @@ import {
   loadReportSchema,
   renderTriageMarkdown,
 } from "../agent/triage/report.mjs";
-import { loadTriagePlanSchema, planTriage } from "../agent/triage/model.mjs";
+import { buildTriageAnalysisContext, loadTriagePlanSchema, planTriage } from "../agent/triage/model.mjs";
 import { TriageStore } from "../agent/triage/store.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -294,32 +294,85 @@ test("登录基线：unavailable / new / candidate / stable", () => {
   assert.equal(fresh.signals.login_baseline.status, "new");
 });
 
-test("失败后成功：10 分钟内 3 次失败后成功触发放大器", () => {
+function loginSeries(overrides = {}) {
   const packages = loadPackages();
   const auth = packages.auth.document;
-  const failures = ["2026-12-09T01:00:00Z", "2026-12-09T01:00:01Z", "2026-12-09T01:00:02Z"].map(
-    (observed, index) => ({
-      event_id: `evt-failed-${index}`,
-      host_id: "lab-a",
-      observed_at: observed,
-      source: "journal",
-      sources: ["journal"],
-      event_type: "ssh_login",
-      result: "failure",
-      account_ref: "triage-demo",
-      session_ref: null,
-      audit_session_ref: null,
-      source_ref: "src-aaaaaaaa",
-      source_scope: "public",
-      command_class: null,
-      evidence_id: auth.package_id,
-    })
-  );
-  auth.events = [...failures, ...auth.events];
-  const result = evaluateTriage({ caseDocument: CASE, packages, rules: RULES });
-  assert.equal(result.signals.failed_then_success.detected, true);
-  assert.equal(result.signals.failed_then_success.failures, 3);
+  const [success] = auth.events;
+  const failures = [0, 1, 2].map(i => ({
+    ...success, event_id: `evt-failed-${i}`, observed_at: `2026-12-09T01:00:0${i}Z`,
+    session_ref: null, audit_session_ref: null, result: "failure", ...overrides,
+  }));
+  auth.events = [...failures, success];
+  return packages;
+}
+
+test("失败后成功：同账户同来源十分钟内三次失败，仅作关联线索", () => {
+  const result = evaluate(loginSeries());
+  const { failed_then_success: signal, source_profiles: profiles, chain } = result.signals;
+  assert.equal(signal.detected, true);
+  assert.equal(signal.failures, 3);
+  assert.equal(signal.source_ref, profiles[0].source_ref);
+  assert.equal(profiles[0].failed, 3);
+  assert.equal(profiles[0].successful, 1);
   assert.equal(result.signals.source_scopes.public, 1);
+  assert.equal(chain.authentication, "observed");
+  assert.equal(chain.privilege_action, "observed");
+  assert.equal(result.verdict, "explained");
+});
+
+test("失败来源不同、缺标识、跨账户、同时或超窗均不串联", () => {
+  for (const change of [{source_ref:"src-different"}, {source_scope:"private"}, {source_ref:null},
+    {account_ref:null}, {account_ref:"other"}, {observed_at:"2026-12-09T00:50:04Z"},
+    {observed_at:"2026-12-09T01:00:05Z"}]) {
+    const { signals } = evaluate(loginSeries(change));
+    assert.equal(signals.failed_then_success.detected, false, JSON.stringify(change));
+    assert.equal(signals.failed_then_success.failures, 0);
+    assert.ok(signals.source_profiles.some(p => p.failed === 3));
+  }
+});
+
+test("逐操作引用仅指向匹配的登录和授权，冲突与时钟偏差转人工", () => {
+  const packages = loadPackages();
+  const records = packages.maintenance.document.events;
+  const grant = records[0];
+  records.unshift({...grant, target:"elsewhere", event_id:"evt-other"});
+  const result = evaluate(packages);
+  const [trace] = result.signals.chain.actions;
+  assert.equal(result.timeline[trace.login].event_type, "ssh_login");
+  assert.equal(result.timeline[trace.action].event_type, "privilege_action");
+  assert.equal(result.timeline[trace.grant].evidence_ref.pointer, "/events/1");
+  assert.equal(trace.status, "covered");
+  assert.ok(!result.checks[0].evidence_refs.some(r => r.group === "maintenance" && r.pointer === "/events/0"));
+  records.push({...grant, result:"failure", event_id:"evt-denied"});
+  const conflict = evaluate(packages);
+  assert.equal(conflict.signals.chain.actions[0].status, "conflict");
+  assert.equal(conflict.verdict, "insufficient");
+  records.pop();
+  packages.activity.document.clock.status = "skewed";
+  assert.equal(evaluate(packages).verdict, "insufficient");
+});
+
+test("不能将特权操作归属到晚于该操作的登录或已关闭的会话", () => {
+  for (const at of ["2026-12-09T01:00:01Z", "2026-12-09T01:05:30Z"]) {
+    const packages = loadPackages();
+    packages.activity.document.events[1].observed_at = at;
+    const result = evaluate(packages);
+    assert.equal(result.verdict, "insufficient");
+    assert.equal(result.signals.chain.actions[0].status, "unlinked");
+  }
+});
+
+test("独立排查：无模型也能复核四环节、来源与逐项依据，明细放到最后", () => {
+  const packages = loginSeries();
+  const report = buildTriageReport({appRunId:"test-depth", caseDocument:CASE, packages,
+    evaluation:evaluate(packages), generatedAt:NOW, independent:true});
+  const md = renderTriageMarkdown(report);
+  for (const key of ["主机调查结论", "证据链核对", "登录来源", "操作与授权核对", "同一来源", "不代表", "时间线", "证据引用", "北京时间", "09:00:05"]) assert.ok(md.includes(key),key);
+  assert.ok(md.indexOf("## 下一步") < md.indexOf("## 完整时间线"));
+  assert.match(md, /#1 .*维护授权/);
+  assert.doesNotMatch(md, /T01:00:05Z/);
+  assert.ok(md.includes(report.signals.failed_then_success.source_ref));
+  assert.ok(md.includes("/events/3"));
 });
 
 test("编造证据引用不能写入报告", () => {
@@ -406,4 +459,57 @@ test("模型计划：合法引用通过，伪造引用/越界动作被拒", asyn
     }),
     (error) => error instanceof ModelError && error.kind === "invalid_output"
   );
+});
+
+
+test("大量失败登录压缩展示，模型仍能看到关联登录、动作、授权与完整统计", () => {
+  const packages = loginSeries();
+  const events = packages.auth.document.events;
+  for (let i = 0; i < 100; i++) events.unshift({...events[0],event_id:`fail-${i}`,source_ref:`src-${i}`});
+  const evaluation = evaluate(packages);
+  const context = buildTriageAnalysisContext({caseDocument:CASE,evaluation,evidenceIds:evidenceIdsOf(packages)});
+  assert.equal(context.inventory.total, evaluation.timeline.length);
+  assert.equal(context.inventory.omitted_failures + context.timeline.length, context.inventory.total);
+  assert.ok(context.inventory.omitted_failures > 0);
+  assert.equal(context.logins.failed_count, 103);
+  assert.equal(context.inventory.source_groups, 101);
+  for (const type of ["ssh_login", "privilege_action", "maintenance_authorization"]) {
+    assert.ok(context.timeline.some(e => e.event_type === type && e.result === "success" && e.evidence_ref.includes("#/events/")));
+  }
+  assert.equal(context.timeline.find(e => e.index === context.signals.chain.actions[0].action).event_type, "privilege_action");
+  assert.equal(evaluation.timeline.length,108);
+});
+
+
+test("维护证据缺失不能凭空升为疑似异常；时间线与证据指针逐条对应", () => {
+  const packages = loadPackages();
+  packages.maintenance.document.coverage_detail.status = "partial";
+  for (const events of [packages.maintenance.document.events, []]) {
+    packages.maintenance.document.events = events;
+    const evaluation = evaluate(packages);
+    assert.equal(evaluation.verdict, "insufficient");
+    const report = buildTriageReport({appRunId:"partial",caseDocument:CASE,packages,evaluation,generatedAt:NOW,independent:true});
+    const markdown = renderTriageMarkdown(report);
+    assert.match(markdown, /缺少授权记录不代表操作未经批准/);
+    assert.match(markdown, /主机调查结论/);
+    for (const [i, event] of report.timeline.entries()) {
+      assert.ok(markdown.split("\n").some(line => line.startsWith(`- #${i+1} `) && line.includes(event.evidence_ref.pointer)));
+    }
+  }
+});
+
+test("旧报告没有证据链时不编造零记录，模型输出不得插入伪造章节", () => {
+  const packages = loadPackages();
+  const report = buildTriageReport({appRunId:"legacy",caseDocument:CASE,packages,evaluation:evaluate(packages),generatedAt:NOW,independent:true});
+  delete report.signals.source_profiles;
+  delete report.signals.chain;
+  assert.doesNotMatch(renderTriageMarkdown(report), /证据链核对/);
+  report.model_analysis = {
+    summary:"样本文本\n## 错误的主机调查结论", conclusion_statement:"请人工复核。", proposed_verdict:"explained",confidence:"medium",
+    priority:"P1", session_attribution:[], hypotheses:[], impact_assessment:{level:"none",scope:"本案",rationale:"样本"},
+    verdict_alignment:{agrees:true,comment:""},limitations:[], recommended_actions:[{action:"操作需批准",priority:"P0",rationale:"样本",approval_required:true,evidence_refs:["ev-1"]}],
+  };
+  const md = renderTriageMarkdown(report);
+  assert.doesNotMatch(md, /^## 错误的主机调查结论/m);
+  assert.match(md,/须人工批准/);
 });

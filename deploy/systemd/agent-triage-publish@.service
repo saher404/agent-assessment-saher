@@ -1,0 +1,23 @@
+[Unit]
+Description=Publish one authorized host evidence window
+
+[Service]
+WorkingDirectory=/root/agent-assessment
+ExecStart=/usr/bin/python3 -B -m collector.triage_publish_request
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=55s
+MemoryMax=768M
+UMask=0022
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/host-triage
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -188,7 +188,7 @@ test("运行展示使用中文任务、状态、触发来源及耗时，保留�
   const run = Object.freeze({ run_short_id: "abc123", agent_name: "baseline-scanner", trigger_source: "manual", status: "succeeded", started_at: "2026-12-12T09:58:42.658Z", duration_ms: 20336 });
   assert.deepEqual(runDisplay(run), ["abc123", "基线巡检", "手动触发", "成功", "2026-12-12 17:58:42", "20.34 秒"]);
   const poll = { ...run, agent_name: "host-triage", status: "running", trigger_source: "cron:*/15 * * * * @Asia/Shanghai", duration_ms: null };
-  assert.deepEqual(runDisplay(poll).slice(1, 4), ["应急轮询", "定时触发（每 15 分钟）", "运行中"]);
+  assert.deepEqual(runDisplay(poll).slice(1, 4), ["应急排查", "定时触发（每 15 分钟）", "运行中"]);
   assert.equal(runDisplay({ ...run, duration_ms: 0 })[5], "0 毫秒");
   assert.equal(runDisplay({ ...run, trigger_source: "cron:0 */6 * * * @Asia/Shanghai" })[2], "定时触发（每 6 小时）");
 });
@@ -298,7 +298,7 @@ test("运行记录与报告中心双向关联，按编号搜索，调度不可�
   assert.equal(unlinked.run_short_id, undefined);
 });
 
-test("报告关联查询只取有界基线历史，避开默认二十次应急轮询窗口", async () => {
+test("报告关联查询只取有界基线历史，避开默认二十次应急排查窗口", async () => {
   const client = createSchedulerClient({runner: async args => {
     assert.deepEqual(args, ["scheduler", "runs", "--agent", "baseline-scanner", "--limit", "200", "--json"]);
     return JSON.stringify({ runs: Array.from({length: 201}, () => successfulRun()) });
@@ -314,4 +314,126 @@ test("报告标题使用运行编号，区分 AI 研判、规则兜底和缺失�
   assert.equal(conclusionText({ ...item, analysis_source: "rules" }), "规则兜底 · 高风险");
   assert.equal(conclusionText({ workflow: "baseline", status: "succeeded" }), "暂无研判");
   assert.equal(conclusionText({ workflow: "triage", verdict: "insufficient" }), "证据不足");
+});
+
+function triageRun(output, id = "72b056f6fea1") {
+  return { run_short_id: id, agent_name: "host-triage", status: "succeeded", payload_json: { host_id: "bj-centos79" },
+    result_json: JSON.stringify({ ok: true, exitCode: 0, stdout: JSON.stringify(output) + "\n" }) };
+}
+function casePair(root, caseId, revision = 2) {
+  const id = `tr-${caseId}-${revision}-triage-rules-v1`;
+  const doc = { host_id: "bj-centos79", case_id: caseId, revision, report_id: id, app_run_id: "triage-A", verdict: "insufficient" };
+  const file = path.join(root, "baseline-triage", "reports", id);
+  writeFileSync(file + ".json", JSON.stringify(doc));
+  writeFileSync(file + ".md", `# ${caseId}`);
+  return { ok: true, duplicate: false, case_id: caseId, revision, report_id: id,
+    reports: ["/var/lib/triage-agent/reports/" + id + ".md", id + ".json"] };
+}
+test("应急排查按案件、修订、主机与文件匹配新旧格式，拒绝冲突及重复处置", () => {
+  const root = reportsFixture();
+  const a = casePair(root, "IR-A");
+  const prev = casePair(root, "IR-A", 1);
+  a.reports.push(...prev.reports);
+  const linked = (...runs) => listReports(root, "triage", { runs, linkedOnly: true });
+  assert.deepEqual(linked(triageRun({ok:true,results:[a]})).map(r => r.id), [a.report_id]);
+  assert.equal(linked(triageRun({ ...a, app_run_id: "triage-A" })).length, 1);
+  for (const patch of [{case_id:"IR-B"},{revision:4},{app_run_id:"wrong"},{duplicate:true},{reports:prev.reports},{reports:["../" + a.report_id + ".md"]}]) {
+    assert.equal(linked(triageRun({...a,...patch})).length, 0);
+  }
+  const run = triageRun(a);
+  assert.equal(linked({...run,payload_json:'{"host_id":"lab-a"}'}).length, 0);
+  assert.equal(linked({...run,status:"failed"}).length, 0);
+  assert.equal(linked(run,triageRun(a,"000000000002")).length, 0);
+});
+test("应急手动运行支持多报告、无新增记录和旧空队列，报告中心可按运行号查询", async t => {
+  const root = reportsFixture();
+  const a = casePair(root, "IR-A"), b = casePair(root,"IR-B");
+  const idle = {ok:true,idle:true,app_run_id:"triage-idle",report_id:"triage-idle",reports:["triage-idle.json"]};
+  writeFileSync(path.join(root, "baseline-triage", "reports", "triage-idle.json"), JSON.stringify({
+    kind:"triage-no-new-cases", report_id:idle.report_id, app_run_id:idle.app_run_id, host_id:"bj-centos79" }));
+  const sample = [triageRun({ok:true, idle:false,results:[a,b]}),triageRun(idle,"aaaa00000002"),triageRun({ok:true,idle:true},"aaaa00000003"),
+    triageRun({ok:true,results:[{...a, duplicate:true}]},"aaaa00000004")];
+  const scheduler = fakeScheduler({ async runs(limit,agent) {return {runs:agent === "baseline-scanner" ? [] : sample};} });
+  const {server,base} = await listen(createBffHandler({tokens:TOKENS,scheduler,dataDir:root}).handler);
+  t.after(()=>server.close());
+  const {cookie} = await login(base,VIEWER);
+  const get = async route => (await fetch(`${base}/api/v1/${route}`,{headers:{cookie}})).json();
+  const {runs} = await get("runs");
+  assert.equal(runs[0].reports.length,2);
+  assert.equal(runs[1].report.kind,"triage-no-new-cases");
+  assert.equal(runs[2].triage_idle,true);
+  assert.equal(runs[2].report,undefined);
+  assert.equal(runs[3].triage_duplicate, true);
+  assert.equal(runs[3].reports.length, 0);
+  assert.equal((await get("reports?workflow=triage&q=72b056f6fea1")).reports.length,2);
+  const [record] = (await get("reports?q=aaaa00000002")).reports;
+  assert.equal(record.host,"bj-centos79");
+  const {conclusionText,reportName} = await import("../server/web/bff.js");
+  assert.equal(conclusionText(record),"无新增案件");
+  assert.match(reportName(record),/排查记录/);
+  assert.equal(reportName(runs[0].reports.find(r => r.case_id === "IR-B")), "应急排查报告 · 72b056f6fea1 · IR-B");
+});
+test("单独查询应急历史，按真实触发器统计启用的定时任务", async () => {
+  const calls = [];
+  const client = createSchedulerClient({runner:async args => {calls.push(args);return '{"runs":[],"triggers":[]}';}});
+  await client.runs(200,"host-triage");
+  assert.deepEqual(calls[0],["scheduler","runs","--agent","host-triage","--limit","200","--json"]);
+  await client.triggers();
+  assert.deepEqual(calls[1],["scheduler","ls","--json"]);
+});
+
+test("立即排查只接受操作员指定的已授权主机，无需预建案件",async t=>{
+  const scheduler=fakeScheduler();
+  const {server,base}=await listen(createBffHandler({tokens:TOKENS,scheduler,dataDir:reportsFixture()}).handler);
+  t.after(()=>server.close());
+  const {cookie,csrf}=await login(base,OPERATOR);
+  const start=payload=>fetch(`${base}/api/v1/runs`,{method:"POST",headers:{cookie,"x-csrf-token":csrf,"content-type":"application/json"},body:JSON.stringify({agent:"host-triage",payload})});
+  for(const bad of [{},{host_id:"test"},{host_id:"lab-a",case_id:"IR-old"},{host_id:"lab-a",instance:"bj-triage"},{host_id:"lab-a",action:"confirm"}]) {
+    assert.equal((await start(bad)).status,400);
+  }
+  assert.equal((await start({host_id:"bj-centos79"})).status,201);
+  assert.deepEqual(scheduler.calls,[{agent:"host-triage",payload:{host_id:"bj-centos79",action:"investigate"}}]);
+});
+
+test("报告中心展示独立排查的 AI 说明，模型失败标明规则研判", async () => {
+  const root = reportsFixture();
+  const result = casePair(root,"IR-OD-1234567890abcdef12345678",1);
+  const file = path.join(root,"baseline-triage","reports",result.report_id+".json");
+  const doc = JSON.parse(readFileSync(file,"utf8"));
+  const item = () => listReports(root,"triage",{runs:[triageRun(result)],linkedOnly:true})[0];
+  doc.model_analysis={conclusion_statement:"需结合授权记录确认。"};
+  writeFileSync(file,JSON.stringify(doc));
+  assert.equal(item().analysis_summary,"AI 研判：需结合授权记录确认。");
+  doc.model_analysis=null;
+  doc.analysis_error={error_class:"timeout"};
+  doc.summary="日志覆盖不足";
+  writeFileSync(file,JSON.stringify(doc));
+  assert.equal(item().analysis_summary,"规则研判：日志覆盖不足");
+});
+
+test("缺少结果时仅接受该次成功应急命令的完整回执，不向浏览器返回日志",async()=>{
+  const root=reportsFixture();
+  const item=casePair(root,"IR-OD-1234567890abcdef12345678",1);
+  const run={...triageRun(item),run_id:"abc123".repeat(10),payload_json:{host_id:"bj-centos79",action:"investigate"},result_json:undefined};
+  const completion={agent_name:run.agent_name,type:"scheduler.command.completed",run_id:run.run_id,
+    payload_json:JSON.stringify({success:true,exitCode:0,stdoutTruncated:false}),
+    message:`diagnostic-not-for-browser\n${JSON.stringify({...item,host_id:"bj-centos79",app_run_id:"triage-A"})}`};
+  const resolve=async events=>{
+    const client=createSchedulerClient({runner:async args=>JSON.stringify(args[1]==="runs"?{runs:[run]}:{events})});
+    const {runs}=await client.runs(20);
+    assert.doesNotMatch(JSON.stringify(runs),/diagnostic-not-for-browser/);
+    return listReports(root,"triage",{runs,linkedOnly:true});
+  };
+  assert.equal((await resolve([completion])).length,1);
+  assert.equal((await resolve([{...completion,run_id:"wrong"}])).length,0);
+  assert.equal((await resolve([{...completion,payload_json:{success:true,exitCode:0,stdoutTruncated:true}}])).length,0);
+  assert.equal((await resolve([completion,completion])).length,0);
+});
+
+
+test("应急报告：证据链明细可折叠，登录来源及研判用语本地化", async () => {
+  const {reportText,foldReportSection} = await import("../server/web/bff.js");
+  for (const name of ["完整时间线（301 条）", "证据引用（4 条）", "全部登录来源（20 个分组）"]) assert.ok(foldReportSection(name));
+  assert.equal(foldReportSection("主机调查结论"),false);
+  assert.equal(reportText("authorized_maintenance / unauthorized_access / benign_explained"),"授权维护 / 未授权访问 / 正常行为可解释");
 });

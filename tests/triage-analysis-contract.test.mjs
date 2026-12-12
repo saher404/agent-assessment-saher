@@ -136,3 +136,16 @@ test("缺少结论陈述被 schema 拒绝", async () => {
   delete analysis.conclusion_statement;
   await assert.rejects(run(analysis), (error) => error.kind === "invalid_output");
 });
+
+
+test("同包不存在的事件不能被引用，允许实际展示的事件与包级引用", async () => {
+  const context = {...CONTEXT, timeline:[{evidence_ref:"ev-IR-1-auth#/events/2"}]};
+  const attempt = ref => analyzeTriage({context, schema, systemPrompt:"x", adapter:adapterFor(baseAnalysis({
+    recommended_actions:[{action:"核对登录会话与维护工单的时间",priority:"P1",rationale:"当前材料需要人工确认。",approval_required:false,evidence_refs:[ref]}],
+  }))});
+  await attempt("ev-IR-1-auth#/events/2");
+  await attempt("ev-IR-1-activity");
+  for (const ref of ["ev-IR-1-auth#/events/20", "ev-IR-1-activity#/events/2", "ev-IR-1-auth#abc"]) {
+    await assert.rejects(attempt(ref), error => error.kind === "fabricated_evidence");
+  }
+});

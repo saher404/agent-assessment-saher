@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -208,6 +208,7 @@ test("单案：auth → 模型补证 activity/maintenance → explained 报告",
     assert.equal(result.ok, true);
     assert.equal(result.idle, false);
     const first = result.results[0];
+    assert.equal(first.app_run_id, "run-triage-1");
     assert.equal(first.verdict, "explained");
     assert.equal(first.rpc_calls, 3);
     assert.equal(first.model_calls, 3);
@@ -361,14 +362,18 @@ test("人工确认/重开留痕", async () => {
   });
 });
 
-test("生成的项目文件保留两个角色入口并注册两个 cron", () => {
+test("保留两个手动入口，唯一定时任务为每 6 小时的基线巡检", () => {
   const source = readFileSync(path.join(ROOT, "agent-compose.yml"), "utf8");
   assert.ok(source.includes("baseline-scanner"));
   assert.ok(source.includes("host-triage"));
   assert.ok(source.includes("baseline-guest:t09"));
   assert.ok(source.includes("agent/host-baseline/main.mjs"));
   assert.ok(source.includes("function main("));
-  assert.equal((source.match(/scheduler\.cron\(/g) ?? []).length, 2);
+  assert.equal((source.match(/scheduler\.cron\(/g) ?? []).length, 1);
+  assert.match(source, /scheduler\.cron\("baseline-scan", "0 \*\/6 \* \* \*"/);
+  const triage = source.split("  host-triage:")[1];
+  assert.match(triage, /function main\(payload\)/);
+  assert.doesNotMatch(triage, /scheduler\.cron|host-triage-poll/);
 });
 
 
@@ -411,5 +416,120 @@ test("案件摘要缺少 host_id 时拒绝处理（fail-closed）", async () => 
     assert.equal(result.ok, false);
     assert.equal(result.blocked_case.error_class, "invalid_input");
     assert.equal(store.getCursor(HOST), null);
+  });
+});
+
+test("手动排查无新增案件仍生成可核验的独立记录，不推进游标或伪造结论", async () => {
+  await withStore(async ({ store, reportDir }) => {
+    const gateway = new FakeGateway({ cases: [] });
+    for (const appRunId of ["triage-run-1", "triage-run-2"]) {
+      const result = await runPoll({ gateway, store, hostId: HOST, reportDir, now: NOW, appRunId });
+      assert.equal(result.idle, true);
+      assert.equal(result.app_run_id, appRunId);
+      assert.equal(result.reports.length, 2);
+      const base = path.join(reportDir, appRunId);
+      const record = JSON.parse(readFileSync(`${base}.json`, "utf8"));
+      assert.equal(record.kind, "triage-no-new-cases");
+      assert.equal(record.host_id, HOST);
+      assert.equal(record.app_run_id, appRunId);
+      assert.equal(record.report_id, appRunId);
+      assert.equal(record.rpc_calls[0].method, "triage.v1.TriageService/ListCases");
+      assert.equal(record.verdict, undefined);
+      assert.equal(record.model_calls, 0);
+      const md = readFileSync(`${base}.md`, "utf8");
+      assert.match(md, /无新增案件/);
+      assert.match(md, /不能据此判断主机是否/);
+    }
+    assert.equal(store.getCursor(HOST)?.last_publish_seq ?? 0, 0);
+  });
+});
+
+const DAY = {start:"2026-12-08T18:00:00Z",end:NOW};
+function onDemandGateway() {
+  const gateway = new FakeGateway();
+  gateway.listCases = async ({hostId, prefix, cursor, limit}) => {
+    assert.equal(hostId, HOST);
+    assert.equal(cursor, "");
+    assert.equal(limit, 1);
+    assert.match(prefix, /^IR-OD-[0-9a-f]{24}$/);
+    return {cases:[{...SUMMARY,case_id:prefix,window:DAY,publish_seq:700}],call:gateway.call("triage.v1.TriageService/ListCases")};
+  };
+  const fetch = gateway.getCaseEvidence.bind(gateway);
+  gateway.getCaseEvidence = async request => {
+    const row = await fetch(request);
+    row.document = {...row.document, case_id:request.caseId, window:DAY};
+    return row;
+  };
+  return gateway;
+}
+
+test("重复手动排查同一主机每次新采集、独立研判、独立报告，不消费案件游标", async () => {
+  const {runOnDemand} = await import("../agent/triage/main.mjs");
+  await withStore(async ({store,reportDir}) => {
+    const gateway = onDemandGateway(), requests = [], reports = [];
+    for (const n of [1,2]) {
+      const adapter = workflowAdapter([plan("summarize",[PACKAGES.auth.document.package_id])]);
+      const analysisAdapter = workflowAdapter([]);
+      let analysisCalls = 0;
+      const result = await runOnDemand({gateway,store,reportDir,hostId:HOST,adapter,...ASSETS,now:NOW,
+        analysisAdapter:{generate(...args){analysisCalls++;return analysisAdapter.generate(...args);}},
+        appRunId:`triage-test-${n}`,publish:async request=>{requests.push(request);}});
+      assert.equal(result.ok,true,result.message);
+      assert.equal(result.model_analysis.ok,true);
+      assert.equal(analysisCalls,1);
+      assert.equal(result.host_id,HOST);
+      assert.equal(result.case_id,requests.at(-1).caseId);
+      assert.equal(result.reports.length,2);
+      const doc = JSON.parse(readFileSync(path.join(reportDir,`${result.report_id}.json`),"utf8"));
+      assert.deepEqual(doc.investigation_window,DAY);
+      assert.equal(doc.app_run_id,`triage-test-${n}`);
+      assert.equal(doc.rpc_calls.length,4);
+      assert.match(readFileSync(path.join(reportDir,`${result.report_id}.md`),"utf8"),/调查时间窗/);
+      assert.equal(store.getCursor(HOST),null);
+      reports.push(result.report_id);
+    }
+    assert.equal(requests.length,2);
+    assert.equal(new Set(reports).size,2);
+    assert.deepEqual(gateway.calls.map(key=>key.split(":").at(-1)).sort(),["activity","activity","auth","auth","maintenance","maintenance"]);
+  });
+});
+
+test("发布失败、空清单、跨机、旧时间窗与错案均不得回退到历史案件或空记录", async () => {
+  const {runOnDemand} = await import("../agent/triage/main.mjs");
+  await withStore(async ({store,reportDir})=>{
+    for (const state of ["unavailable","empty","foreign","wrongId","stale","wrongEvidence"]) {
+      const gateway = onDemandGateway();
+      const list = gateway.listCases;
+      gateway.listCases = async opts=>{
+        const page = await list(opts);
+        if(state==="empty")page.cases=[];
+        if(state==="foreign")page.cases[0].host_id="bj-centos79";
+        if(state==="wrongId")page.cases[0].case_id=CASE_ID;
+        if(state==="stale")page.cases[0].window={start:"2026-12-01T18:00:00Z",end:"2026-12-02T18:00:00Z"};
+        return page;
+      };
+      if (state==="wrongEvidence")gateway.getCaseEvidence=async()=>({document:{...PACKAGES.auth.document,host_id:"bj-centos79"}});
+      const result = await runOnDemand({gateway,store,reportDir,hostId:HOST,adapter:createReplayAdapter([]),...ASSETS,now:NOW,
+        appRunId:`triage-${state}`,publish:async()=>{if(state==="unavailable")throw new Error("采集不可用");}});
+      assert.equal(result.ok,false,state);
+      assert.equal(result.idle,undefined);
+      assert.equal(result.reports,undefined);
+    }
+    assert.equal(existsSync(reportDir),false);
+  });
+});
+
+test("独立排查的模型不可用时仍生成标明降级的规则报告",async()=>{
+  const {runOnDemand} = await import("../agent/triage/main.mjs");
+  const {ModelError} = await import("../agent/model.mjs");
+  await withStore(async ({store,reportDir})=>{
+    const result=await runOnDemand({gateway:onDemandGateway(),store,reportDir,hostId:HOST,...ASSETS,now:NOW,
+      adapter:{async generate(){throw new ModelError("timeout","超时",{});}},appRunId:"triage-offline",publish:async()=>{}});
+    assert.equal(result.ok,true,result.message);
+    assert.equal(result.model_analysis.ok,false);
+    const doc=JSON.parse(readFileSync(path.join(reportDir,`${result.report_id}.json`),"utf8"));
+    assert.equal(doc.analysis_error.error_class,"timeout");
+    assert.equal(doc.model_analysis,null);
+    assert.equal(doc.rpc_calls.length,4);
   });
 });

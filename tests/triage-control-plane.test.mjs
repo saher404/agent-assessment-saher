@@ -82,7 +82,7 @@ function fakeAdapter(analysis) {
 test("服务端 triage 评估复用现有规则", () => {
   const { evaluation } = evaluateTriageResult(triageResult());
   assert.equal(evaluation.verdict, "explained");
-  assert.equal(evaluation.rules_version, "triage-rules-v1");
+  assert.equal(evaluation.rules_version, "triage-rules-v2");
 });
 
 test("服务端 triage 模型研判经 schema 校验", async () => {

@@ -1,6 +1,6 @@
 # 给下一位接手模型的提示词（可直接粘贴）
 
-> 2026-12-12 当前版本。仓库根目录：`agent-assessment/`。
+> 2026-12-13 当前版本。仓库根目录：`agent-assessment/`。
 > 先读 `AGENTS.md`，再读本文与 `docs/handoff-current.md`；`docs/development-status.md`、`docs/handoff-expansion.md` 已过时。
 
 ---
@@ -25,9 +25,9 @@
    git log --oneline -8
    git log --oneline origin/main -2
    ```
-   本地和杭州机应以 `a097ac0` 或之后的提交为基线。X19–X21 包含工作树修改和新增文件，需核对两边文件内容，不能只比较 HEAD。
+   本地和杭州机应以 `6a5409b` 或之后的提交为基线。X22–X24 包含工作树修改和新增文件，需核对两边文件内容，不能只比较 HEAD。
 2. 阅读：`AGENTS.md`、`README.md`、`docs/handoff-current.md`、`docs/roadmap-gap-analysis.md`、
-   `docs/progress.md` 最后几节、`docs/acceptance.md` 的 X13–X21 和 `docs/baseline-risk-scoring.md`。
+   `docs/progress.md` 最后几节、`docs/acceptance.md` 的 X13–X24 和 `docs/baseline-risk-scoring.md`。
 3. 在杭州机具备 Node 与 Python 的隔离环境中运行回归，仓库只读挂载。
    ```bash
    npm test
@@ -35,16 +35,17 @@
    node tools/build-project.mjs --check
    node tools/check-doc-links.mjs
    ```
-   杭州 Linux 隔离环境的基准为 Node 236/236、Python 178/178（0 跳过），生成配置一致，文档链接有效。
+   杭州 Linux 隔离环境的基准为 Node 256/256、Python 180/180（0 跳过），生成配置一致，文档链接有效。
 4. 运行面：
    ```bash
    docker ps --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
    docker exec agent-compose agent-compose status --json
    docker exec -w /data/work agent-compose agent-compose ls
    docker exec -w /data/work agent-compose agent-compose scheduler ls --json
+   systemctl is-active agent-triage-publish.socket
    docker exec octobus octobus status
    ```
-   应有 `agent-bff`、`agent-compose`、`octobus`；两 Agent、两个 cron；
+   应有 `agent-bff`、`agent-compose`、`octobus`；两个执行角色，仅一个基线 cron；
    `control-plane` 应为 stopped（旧链路）。
 5. 在受信任的客户端打开 `https://<杭州控制机>:46443`。有可用的操作员会话时，核对 `lab-a` 和 `bj-centos79`，用已有运行验证「查看报告」和按编号搜索。没有会话时注明复核范围，不读取凭据文件。
 
@@ -54,7 +55,7 @@
   `agent-baseline-publish.timer`（6h）发布 lab-a 基线快照；
 - 北京 CentOS 7.9（bj-centos79）：第二台真实目标机；
 - 杭州→北京受控 SSH：专用 key + `from/restrict/command` forced command，
-  `agent-bj-evidence-pull.timer` 15 分钟拉取基线/案件；
+  `agent-bj-evidence-pull.timer` 15 分钟拉取基线/案件，不触发排查；
 - 旧直连控制面已停用并归档（tag `legacy-control-plane-retired-20261212`），
   CentOS 旧 `baseline-agent.service` 已停用。
 
@@ -70,12 +71,13 @@
 - X19–X20 已上线。BFF 使用中文和北京时间，支持主机选择、任务触发、运行筛选与分页、报告表格与折叠明细、原文下载、案件处置。已关联的基线运行可直达报告，报告中心可按运行编号查主机和研判摘要。
 - X21 仅完成百分制评分设计与试算。线上使用模型定性评级，模型失败由规则兜底。
 - OctoBus service/instance/capset/方法核对、访问日志验证；
-- 两 cron：baseline `0 */6 * * *`、triage `*/15 * * * *`（Asia/Shanghai）。
+- [X24 应急证据链](evidence/triage-depth.md) 已上线。可按 `488169887ee5`、`f5e9d578118c` 核对来源分组、会话归属、时间线和授权缺口。规则版本为 `triage-rules-v2`，没有新增采集权限。
+- [X23](evidence/independent-triage.md) 已上线。唯一 cron 为基线 `0 */6 * * *`（Asia/Shanghai）。手动排查独立采集最近 24 小时授权日志并生成报告，无需预建案件。
 
 ## 下一步优先级（除非用户改优先级）
 
 1. **P0 接入独立 Ubuntu 目标机**：新增 OctoBus 主机白名单/实例、证据发布通道、跑通基线+应急；
-2. **P0 操作员复核 X19–X20**。用同一运行编号从两处查看报告，核对主机、结论、北京时间、表格、明细与下载。
+2. **P0 操作员复核 X19–X20、X22–X24**。用同一运行编号从两处查看报告，核对主机、结论、北京时间、表格、明细与下载。
 3. **P1 FILE-002**：为两台主机生成关键文件哈希参考基线，消除 unknown；
 4. **P1 OctoBus 加固**：token 轮换/到期、审计导出；
 5. **P1 运维**：备份 timer、容器日志轮转、证书续期、失败告警；

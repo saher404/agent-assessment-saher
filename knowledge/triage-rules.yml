@@ -1,7 +1,7 @@
 # 主机应急研判规则（IR01–IR04）
 # 规则版本进入报告；改动必须同步 tests/triage-rules.test.mjs 与验收样本。
 
-triage_rules_version: triage-rules-v1
+triage_rules_version: triage-rules-v2
 description: 从 auth/activity/maintenance 三组证据还原登录、会话与授权，给出四类结论。
 
 # 时钟与取数上限

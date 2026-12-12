@@ -1,4 +1,4 @@
-// host-triage 业务入口（IR-T4）：轮询案件 → 取 auth → 规则初判 → 模型补证（最多两次）→ 报告。
+// host-triage 业务入口（IR-T4）：点击后独立采集最近 24 小时证据 → 取 auth → 规则初判 → 模型补证（最多两次）→ 报告。
 // 也承载人工确认/重开（同一状态库，留存操作者与所据修订）。
 
 import { mkdirSync, readFileSync } from "node:fs";
@@ -16,10 +16,11 @@ import {
   loadTriagePlanSchema,
   planTriage,
 } from "./model.mjs";
-import { buildTriageReport, flushTriageReports } from "./report.mjs";
+import { buildTriageReport, flushTriageReports, writeEmptyCheck } from "./report.mjs";
 import { runInvestigation } from "./investigation.mjs";
 import { evaluateTriage, loadTriageRules } from "./rules.mjs";
 import { TriageStore } from "./store.mjs";
+import { collectFreshCase } from "./publication.mjs";
 
 const ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 
@@ -84,6 +85,16 @@ export function assertCaseHost(summary, hostId) {
   }
 }
 
+// 一个操作对应一次独立发布。既不查询队列游标，也不推进其他人工案件的游标。
+export async function runOnDemand({ publish, now = nowIso(), ...options }) {
+  try {
+    const { summary, listCall } = await collectFreshCase({ ...options, publish, now });
+    return await runCase({ ...options, summary, now, listCall, independent: true });
+  } catch (error) {
+    return { ok: false, error_class: error?.kind ?? "unavailable", message: "无法取得本次调查的授权证据" };
+  }
+}
+
 export async function runCase({
   gateway,
   adapter,
@@ -98,6 +109,9 @@ export async function runCase({
   reportDir,
   now = nowIso(),
   appRunId,
+  independent = false,
+  analysisAdapter = adapter,
+  listCall,
 }) {
   try {
     assertCaseHost(summary, hostId);
@@ -131,7 +145,7 @@ export async function runCase({
   }
 
   const attemptId = attempt.attemptId;
-  const rpcCalls = [];
+  const rpcCalls = listCall ? [listCall] : [];
   const modelCalls = [];
   const packages = {};
   const caseDocument = caseDocumentOf(summary, hostId);
@@ -140,50 +154,51 @@ export async function runCase({
     before: summary.window?.start ?? "",
   });
 
+  const fetchGroup = async (group) => {
+    const fetched = await gateway.getCaseEvidence({hostId, caseId: summary.case_id, revision: summary.revision, group});
+    const { document, sha256, call } = fetched;
+    if (independent && (document.host_id !== hostId || document.case_id !== summary.case_id ||
+        document.revision !== summary.revision || document.group !== group ||
+        document.window?.start !== summary.window.start || document.window?.end !== summary.window.end)) {
+      throw Object.assign(new Error("证据与本次调查不匹配"), {kind: "integrity"});
+    }
+    rpcCalls.push(call);
+    return { package: { document, sha256 }, call };
+  };
+  const evaluate = () => evaluateTriage({ caseDocument, packages, rules, loginHistory });
   try {
-    const auth = await gateway.getCaseEvidence({
-      hostId,
-      caseId: summary.case_id,
-      revision: summary.revision,
-      group: "auth",
-    });
-    packages.auth = { document: auth.document, sha256: auth.sha256 };
-    rpcCalls.push(auth.call);
-
+    packages.auth = (await fetchGroup("auth")).package;
     const investigation = await runInvestigation({
       maxRounds: rules.maxSupplementRpc,
       packages,
       allowedActionsFor,
       plan: async (input) => {
-        const planned = await planTriage({
-          adapter,
-          schema: planSchema,
-          systemPrompt: prompt,
-          caseDocument,
-          evaluation: input.evaluation,
-          evidenceIds: input.evidenceIds,
-          allowedActions: input.allowedActions,
-        });
-        modelCalls.push(planned.call);
-        return planned;
+        try {
+          const planned = await planTriage({
+            adapter, schema: planSchema, systemPrompt: prompt, caseDocument,
+            evaluation: input.evaluation, evidenceIds: input.evidenceIds, allowedActions: input.allowedActions,
+          });
+          modelCalls.push(planned.call);
+          return planned;
+        } catch (error) {
+          if (!independent || !(error instanceof ModelError)) throw error;
+          modelCalls.push(errorModelCall(error));
+          return { plan: { action: "human_review", reason: "规划不可用，按固定范围补齐证据" }, call: null };
+        }
       },
-      fetchGroup: async (group) => {
-        const fetched = await gateway.getCaseEvidence({
-          hostId,
-          caseId: summary.case_id,
-          revision: summary.revision,
-          group,
-        });
-        rpcCalls.push(fetched.call);
-        return { package: { document: fetched.document, sha256: fetched.sha256 }, call: fetched.call };
-      },
-      evaluate: () => evaluateTriage({ caseDocument, packages, rules, loginHistory }),
+      fetchGroup,
+      evaluate,
     });
-
-    const evaluation = investigation.evaluation;
+    // 人工调查固定覆盖三组。模型可决定先补哪组，提前停止也不会漏掉剩余证据。
+    if (independent) {
+      for (const group of ["activity", "maintenance"]) {
+        if (!packages[group]) packages[group] = (await fetchGroup(group)).package;
+      }
+    }
+    const evaluation = independent ? evaluate() : investigation.evaluation;
     const lastPlan = investigation.lastPlan;
     const lastCall = investigation.lastCall;
-    const supplements = investigation.supplements;
+    const supplements = independent ? Object.keys(packages).length - 1 : investigation.supplements;
 
     // 研判阶段：模型基于已提交事实做解释/假设/影响；失败不改变规则结论。
     let modelAnalysis = null;
@@ -200,7 +215,7 @@ export async function runCase({
         },
       });
       const { analysis, call } = await analyzeTriage({
-        adapter,
+        adapter: analysisAdapter,
         schema: analysisSchema,
         systemPrompt: analysisPrompt,
         context: analysisContext,
@@ -221,7 +236,8 @@ export async function runCase({
       caseDocument,
       evaluation,
       packages,
-      generatedAt: now,
+      generatedAt: independent ? nowIso() : now,
+      independent,
       caseStatus: store.getCaseState({ hostId, caseId: summary.case_id })?.status ?? "open",
       modelAnalysis,
       analysisError,
@@ -248,7 +264,7 @@ export async function runCase({
       revision: summary.revision,
       rulesVersion: rules.version,
       reportDocument: report,
-      publishSeq: summary.publish_seq,
+      publishSeq: independent ? null : summary.publish_seq,
       rpcCalls,
       modelCalls,
       now,
@@ -261,6 +277,8 @@ export async function runCase({
     return {
       ok: true,
       duplicate: false,
+      ...(independent ? { host_id: hostId } : {}),
+      app_run_id: appRunId,
       case_id: summary.case_id,
       revision: summary.revision,
       verdict: evaluation.verdict,
@@ -328,9 +346,14 @@ export async function runPoll({
 
   const cases = page.cases.slice(0, maxCases);
   if (cases.length === 0) {
+    const reports = writeEmptyCheck(reportDir, { hostId, appRunId, now, cursor: cursorRow?.last_publish_seq ?? 0, page });
     return {
       ok: true,
       idle: true,
+      host_id: hostId,
+      app_run_id: appRunId,
+      report_id: appRunId,
+      reports,
       cursor: cursorRow?.last_publish_seq ?? 0,
       next_cursor: page.next_cursor ?? "",
       total: page.total ?? 0,
@@ -427,15 +450,16 @@ export async function runCli(env = process.env) {
       timeoutMs: Number(env.TRIAGE_GATEWAY_TIMEOUT_MS ?? 5000),
       maxEvidenceBytes: Number(env.TRIAGE_MAX_EVIDENCE_BYTES ?? 1048576),
     });
-    const adapter = createLiveAdapter({
+    const modelOptions = {
       baseUrl: env.OPENAI_BASE_URL,
       apiKey: env.OPENAI_API_KEY,
       model: env.TRIAGE_MODEL || "deepseek-flash",
-      timeoutMs: Number(env.TRIAGE_MODEL_TIMEOUT_MS ?? 60000),
-    });
+    };
+    const adapter = createLiveAdapter({ ...modelOptions, timeoutMs: Number(env.TRIAGE_PLAN_TIMEOUT_MS ?? 15000) });
+    const analysisAdapter = createLiveAdapter({ ...modelOptions, timeoutMs: Number(env.TRIAGE_MODEL_TIMEOUT_MS ?? 80000) });
 
     if (typeof payload.case_id === "string" && payload.case_id.length > 0) {
-      const page = await gateway.listCases({ hostId, cursor: "", limit: 100 });
+      const page = await gateway.listCases({ hostId, cursor: "", limit: 100, prefix: payload.case_id });
       const summary = page.cases.find((item) => item.case_id === payload.case_id);
       if (!summary) {
         console.error(JSON.stringify({ ok: false, error_class: "not_found", message: "案件不存在" }));
@@ -444,6 +468,7 @@ export async function runCli(env = process.env) {
       const result = await runCase({
         gateway,
         adapter,
+        analysisAdapter,
         store,
         ...assets,
         hostId,
@@ -455,17 +480,8 @@ export async function runCli(env = process.env) {
       return result.ok ? 0 : 3;
     }
 
-    const result = await runPoll({
-      gateway,
-      adapter,
-      store,
-      ...assets,
-      hostId,
-      reportDir,
-      appRunId,
-      limit: Number(env.TRIAGE_PAGE_LIMIT ?? 5),
-      maxCases: Number(env.TRIAGE_MAX_CASES ?? 5),
-    });
+    if (payload.action && payload.action !== "investigate") throw new Error("未知排查动作");
+    const result = await runOnDemand({ gateway, adapter, analysisAdapter, store, ...assets, hostId, reportDir, appRunId });
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } finally {

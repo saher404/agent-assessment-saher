@@ -29,8 +29,7 @@
 | K01 | 已完成（知识沉淀，非任务卡） | 新增 `knowledge/login-attribution.md`、`knowledge/incident-patterns.md`；`knowledge/cases.md` 增补数据依据；采集器加 `source_scope`，研判加 `signals.source_scopes/failed_then_success/login_baseline`；`README` 增经验来源节 | 外部数据：7739 条告警中 107 条登录类逐条判定、7 份应急报告；Node **119/119**、Python **38/38**；提交 `4b30fd1`；云端报告 signals 正常落库 | `knowledge/*.md`、`docs/evidence/index.md` K01 行 | 107 条明细 CSV 未做逐条回算，阈值仍来自方法文档；真实数据不外推 |
 | P01 | 已完成（提示词重构，非任务卡） | 基线与应急**规划**提示词重写为契约式（字段表、枚举、长度、互斥、选择顺序、禁令、示例、自检）；新增 `tests/prompt-contract.test.mjs`；README 增四份提示词索引 | `node --test tests/prompt-contract.test.mjs` → **3/3**；全量 Node **119/119**；云端真实模型规划调用成功；提交 `9164b1d` | `agent/prompts/triage.md`、`agent/triage/prompts/triage.md` | 规划输出非法时暂无“带错误重试一次”的修复回路，仍按 incomplete 交下一轮 |
 | M01 | 已完成（两段式研判，非任务卡） | 新增 `schemas/{baseline,triage}-analysis.schema.json`、`agent/prompts/analysis.md`、`agent/triage/prompts/analysis.md`、`agent/migrations/002.sql`；基线/应急增加研判阶段与报告“模型研判”章节；应急支持 `proposed_verdict` 与 `verdict_alignment`；代码校验资产覆盖/暴露一致性/证据子集/影响级别 | Node **119/119**、Python **38/38**；云端基线 `model_analysis.ok=true`；应急 `IR-LIVE-20261209-01` rev6：`proposed_verdict=insufficient`、`analysis_error=null`、`verdict_alignment.agrees=true`；提交 `296f41f` | `docs/evidence/index.md` M01 行、`docs/contracts.md` §5–§6、`docs/host-triage.md` | 研判失败目前只记录 `analysis_error`，不自动修复重试；基线报告尚无独立 JSON Schema（分析 schema 单独校验） |
-| T10 | 进行中 | README 补“考官登录（SSH）”（地址/端口/host key 与考官公钥指纹）；考官公钥已加入 `/root/.ssh/authorized_keys`（ED25519，`SHA256:w59g…`） | Workbench：`ssh-keygen -lf` 追加前后、`sshd -T`、`ss -lntp`；追加后 2 把公钥、权限 700/600 | `README.md`、`docs/evidence/t10-access.md` | 安全组来源 CIDR、postmortems、干净检出、最终扫描、推送 |
-> T10 进行中：README 与考官公钥已就绪；安全组来源、复盘材料、干净检出、最终扫描与推送待完成。交接清单见 `docs/development-status.md` §5。
+| T10 | 交付材料复核 | 公开 README 提供运行架构和操作说明。服务器登录信息由项目负责人单独提供。 | 2026-12-13 再次从所提供的公钥比对，授权记录精确匹配 1 条 | [公钥核对](evidence/t10-access.md)、[交付复核](evidence/delivery-review.md) | 外部登录由考官侧核实 |
 
 ### Stage 0：签名覆盖修复（2026-12-11）
 
@@ -440,3 +439,28 @@ bj-centos79（北京 CentOS 7.9）。
 - [README](../README.md)补齐了中文控制台、按运行编号查报告、主机与研判摘要、北京时间、线上规则兜底和试行评分的说明。同步交接、路线图、部署与基线及应急契约，标明旧直连控制面已退出产品路径。
 - [验收手册](acceptance.md#extended-acceptance)保留 X01–X21 的证据。X19–X20 已上线，仍待真实操作员复核。X21 只完成设计与试算。本轮仅更新文档，未修改运行逻辑或重新部署。
 - 杭州隔离回归通过。Node 236/236、Python 178/178，均无跳过。生成配置一致，68 份文档的 333 个相对链接均有效。详见[验证记录](evidence/docs-sync-20261212.md)。
+
+## X22 手动应急排查与报告关联（2026-12-12，北京时间）
+
+- 杭州已上线。移除应急 cron，仅保留每 6 小时的基线巡检。统一「应急排查」「立即排查」，总览显示实际定时任务数。运行记录可逐案打开报告，报告中心支持应急运行编号查询。
+- 重新生成配置、构建 `baseline-guest:t09`、执行 `agent-compose up` 后手动触发 `bj-centos79`。运行 `9b7f2c40f9d1` 成功写出无新增记录。重启 BFF 后健康检查通过。原截图 `72b056f6fea1` 为空队列，不补写旧文件。保留原有报告、状态及北京证据同步。
+- 杭州隔离回归通过 Node 240/240、Python 178/178，配置一致。Edge 固定样本核对多案件入口、筛选、按运行编号搜索和北京时间。线上操作员点选仍待复核。详见 [X22 发布证据](evidence/manual-triage.md) 和[验收手册](acceptance.md#extended-acceptance)。
+
+## X23 独立主机应急调查（2026-12-12，北京时间）
+
+- 已上线。每次点击按需采集所选主机最近 24 小时的授权日志，Guest 通过 OctoBus 读取新案件和三组证据，生成独立研判报告。旧记录及人工处置保留，调度仍只有基线一个 cron。
+- 北京机连续排查生成不同案件及报告。修正调度结果缺失时的关联，并对模型超时分阶段设置预算。最终镜像真实手动运行 `a0ead834ca33`（杭州）和 `96ea47a6d9cd`（北京）均有 AI 研判。BFF 资源和健康检查通过。Edge 使用固定样本，未使用线上操作员凭据。
+- 详见 [X23 证据](evidence/independent-triage.md) 和[扩展验收](acceptance.md#extended-acceptance)。
+- 最终回归通过 Node 246/246、Python 180/180，无跳过。调度配置一致，70 份文档的 352 个相对链接均通过检查。
+
+## X24 主机应急调查证据链（2026-12-13，北京时间）
+
+- 已上线 `triage-rules-v2`。登录重试按账户和来源关联，逐项核对成功登录、会话时序、已完成特权操作及独立授权。证据覆盖不足时保留已观察到的事实，标明补证事项。规则使用全量记录，模型收到失败登录样本、省略数和完整关键事件，结构化引用逐条校验。
+- 新报告先展示主机调查结论与 AI 研判，列出来源分组、操作编号和授权依据，支持展开完整时间线及证据引用。Markdown 与页面使用北京时间。旧报告及 SQLite 保留。
+- 杭州和北京真实运行 `488169887ee5`、`f5e9d578118c` 均成功生成报告，规则与 AI 均判为证据不足。杭州禁网回归 Node 256/256、Python 180/180 通过，配置一致。Edge 固定样本通过，线上操作员点选待复核。详见 [X24 证据](evidence/triage-depth.md)及[扩展验收](acceptance.md#extended-acceptance)。
+
+
+## 交付材料与公钥复核（2026-12-13，北京时间）
+
+- [README](../README.md) 按场景介绍运行架构、用法、判据、部署和问题复盘。七张页面截图使用实际前端和离线样本，覆盖从运行编号找报告到按案件编号填写处置表单的流程。服务器访问资料独立交付。
+- 公钥指纹与服务器授权记录匹配 1 条。Edge 验证单次排查、自动打开、按主机与编号检索、下载链接一致。杭州隔离回归 Node 256/256、Python 180/180，调度配置与文档路径检查通过。三次实际运行对应的 9 次调用均匹配网关审计。详见[复核记录](evidence/delivery-review.md)。

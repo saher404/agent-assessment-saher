@@ -94,9 +94,36 @@ function callRecord(result) {
   };
 }
 
-function allowedRef(ref, evidenceIds) {
-  const base = String(ref).split("#")[0];
-  return evidenceIds.includes(ref) || evidenceIds.includes(base);
+// 只压缩重复失败尝试。成功登录、会话、特权动作和授权材料全部保留。
+// 时间线下标来自完整报告，不能用精简列表的位置代替。
+function analysisInventory(evaluation) {
+  const { source_profiles: profiles = [], failed_then_success: signal } = evaluation.signals;
+  const failures = [];
+  const selected = new Set();
+  const timeline = evaluation.timeline.map(({ evidence_ref, ...event }, index) => {
+    if (event.event_type === "ssh_login" && event.result === "failure") {
+      failures.push(index);
+      const delta = Date.parse(signal?.success_at) - Date.parse(event.observed_at);
+      if (signal?.detected && signal.account_ref === event.account_ref && signal.source_ref === event.source_ref &&
+          delta > 0 && delta <= signal.window_seconds * 1000 && selected.size < 3) selected.add(index);
+    }
+    return { index, ...event, evidence_ref: `${evidence_ref.package_id}#${evidence_ref.pointer}` };
+  });
+  const limit = 24;
+  for (let i = 0; i < failures.length && selected.size < limit; i++) {
+    selected.add(failures[i % 2 ? failures.length - 1 - (i >> 1) : i >> 1]);
+  }
+  const sample = profiles.slice(0, limit);
+  const hit = profiles.find(p => signal?.detected && p.source_ref === signal.source_ref);
+  if (hit && !sample.includes(hit)) sample[sample.length - 1] = hit;
+  return {
+    inventory: {
+      total: timeline.length, omitted_failures: failures.length - selected.size,
+      source_groups: profiles.length, omitted_groups: profiles.length - sample.length,
+    },
+    timeline: timeline.filter(e => e.event_type !== "ssh_login" || e.result !== "failure" || selected.has(e.index)),
+    signals: { ...evaluation.signals, source_profiles: sample },
+  };
 }
 
 export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceIds, investigation = null }) {
@@ -112,22 +139,10 @@ export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceI
     coverage: evaluation.coverage,
     clock: evaluation.clock,
     gaps: evaluation.gaps.map((gap) => ({ code: gap.code, detail: gap.detail })),
-    timeline: evaluation.timeline.map((item) => ({
-      observed_at: item.observed_at,
-      event_type: item.event_type,
-      result: item.result,
-      account_ref: item.account_ref,
-      session_ref: item.session_ref,
-      audit_session_ref: item.audit_session_ref,
-      source_ref: item.source_ref,
-      source_scope: item.source_scope,
-      command_class: item.command_class,
-      evidence_ref: item.evidence_ref,
-    })),
-    logins: evaluation.logins,
+    ...analysisInventory(evaluation),
+    logins: { successful_count: evaluation.logins.successful.length, failed_count: evaluation.logins.failed_count },
     actions: evaluation.actions,
     authorizations: evaluation.authorizations,
-    signals: evaluation.signals,
     evidence_ids: evidenceIds,
     investigation,
     known_limitations: [
@@ -140,9 +155,15 @@ export function buildTriageAnalysisContext({ caseDocument, evaluation, evidenceI
 const RISKY_ACTION = /隔离|封禁|禁用|删除|杀进程|重启|下线|阻断|改密|重置/;
 
 function assertAnalysisConsistency(analysis, context) {
+  const allowed = new Set(context.evidence_ids);
+  for (const {evidence_ref} of context.timeline ?? []) {
+    if (typeof evidence_ref === "string" && context.evidence_ids.includes(evidence_ref.split("#")[0])) {
+      allowed.add(evidence_ref);
+    }
+  }
   for (const item of analysis.recommended_actions ?? []) {
     for (const ref of item.evidence_refs ?? []) {
-      if (!allowedRef(ref, context.evidence_ids)) {
+      if (!allowed.has(ref)) {
         throw new ModelError("fabricated_evidence", `处置建议引用了未提供的证据: ${ref}`, { fabricated: [ref] });
       }
     }
@@ -156,7 +177,7 @@ function assertAnalysisConsistency(analysis, context) {
   }
   for (const item of analysis.session_attribution) {
     for (const ref of item.evidence_refs) {
-      if (!allowedRef(ref, context.evidence_ids)) {
+      if (!allowed.has(ref)) {
         throw new ModelError("fabricated_evidence", `模型引用了未提供的证据: ${ref}`, {
           fabricated: [ref],
         });
@@ -184,7 +205,7 @@ function assertAnalysisConsistency(analysis, context) {
 export async function analyzeTriage({ adapter, schema, systemPrompt, context }) {
   let result;
   try {
-    result = await adapter.generate(`输入 JSON:\n${JSON.stringify(context, null, 2)}`, {
+    result = await adapter.generate(`输入 JSON:\n${JSON.stringify(context)}`, {
       system: systemPrompt,
     });
   } catch (error) {
@@ -225,7 +246,7 @@ export async function analyzeTriage({ adapter, schema, systemPrompt, context }) 
 function assertPlanHypotheses(plan, evidenceIds) {
   for (const item of plan.hypotheses ?? []) {
     for (const ref of item.evidence_refs ?? []) {
-      if (!allowedRef(ref, evidenceIds)) {
+      if (!evidenceIds.includes(ref)) {
         throw new ModelError("fabricated_evidence", `假设引用了未提供的证据: ${ref}`, { fabricated: [ref] });
       }
     }
@@ -244,6 +265,12 @@ export function buildTriageContext({ caseDocument, evaluation, evidenceIds, allo
     rule_id: evaluation.rule_id,
     coverage: evaluation.coverage,
     gaps: evaluation.gaps.map((gap) => ({ code: gap.code, detail: gap.detail })),
+    observations: {
+      successful_logins: evaluation.logins?.successful?.length ?? 0,
+      failed_logins: evaluation.logins?.failed_count ?? 0,
+      linked_actions: evaluation.signals?.chain?.linked_actions ?? 0,
+      retry_then_success: evaluation.signals?.failed_then_success?.detected ?? false,
+    },
     allowed_actions: allowedActions,
     evidence_ids: evidenceIds,
   };
@@ -256,8 +283,7 @@ export function validateTriagePlan(plan, { allowedActions, evidenceRefs }) {
   const known = new Set(evidenceRefs);
   const fabricated = [];
   for (const ref of plan.evidence_refs ?? []) {
-    const base = String(ref).split("#")[0];
-    if (!known.has(ref) && !known.has(base)) fabricated.push(ref);
+    if (!known.has(ref)) fabricated.push(ref);
   }
   if (fabricated.length > 0) {
     throw new ModelError("fabricated_evidence", `模型引用了未提供的证据: ${fabricated.join(",")}`, {
@@ -279,7 +305,7 @@ export async function planTriage({
   const context = buildTriageContext({ caseDocument, evaluation, evidenceIds, allowedActions });
   let result;
   try {
-    result = await adapter.generate(`输入 JSON:\n${JSON.stringify(context, null, 2)}`, {
+    result = await adapter.generate(`输入 JSON:\n${JSON.stringify(context)}`, {
       system: systemPrompt,
     });
   } catch (error) {

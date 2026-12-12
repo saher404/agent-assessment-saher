@@ -1,6 +1,6 @@
 # 新旧调度切换预案（Stage 6 历史记录）
 
-> 旧测试调度已于 2026-12-12 经批准[完成切换](evidence/stage6-switchover.md)。下文保留执行前的预案。当前两个定时任务见[迁移验收](evidence/stage9-migration-and-acceptance.md)，不要重复执行旧预案。
+> 旧测试调度已于 2026-12-12 经批准[完成切换](evidence/stage6-switchover.md)。下文保留执行前的预案。当前只保留基线定时巡检，见 [X22](evidence/manual-triage.md)，不要重复执行旧预案。
 
 ## 1. 切换对象
 

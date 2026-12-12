@@ -75,3 +75,11 @@ test("假设状态越界被 schema 拒绝", async () => {
     (error) => error.kind === "invalid_output"
   );
 });
+
+
+test("补证规划只能引用已给出的包编号，不猜测事件下标", async () => {
+  const refs = ["ev-IR-1-auth#/events/777"];
+  for (const input of [{evidence_refs:refs}, {hypotheses:[{statement:"该操作与登录会话之间的归属尚未核实",status:"open",evidence_refs:refs}]}]) {
+    await assert.rejects(run(validPlan(input)), error => error.kind === "fabricated_evidence");
+  }
+});

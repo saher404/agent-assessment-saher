@@ -1,6 +1,14 @@
 # 证据索引
 
+**交付复核**　[Web 图文指南、知识对照及调用审计](delivery-review.md) · [README](../../README.md) · [运行架构](../images/architecture.svg)
+
 [2026-12-12 文档核对与回归](docs-sync-20261212.md)汇总了当前使用说明、发布范围和回归结果。各阶段的原始测试数字保留在对应记录中。
+
+**X24**　[应急调查证据链与报告](triage-depth.md) 已上线。包括两台主机的真实调查、证据引用复核、授权缺口回归和离线界面验证。
+
+**X23**　[点击后独立调查与研判](independent-triage.md) 已在两台授权主机验证。每次手动排查重新采集最近 24 小时日志并独立出报告。X22 的空队列逻辑仅适用于历史记录。
+
+**X22**　[手动应急排查和报告关联](manual-triage.md) 已上线。定时任务只保留每 6 小时的基线巡检。已验证真实空队列记录和历史案件报告，登录后交互使用 Edge 固定样本。
 
 **X21**　[基线风险评分试算](baseline-risk-scoring.md) 已完成历史复算与边界验证，尚未接入线上研判。
 
@@ -27,7 +35,7 @@
 | A07 | 网络边界 | 部分验证（外部视角受限）：OctoBus 无宿主端口、控制面仅 `127.0.0.1:7410` 且有鉴权、Guest 无管理令牌/宿主 socket；考官来源 SSH 与安全组规则待 T10 | [access.md](access.md)、[versions.md](../../deploy/versions.md) §12 | 2026-12-10 02:40 |
 | A08 | 重启与持久化 | 已验证（boot `1da70656…`→`803893ae…`；未人工启动，02:15Z 双角色自然 cron 成功，旧发现/报告/token 保留） | [recovery.md](recovery.md) | 2026-12-10 02:20 |
 | A09 | 故障与幂等 | 已验证（坏令牌/网关停/模型不可用/过期快照四类注入与恢复；重复触发不重复开单；回滚与重放） | [t05-state.md](t05-state.md)、[recovery.md](recovery.md) | 2026-12-10 02:30 |
-| A10 | 仓库与面试 | 待实施（T10：考官公钥/来源、安全组、README 登录入口、干净检出、复盘与演练提纲） | — | — |
+| A10 | 仓库与面试 | 公钥复核、架构图、Web 图文操作指南和三项实际问题复盘。登录信息单独交付，外部登录由考官侧核验。 | [交付复核](delivery-review.md) | 2026-12-13 |
 | A11 | 应急开案与取证 | 已验证（演练账户 rev1→4，三组证据、去重、脱敏、摘要；两套 capset 双向交叉拒绝） | [ir-t1-triage.md](ir-t1-triage.md)、[ir-t2-triage-service.md](ir-t2-triage-service.md) | 2026-12-09 22:40 |
 | A12 | 研判与处置建议 | 已验证（IR01–IR04 四类结论、证据引用校验、人工确认/重开；真实案件 explained） | [ir-t3-triage-rules.md](ir-t3-triage-rules.md)、[host-triage.md](host-triage.md) | 2026-12-10 00:15 |
 | A13 | 双工作流和恢复 | 已验证（两角色注册、空队列不调模型、重复递交不重复建案、失败恢复、重启后游标保留） | [host-triage.md](host-triage.md)、[recovery.md](recovery.md) | 2026-12-10 02:20 |

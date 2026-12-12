@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { AuthError, TokenDirectory } from "./auth.mjs";
 import { RateLimiter } from "./ratelimit.mjs";
-import { ReportError, listReports, readReport } from "./report-store.mjs";
+import { ReportError, listReports, readReport, triageOutput } from "./report-store.mjs";
 import { SchedulerError } from "./scheduler-client.mjs";
 import {
   SESSION_COOKIE,
@@ -136,11 +136,14 @@ export function createBffHandler({
 
     if (parts[2] === "overview" && method === "GET") {
       identity(req);
-      const [project, recent] = await Promise.all([scheduler.project(), scheduler.runs(10)]);
+      const [project, recent, schedule] = await Promise.all([
+        scheduler.project(), scheduler.runs(10), scheduler.triggers?.().catch(() => null),
+      ]);
       return json(res, 200, {
         project: project?.project ?? null,
         agents: project?.agents ?? [],
         schedulers: project?.schedulers ?? [],
+        triggers: schedule?.triggers ?? null,
         runs: recent.runs,
         hosts,
         generated_at: now(),
@@ -152,13 +155,24 @@ export function createBffHandler({
       const limit = Number(url.searchParams.get("limit") ?? 20);
       const data = await scheduler.runs(Number.isFinite(limit) ? limit : 20);
       const byRun = new Map();
-      try {
-        const reports = listReports(dataDir, "baseline", { runs: data.runs, linkedOnly: true, limit: data.runs.length });
-        for (const report of reports) byRun.set(report.run_short_id, report);
-      } catch (error) {
-        if (!(error instanceof ReportError)) throw error;
+      for (const workflow of ["baseline", "triage"]) {
+        try {
+          for (const report of listReports(dataDir, workflow, { runs: data.runs, linkedOnly: true, limit: 200 })) {
+            const id = report.run_short_id;
+            if (!byRun.has(id)) byRun.set(id, []);
+            byRun.get(id).push(report);
+          }
+        } catch (error) {
+          if (!(error instanceof ReportError)) throw error;
+        }
       }
-      const runs = data.runs.map(run => ({ ...run, report: byRun.get(run.run_short_id) }));
+      const runs = data.runs.map(run => {
+        const reports = byRun.get(run.run_short_id) ?? [];
+        const output = triageOutput(run);
+        return { ...run, report: reports[0], reports, triage_idle: output?.idle === true,
+          triage_duplicate: output?.duplicate === true || (Array.isArray(output?.results) &&
+            output.results.length > 0 && output.results.every(item => item?.duplicate === true)) };
+      });
       return json(res, 200, { ...data, runs });
     }
 
@@ -173,6 +187,12 @@ export function createBffHandler({
       if (payload.host_id !== undefined && !hosts.includes(payload.host_id)) {
         throw new HttpError(400, "invalid_input", "未知目标主机");
       }
+      if (agent === "host-triage") {
+        if (!hosts.includes(payload.host_id) || Object.keys(payload).some(key => key !== "host_id")) {
+          throw new HttpError(400, "invalid_input", "独立应急排查仅接受已授权的目标主机");
+        }
+        payload.action = "investigate";
+      }
       const run = await scheduler.run(agent, payload, { detach: body.detach === true });
       return json(res, 201, { run, requested_by: who.role, requested_at: now() });
     }
@@ -183,19 +203,19 @@ export function createBffHandler({
       const query = url.searchParams.get("q") ?? "";
       const limit = Number(url.searchParams.get("limit") ?? 30);
       const effective = Number.isFinite(limit) ? limit : 30;
-      // 应急轮询频率更高，单独从基线历史取关联。调度暂不可用时仍可浏览报告。
-      let runs = [];
-      if (!workflow || workflow === "baseline") {
-        try { runs = (await scheduler.runs(200, "baseline-scanner")).runs; }
-        catch { /* 无运行编号时继续展示本地报告 */ }
-      }
-      if (workflow) return json(res, 200, { workflow, reports: listReports(dataDir, workflow, { limit: effective, query, runs }) });
-      return json(res, 200, {
-        reports: [
-          ...listReports(dataDir, "baseline", { limit: effective, query, runs }),
-          ...listReports(dataDir, "triage", { limit: effective, query }),
-        ].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
-      });
+      // 两类历史分别限量。调度暂不可用时仍可浏览本地报告。
+      const workflows = workflow ? [workflow] : ["baseline", "triage"];
+      const groups = await Promise.all(workflows.map(async type => {
+        let runs = [];
+        const agent = type === "baseline" ? "baseline-scanner" : type === "triage" ? "host-triage" : null;
+        if (agent) {
+          try { runs = (await scheduler.runs(200, agent)).runs; }
+          catch { /* 保留本地报告，无运行编号 */ }
+        }
+        return listReports(dataDir, type, { limit: effective, query, runs });
+      }));
+      const reports = groups.flat().sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      return json(res, 200, workflow ? { workflow, reports } : { reports });
     }
 
     if (parts[2] === "reports" && parts.length === 5 && method === "GET") {

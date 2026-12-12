@@ -17,8 +17,9 @@
 | `rule_id` | string | `IR01–IR04`，只读 |
 | `coverage` | object | `auth/activity/maintenance` 各自 `complete/partial/unavailable/missing` |
 | `gaps` | array | 每项 `{code, detail}`；例如 `coverage_activity_missing`、`actions_without_session`、`ambiguous_session_attribution`、`clock_skewed`、`authorization_conflict`、`no_completed_action` |
+| `observations` | object | 当前已取证范围内的登录统计、同源重试线索和已关联操作数。尚未采集的组不能按零事件排除。 |
 | `allowed_actions` | string[] | 本次**只能**从这里选一个 |
-| `evidence_ids` | string[] | **只能**引用这里出现过的证据包 ID（可带 `#/events/N` 指针） |
+| `evidence_ids` | string[] | **只能**引用这里出现过的证据包 ID，不可追加事件指针 |
 
 输入是**摘要**，不是原始日志；不要要求或假装看到原文、IP、账号、命令或工单原文。
 
@@ -30,7 +31,7 @@
 |---|---|---|---|
 | `action` | string | 是 | 只能是 `read_activity` / `read_maintenance` / `summarize` / `human_review`，且必须出现在 `allowed_actions` 中 |
 | `reason` | string | 是 | 1–600 字符；说明"哪个 gap / 哪组覆盖不足，为什么这一步最有价值" |
-| `evidence_refs` | string[] | 是 | 每一项是 `evidence_ids` 中的原字符串，或"包 ID + `#/events/N`"；不得自造 |
+| `evidence_refs` | string[] | 是 | 每一项是 `evidence_ids` 中的原字符串；不得自造 |
 | `missing` | string[] | 是 | 每项 1–200 字符；`action=summarize` 时必须为 `[]`；其他动作至少 1 项 |
 
 输出形状：
@@ -102,7 +103,7 @@
 
 1. 是否只有一个 JSON 对象、四个键、无多余字段？
 2. `action` 是否在 `allowed_actions` 中？
-3. 每个 `evidence_refs` 是否来自 `evidence_ids`（允许 `#/events/N`）？
+3. 每个 `evidence_refs` 是否来自 `evidence_ids`（仅包编号）？
 4. `summarize` 的 `missing` 是否为 `[]`？其余动作的 `missing` 是否非空且具体？
 5. `reason` 是否引用了具体 gap/覆盖组、且没有下结论或编造事实？
 

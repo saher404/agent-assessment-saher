@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 874" width="1040" height="874" role="img" aria-labelledby="title desc">
+  <title id="title">安全运营 Agent 当前实际运行架构</title>
+  <desc id="desc">安全运营人员通过中文控制台和前端 BFF 调用 agent-compose 调度器。基线巡检与应急排查分别在 Guest 中计算规则、调用模型并生成报告。两项工作流通过 OctoBus 和各自的能力集只读访问杭州和北京主机证据。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1 1 6 4 1 7" fill="none" stroke="#587292" stroke-width="1.3"/></marker>
+    <style>
+      text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-size:17px;fill:#25415d;text-anchor:middle} .title{font-size:21px;font-weight:700;fill:#122f50} .inv{fill:white;font-weight:600;font-size:21px}.sub{fill:#48617c;font-size:16px}.blue{fill:#0765ac;font-weight:600}.teal{fill:#007569;font-weight:600}.link{fill:none;stroke:#587292;stroke-width:2;marker-end:url(#arrow)}.side{text-anchor:start;fill:#526d8e;font-size:16px;font-weight:600;letter-spacing:1px}.code{font-family:Consolas,"Liberation Mono",monospace;font-size:17px}.box{fill:#fff;stroke:#c6d6e6;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1040" height="874" rx="18" fill="#f5f8fc"/>
+  <text x="39" y="51" class="side">01　用户入口</text>
+  <text x="520" y="40" class="title">安全运营人员</text>
+  <path class="link" d="M520 51v23"/>
+  <rect x="305" y="78" width="430" height="52" rx="10" fill="#203758"/>
+  <text class="inv" x="520" y="111">中文安全运营控制台</text>
+  <path class="link" d="M520 130v37"/><text x="596" y="154" class="sub">HTTPS · 46443</text>
+  <rect x="305" y="171" width="430" height="66" rx="10" class="box"/>
+  <text x="520" y="198" class="title">前端 BFF</text><text x="520" y="222" class="sub">登录鉴权 · 权限校验 · 调度请求 · 报告查询</text>
+  <path class="link" d="M520 238v25"/>
+  <text x="39" y="297" class="side">02　任务调度</text>
+  <rect x="263" y="267" width="514" height="50" rx="10" fill="#234e86"/>
+  <text x="520" y="299" class="inv">agent-compose scheduler</text>
+  <path class="link" d="M520 317v17H272v42"/><path class="link" d="M520 334h248v42"/>
+  <text x="383" y="362" class="blue">每 6 小时 / 手动</text><text x="676" y="362" class="teal">仅手动</text>
+  <rect x="38" y="380" width="468" height="128" rx="12" fill="#e4f2ff" stroke="#93c9f4"/>
+  <rect x="534" y="380" width="468" height="128" rx="12" fill="#dff6f1" stroke="#79cfc0"/>
+  <text x="272" y="414" class="title">基线巡检 Guest</text><text x="768" y="414" class="title">应急排查 Guest</text>
+  <text x="272" y="441" class="code blue">baseline-scanner</text><text x="768" y="441" class="code teal">host-triage</text>
+  <text x="272" y="481">15 条规则检查 · 模型研判 · 巡检报告</text><text x="768" y="481">会话与授权核对 · 模型研判 · 案件报告</text>
+  <path class="link" d="M272 508v33"/><path class="link" d="M768 508v33"/>
+  <rect x="38" y="545" width="964" height="51" rx="10" fill="#203758"/>
+  <text class="inv" x="520" y="578">OctoBus 能力网关　·　只读 Connect RPC</text>
+  <path class="link" d="M272 596v23"/><path class="link" d="M768 596v23"/>
+  <rect x="38" y="623" width="468" height="103" rx="10" class="box"/><rect x="534" y="623" width="468" height="103" rx="10" class="box"/>
+  <text x="272" y="652" class="code blue">baseline-reader</text><text x="768" y="652" class="code teal">triage-reader</text>
+  <text x="272" y="680" class="code">lab-evidence</text><text x="768" y="680" class="code">lab-triage / bj-triage</text>
+  <text x="272" y="709" class="sub">GetSnapshot · GetChangeRecord</text><text x="768" y="709" class="sub">ListCases · GetCaseEvidence</text>
+  <path class="link" d="M272 726v17h248v20"/><path d="M768 726v17H520" fill="none" stroke="#587292" stroke-width="2"/>
+  <rect x="38" y="767" width="964" height="84" rx="10" class="box"/>
+  <text x="520" y="798" class="title">只读主机证据</text>
+  <text x="272" y="830">杭州 · Ubuntu 24.04　/　lab-a</text><text x="768" y="830">北京 · CentOS 7.9　/　bj-centos79</text>
+</svg>

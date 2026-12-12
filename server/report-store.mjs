@@ -21,6 +21,45 @@ function rootFor(root, workflow) {
 
 const RISK_NAMES = new Map([["critical", "严重风险"], ["high", "高风险"], ["medium", "中风险"], ["low", "低风险"]]);
 
+function parseObject(value) {
+  try { return typeof value === "string" ? JSON.parse(value) : value; }
+  catch { return null; }
+}
+
+// 旧结果可能只有 idle 标志。人工处置和未完成的任务不产生排查报告。
+export function triageOutput(run) {
+  if (run.agent_name !== "host-triage" || run.status !== "succeeded" || !run.run_short_id) return null;
+  const result = parseObject(run.result_json);
+  if (result?.ok !== true || result.exitCode !== 0) return null;
+  const output = parseObject(result.stdout);
+  return output?.ok === true && !output.manual ? output : null;
+}
+
+function triageOutputs(runs) {
+  const matches = new Map();
+  for (const run of runs) {
+    const output = triageOutput(run);
+    if (!output) continue;
+    const payload = parseObject(run.payload_json);
+    if (run.payload_json && !payload) continue;
+    const host = payload?.host_id ?? "lab-a";
+    if (output.host_id && output.host_id !== host) continue;
+    for (const item of Array.isArray(output.results) ? output.results : [output]) {
+      if (item?.ok !== true || item.duplicate || !Array.isArray(item.reports)) continue;
+      // 同一案件写出时可能包含以前的修订，仅认本次明确返回的 report_id。
+      const id = item.report_id;
+      if (!id || typeof id !== "string" || !NAME_PATTERN.test(`${id}.json`)) continue;
+      if (!item.reports.some(file => typeof file === "string" && [".md", ".json"].some(ext =>
+        file === id + ext || file === `/var/lib/triage-agent/reports/${id}${ext}`))) continue;
+      const idle = output.idle === true;
+      if (idle ? !item.app_run_id : !item.case_id || !Number.isInteger(item.revision)) continue;
+      matches.set(id, matches.has(id) ? null : { runId: run.run_short_id, host, idle,
+        caseId: item.case_id, revision: item.revision, appId: item.app_run_id });
+    }
+  }
+  return matches;
+}
+
 // 调度运行编号、Guest 运行编号和文件名相互独立。只接受成功运行明确返回的文件。
 function baselineOutputs(runs) {
   const matches = new Map();
@@ -60,8 +99,25 @@ function summaryOf(dir, workflow, id, files, match) {
     summary.status = doc.status ?? null;
     summary.case_id = doc.case_id ?? doc.case?.case_id ?? null;
     summary.rules_version = doc.rules_version ?? null;
-    if (match && match.appId === doc.app_run_id) summary.run_short_id = match.runId;
+    if (workflow === "triage" && doc.kind === "triage-no-new-cases") {
+      summary.kind = doc.kind;
+      summary.analysis_summary = "仅查询已发布案件，本次未开展模型研判。";
+    }
+    if (match && workflow === "baseline" && match.appId === doc.app_run_id) summary.run_short_id = match.runId;
+    if (match && workflow === "triage" && doc.report_id === id && match.host === summary.host &&
+        (!match.appId || match.appId === doc.app_run_id) && (match.idle ? summary.kind === "triage-no-new-cases" :
+          !summary.kind && match.caseId === summary.case_id && match.revision === doc.revision)) {
+      summary.run_short_id = match.runId;
+    }
     const analysis = doc.model_analysis;
+    if (workflow === "triage" && !summary.kind) {
+      const ai = analysis?.conclusion_statement || analysis?.summary;
+      if (typeof ai === "string" && ai.trim() && !doc.analysis_error) {
+        summary.analysis_summary = `AI 研判：${ai.trim().slice(0, 1200)}`;
+      } else if (doc.analysis_error && typeof doc.summary === "string") {
+        summary.analysis_summary = `规则研判：${doc.summary.trim().slice(0, 1200)}`;
+      }
+    }
     if (workflow === "baseline" && RISK_NAMES.has(analysis?.overall_risk)) {
       const fallback = analysis.fallback || doc.analysis_error || doc.model_call?.outcome === "error";
       summary.analysis_source = fallback ? "rules" : "ai";
@@ -76,7 +132,7 @@ function summaryOf(dir, workflow, id, files, match) {
 
 export function listReports(root, workflow, { limit = 50, query = "", runs = [], linkedOnly = false } = {}) {
   const dir = rootFor(root, workflow);
-  const matches = workflow === "baseline" ? baselineOutputs(runs) : new Map();
+  const matches = workflow === "baseline" ? baselineOutputs(runs) : triageOutputs(runs);
   if (linkedOnly && !matches.size) return [];
   let entries;
   try {
@@ -100,7 +156,7 @@ export function listReports(root, workflow, { limit = 50, query = "", runs = [],
     const item = summaryOf(dir, workflow, id, files, matches.get(id));
     if (!item || (linkedOnly && !item.run_short_id)) continue;
     if (needle && ![files.md, files.json, item.verdict, item.status, item.case_id, item.host, item.run_short_id,
-      item.overall_risk, RISK_NAMES.get(item.overall_risk), item.analysis_summary].filter(Boolean).join(" ").toLowerCase().includes(needle)) continue;
+      item.kind === "triage-no-new-cases" ? "无新增案件" : null, item.overall_risk, RISK_NAMES.get(item.overall_risk), item.analysis_summary].filter(Boolean).join(" ").toLowerCase().includes(needle)) continue;
     reports.push(item);
   }
   return reports.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, Math.max(1, Math.min(limit, 200)));

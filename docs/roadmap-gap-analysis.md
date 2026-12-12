@@ -1,8 +1,10 @@
-# 路线图缺口分析（2026-12-12）
+# 路线图缺口分析（2026-12-13）
 
 > 方向：最终产品为 **BFF → agent-compose scheduler → Guest → OctoBus**；
 > 旧直连 mTLS 控制面已停用并归档。告警降噪（Stage 4）按用户决定**暂停**。
 > 详细交接见 [handoff-current.md](handoff-current.md)。
+
+[X24 主机调查证据链](evidence/triage-depth.md) 已验证登录来源分组、会话时序、操作与授权核对、引用校验和报告明细。两次真实排查均缺少完整维护材料，仍需独立业务授权样本验证正反案例。进程、网络、持久化与文件完整性尚未纳入本次证据范围。
 
 ## 1. 各阶段状态
 
@@ -10,16 +12,16 @@
 |---|---|---|---|
 | 1 控制面/设备身份 | 归档 | 注册审批、任务状态机、mTLS、RBAC、SQLite、审计、限速 | 已退出产品路径；代码仅参考，不再部署 |
 | 2 全主机基线 | ✅ | Guest 15 条规则；lab-a + 北京 CentOS 7.9 真机；逐条观测/期望/证据/修复/验证；Guest 模型深度分析（P0/P1/P2、整改阶段、残余风险、兜底）；cron 6h | FILE-002 参考哈希未建立（unknown）；独立 Ubuntu 目标机未接。X21 风险评分仅完成试算 |
-| 3 自主应急多主机 | ✅ 基础 | Guest host-triage：案件/证据组、受限调查循环、假设跟踪、结论/处置契约、模型研判；真实案件 `IR-20261212-BJ1/BJ2`；confirm/reopen 落 Guest SQLite | 正常/可疑/证实案例不足（当前多 insufficient）；Ubuntu 案件；BFF 案件列表/详情视图；案件发布仍靠 CLI |
+| 3 自主应急多主机 | ✅ 基础 | Guest host-triage：案件/证据组、受限调查循环、假设跟踪、结论/处置契约、模型研判；真实案件 `IR-20261212-BJ1/BJ2`；confirm/reopen 落 Guest SQLite | 正常/可疑/证实案例不足（当前多 insufficient）；Ubuntu 案件；BFF 案件列表/详情视图；独立调查目前固定最近 24 小时 |
 | 4 告警研判降噪 | ⏸ 暂停 | 归一化、确定性降噪、维护窗口、决策库、留出评测代码 | 用户无人工复核真值；不启动真实盲测 |
-| 5 Web 控制台 | ✅ 基础 | BFF 登录/CSRF/RBAC；触发基线/应急；目标主机选择；运行筛选和分页、基线运行直达报告、按运行编号搜索、研判摘要、报告 HTML 预览与原文下载、案件确认和重开。中文控制台已在 HTTPS 46443 上线 | 新版待真实操作员复核。运行日志详情、操作审计 UI 待补；BFF 依赖 docker.sock |
-| 6 切换与调度 | ✅ | 旧直连控制面停止；旧资产采集 timer 停用；新 baseline 6h / triage 15m cron 恢复；旧数据保留 | 旧代码归档清理（非运行） |
+| 5 Web 控制台 | ✅ 基础 | BFF 登录/CSRF/RBAC；触发基线/应急；目标主机选择；运行筛选和分页、基线与应急运行直达报告或排查记录、按运行编号搜索、研判摘要、报告 HTML 预览与原文下载、案件确认和重开。中文控制台已在 HTTPS 46443 上线 | 新版待真实操作员复核。运行日志详情、操作审计 UI 待补；BFF 依赖 docker.sock |
+| 6 切换与调度 | ✅ | 旧直连控制面停止；旧资产采集 timer 停用；基线每 6 小时巡检，应急排查仅手动触发；旧数据保留 | 旧代码归档清理（非运行） |
 | 7 授权试点 | ✅ | lab-a + bj-centos79 两台真实主机；杭州→北京受控 SSH 证据通道；OctoBus 最小权限 | 更多主机、Ubuntu、EIP/密钥轮换 |
 
 ## 2. 关键事实
 
 - **执行面**：`agent-compose` 项目 `baseline-agent`，镜像 `baseline-guest:t09`；
-  两个 cron：`baseline-scan`（0 */6）、`host-triage-poll`（*/15，Asia/Shanghai）。
+  唯一的 cron 为 `baseline-scan`（`0 */6 * * *`，Asia/Shanghai）。[X23 独立调查](evidence/independent-triage.md)每次手动操作均新建案件，采集授权证据并生成研判报告。
 - **取数**：Guest 经 OctoBus Connect RPC；`lab-evidence` 允许 lab-a/bj-centos79，
   `lab-triage`/`bj-triage` 分主机；capset 方法最小化。
 - **证据来源**：lab-a 由宿主机 6h timer 发布 `host_facts`；bj-centos79 由杭州经

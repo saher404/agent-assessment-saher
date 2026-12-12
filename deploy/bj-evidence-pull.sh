@@ -30,6 +30,8 @@ pull_baseline() {
 }
 
 pull_triage() {
+  exec 9>"$TRIAGE_ROOT/.publish-bj-centos79.lock"
+  flock -w 55 9
   install -d -m 755 "$TRIAGE_ROOT/cases/bj-centos79" "$TRIAGE_ROOT/evidence/bj-centos79"
   pull triage | tar -xzf - -C "$TRIAGE_ROOT"
   chmod -R a+rX "$TRIAGE_ROOT/cases/bj-centos79" "$TRIAGE_ROOT/evidence/bj-centos79"

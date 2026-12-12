@@ -129,11 +129,12 @@ export function createTriageGateway({
 
   return {
     name: "triage-connect",
-    async listCases({ hostId, cursor = "", limit = 5 }) {
+    async listCases({ hostId, cursor = "", limit = 5, prefix }) {
       const { payload, call: callInfo } = await call("triage.v1.TriageService/ListCases", {
         hostId,
         cursor,
         limit,
+        ...(prefix ? { prefix } : {}),
       });
       const cases = (payload?.cases ?? []).map((item) => ({
         case_id: item.caseId ?? item.case_id,

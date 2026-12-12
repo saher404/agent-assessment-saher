@@ -11,7 +11,7 @@ export const VERDICT = {
   INSUFFICIENT: "insufficient",
 };
 
-export const RULES_VERSION = "triage-rules-v1";
+export const RULES_VERSION = "triage-rules-v2";
 export const REQUIRED_GROUPS = ["auth", "activity", "maintenance"];
 
 export class TriageRulesError extends Error {
@@ -85,7 +85,7 @@ function factsOf(packages) {
   }
   return facts.sort(
     (left, right) =>
-      left.observed_at.localeCompare(right.observed_at) ||
+      Date.parse(left.observed_at) - Date.parse(right.observed_at) ||
       String(left.event_id).localeCompare(String(right.event_id))
   );
 }
@@ -132,29 +132,29 @@ function covers(entry, action, hostId, rules, { requireGrant = true } = {}) {
   return at >= from && at <= to;
 }
 
-function attributeLogins(action, successfulLogins, sessionRegistrations, toleranceSeconds) {
-  const matches = successfulLogins.filter((login) => {
+function attributeLogins(action, logins, registrations, closes, toleranceSeconds) {
+  const at = Date.parse(action.observed_at);
+  return logins.filter(login => {
+    const start = Date.parse(login.observed_at);
+    if (!(start <= at)) return false;
+    // 已有审计会话时不能用相邻注册覆盖它。缺失时只用同账户的成功注册。
     const audits = new Set();
     if (login.audit_session_ref) audits.add(login.audit_session_ref);
-    // 登录事件本身可能没有 audit session；用同账户、相邻时间且由 logind 注册的会话补齐。
-    for (const registration of sessionRegistrations) {
-      if (registration.account_ref && login.account_ref && registration.account_ref !== login.account_ref) {
-        continue;
-      }
-      const delta = Math.abs(
-        Date.parse(registration.observed_at) - Date.parse(login.observed_at)
-      );
-      if (Number.isFinite(delta) && delta <= toleranceSeconds * 1000) {
-        audits.add(registration.audit_session_ref);
-      }
+    else for (const reg of registrations) {
+      const time = Date.parse(reg.observed_at);
+      if (login.account_ref && login.account_ref === reg.account_ref && time <= at &&
+          Math.abs(time - start) <= toleranceSeconds * 1000) audits.add(reg.audit_session_ref);
     }
-    if (action.audit_session_ref && audits.has(action.audit_session_ref)) return true;
-    if (action.session_ref && login.session_ref === action.session_ref) return true;
-    return false;
+    const same = action.audit_session_ref && audits.size
+      ? audits.has(action.audit_session_ref)
+      : action.session_ref && action.session_ref === login.session_ref;
+    if (!same) return false;
+    return !closes.some(close => {
+      const end = Date.parse(close.observed_at);
+      return start <= end && end < at && ((close.session_ref && close.session_ref === login.session_ref) ||
+        (close.audit_session_ref && audits.has(close.audit_session_ref)));
+    });
   });
-  const unique = new Map();
-  for (const login of matches) unique.set(login.ref.pointer, login);
-  return [...unique.values()];
 }
 
 function timelineOf(facts) {
@@ -182,33 +182,45 @@ function scopeCounts(logins) {
   return counts;
 }
 
+// 来源代号仅在本案内分组。无代号记录可汇总计数，不能建立身份关联。
+function sourceProfilesOf(logins) {
+  const profiles = new Map();
+  for (const login of logins) {
+    const source_ref = login.source_ref || null;
+    const source_scope = login.source_scope || "unknown";
+    const key = JSON.stringify([source_ref, source_scope]);
+    const row = profiles.get(key) ?? {
+      source_ref, source_scope, successful: 0, failed: 0, unknown: 0,
+      first_at: login.observed_at, last_at: login.observed_at,
+    };
+    if (login.result === "success") row.successful++;
+    else if (login.result === "failure") row.failed++;
+    else row.unknown++;
+    row.last_at = login.observed_at;
+    profiles.set(key, row);
+  }
+  return [...profiles.values()].sort((a,b) => b.successful - a.successful || b.failed - a.failed);
+}
+
 function failedThenSuccess(logins, windowSeconds = 600) {
-  const sorted = [...logins].sort((left, right) => left.observed_at.localeCompare(right.observed_at));
-  const failures = [];
-  for (const login of sorted) {
+  const failures = new Map();
+  for (const login of logins) {
+    if (!login.account_ref || !login.source_ref || login.account_ref === "unknown" || login.source_ref === "unknown") continue;
+    const key = JSON.stringify([login.account_ref, login.source_ref, login.source_scope ?? "unknown"]);
+    const time = Date.parse(login.observed_at);
     if (login.result === "failure") {
-      failures.push(login);
-      continue;
-    }
-    if (login.result !== "success") continue;
-    const successAt = Date.parse(login.observed_at);
-    const recent = failures.filter((failure) => {
-      const delta = successAt - Date.parse(failure.observed_at);
-      if (delta < 0 || delta > windowSeconds * 1000) return false;
-      if (failure.account_ref && login.account_ref && failure.account_ref !== login.account_ref) return false;
-      return true;
-    });
-    if (recent.length >= 3) {
-      return {
-        detected: true,
-        failures: recent.length,
-        success_at: login.observed_at,
-        account_ref: login.account_ref ?? null,
-        window_seconds: windowSeconds,
+      if (!failures.has(key)) failures.set(key, []);
+      failures.get(key).push(time);
+    } else if (login.result === "success") {
+      const recent = (failures.get(key) ?? []).filter(t => t < time && time - t <= windowSeconds * 1000);
+      failures.delete(key);
+      if (recent.length >= 3) return {
+        detected: true, failures: recent.length, success_at: login.observed_at,
+        account_ref: login.account_ref, source_ref: login.source_ref, window_seconds: windowSeconds,
       };
     }
   }
-  return { detected: false, failures: 0, success_at: null, account_ref: null, window_seconds: windowSeconds };
+  return { detected: false, failures: 0, success_at: null, account_ref: null, source_ref: null, window_seconds: windowSeconds };
 }
 
 function baselineOf(account, loginHistory, windowStart) {
@@ -290,6 +302,7 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
       loginHistory,
       caseDocument.window?.start ?? ""
     ),
+    source_profiles: sourceProfilesOf(logins),
   };
   const completedActions = facts.filter(
     (fact) => fact.event_type === "privilege_action" && fact.result === "success"
@@ -316,17 +329,19 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
   const attributed = [];
   const ambiguous = [];
   const unattributed = [];
-  const sessionRegistrations = facts.filter(
-    (fact) => fact.event_type === "session_open" && fact.audit_session_ref
-  );
+  const opened = facts.filter(f => f.event_type === "session_open" && f.result === "success");
+  const sessionRegistrations = opened.filter(f => f.audit_session_ref);
+  const closes = facts.filter(f => f.event_type === "session_close" && f.result === "success");
   for (const action of completedActions) {
     const matches = attributeLogins(
       action,
       successfulLogins,
-      sessionRegistrations,
+      sessionRegistrations, closes,
       rules.sessionMapToleranceSeconds
     );
-    if (matches.length === 1) attributed.push({ action, login: matches[0] });
+    if (matches.length === 1 && action.account_ref && matches[0].account_ref === action.account_ref) {
+      attributed.push({ action, login: matches[0] });
+    }
     else if (matches.length > 1) ambiguous.push({ action, logins: matches });
     else unattributed.push({ action });
   }
@@ -351,10 +366,12 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
   const denied = [];
   const conflicting = [];
   for (const pair of attributed) {
-    const granted = grants.some((grant) => covers(grant, pair.action, hostId, rules));
-    const deniedByRecord = denials.some((denial) =>
+    const granted = grants.find((grant) => covers(grant, pair.action, hostId, rules));
+    const deniedByRecord = denials.find((denial) =>
       covers(denial, pair.action, hostId, rules, { requireGrant: false })
     );
+    pair.grant = granted;
+    pair.denial = deniedByRecord;
     if (granted && deniedByRecord) {
       conflicting.push(pair);
       continue;
@@ -367,47 +384,28 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
     gaps.push({
       code: "authorization_conflict",
       detail: "同一动作同时被授权与拒绝记录覆盖",
-      evidence_refs: conflicting.map((pair) => pair.action.ref),
+      evidence_refs: conflicting.flatMap(p => [p.login.ref, p.action.ref, p.grant.ref, p.denial.ref]),
     });
   }
 
-  const maintenanceBlocking = coverage.maintenance !== "complete";
-  const transportBlocking =
-    coverage.auth !== "complete" || coverage.activity !== "complete" || clock.auth === "skewed";
-
-  let verdict;
-  let ruleId;
+  // 缺失的维护材料不能单独支持异常判断。有明确拒绝时仍保留证据供人工复核。
+  const blocked = REQUIRED_GROUPS.some(group => coverage[group] !== "complete" || clock[group] === "skewed");
   if (successfulLogins.length === 0) {
-    verdict = VERDICT.INSUFFICIENT;
-    ruleId = "IR04";
     gaps.push({ code: "no_successful_login", detail: "窗口内没有成功登录", evidence_ref: null });
-  } else if (ambiguous.length > 0 || conflicting.length > 0) {
-    verdict = VERDICT.INSUFFICIENT;
-    ruleId = "IR04";
-  } else if (transportBlocking) {
-    verdict = VERDICT.INSUFFICIENT;
-    ruleId = "IR04";
-  } else if (completedActions.length === 0) {
-    verdict = VERDICT.INSUFFICIENT;
-    ruleId = "IR04";
-  } else if (unattributed.length > 0) {
-    verdict = VERDICT.INSUFFICIENT;
-    ruleId = "IR04";
-  } else if (denied.length > 0 && uncovered.length === 0 && !maintenanceBlocking) {
-    verdict = VERDICT.CONFIRMED;
-    ruleId = "IR03";
-  } else if (covered.length === attributed.length && uncovered.length === 0 && !maintenanceBlocking) {
-    verdict = VERDICT.EXPLAINED;
-    ruleId = "IR01";
-  } else if (attributed.length > 0) {
-    verdict = VERDICT.SUSPECTED;
-    ruleId = "IR02";
-    if (maintenanceBlocking) {
-      gaps.push({ code: "maintenance_not_observed", detail: "授权记录未完整观测，无法排除未授权", evidence_ref: null });
+  }
+  let verdict = VERDICT.INSUFFICIENT;
+  let ruleId = "IR04";
+  if (!blocked && attributed.length && !ambiguous.length && !conflicting.length && !unattributed.length) {
+    if (uncovered.length) {
+      verdict = VERDICT.SUSPECTED;
+      ruleId = "IR02";
+    } else if (denied.length) {
+      verdict = VERDICT.CONFIRMED;
+      ruleId = "IR03";
+    } else {
+      verdict = VERDICT.EXPLAINED;
+      ruleId = "IR01";
     }
-  } else {
-    verdict = VERDICT.INSUFFICIENT;
-    ruleId = "IR04";
   }
 
   const checks = [
@@ -420,7 +418,7 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
           : "不满足已解释条件",
       evidence_refs: uniqueRefs([
         ...covered.flatMap((pair) => [pair.login.ref, pair.action.ref]),
-        ...grants.map((grant) => grant.ref),
+        ...covered.map(pair => pair.grant.ref),
       ]),
     },
     {
@@ -444,13 +442,13 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
           : "缺少独立核实材料，不得升级为已确认",
       evidence_refs: uniqueRefs([
         ...denied.flatMap((pair) => [pair.login.ref, pair.action.ref]),
-        ...denials.map((denial) => denial.ref),
+        ...denied.map(pair => pair.denial.ref),
       ]),
     },
     {
       rule_id: "IR04",
       outcome: verdict === VERDICT.INSUFFICIENT ? "satisfied" : "not_satisfied",
-      reason: verdict === VERDICT.INSUFFICIENT ? "证据不足或关键来源冲突" : "证据链不满足不足条件",
+      reason: verdict === VERDICT.INSUFFICIENT ? "证据不足或关键来源冲突" : "当前证据足以作出上述分类",
       evidence_refs: uniqueRefs(gaps.flatMap((gap) => gap.evidence_refs ?? [])),
     },
   ];
@@ -461,17 +459,17 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
 
   const nextActions = {
     [VERDICT.EXPLAINED]: [
-      "核对授权工单与实际执行记录一致；本案结论仅覆盖案件时间窗内的行为",
+      "请核对授权工单与实际执行记录。本案结论仅覆盖调查时间窗内的行为",
       "出现新的登录或特权动作时重新研判",
     ],
     [VERDICT.SUSPECTED]: [
       "向工单负责人核实该会话与动作是否在授权范围内",
-      "保全 auth/activity 日志与审计记录",
+      "保全登录、会话和操作审计记录",
       "确认是否存在未登记的变更或授权",
     ],
     [VERDICT.CONFIRMED]: [
       "升级为事件并通知值班负责人",
-      "按预案限制或隔离涉及的账户与会话",
+      "经负责人批准后按预案限制或隔离涉及的账户与会话",
       "保全证据并检查持久化与横向移动迹象",
     ],
     [VERDICT.INSUFFICIENT]: [
@@ -487,6 +485,26 @@ export function evaluateTriage({ caseDocument, packages = {}, rules, loginHistor
     [VERDICT.CONFIRMED]: ["由值班负责人确认处置范围与方式"],
     [VERDICT.INSUFFICIENT]: ["缺失来源、时间窗或授权信息需人工补齐"],
   }[verdict];
+
+  // 每条已完成操作保留独立归属。下标指向本报告完整时间线，证据指针由该行提供。
+  const index = new Map(facts.map((fact, i) => [fact, i]));
+  const actions = [];
+  for (const [status, pairs] of Object.entries({ covered, denied, uncovered, conflict: conflicting,
+    ambiguous, unlinked: unattributed })) {
+    for (const pair of pairs) actions.push({
+      status, action: index.get(pair.action), login: index.get(pair.login) ?? null,
+      grant: index.get(pair.grant) ?? null, denial: index.get(pair.denial) ?? null,
+    });
+  }
+  signals.chain = {
+    authentication: successfulLogins.length ? "observed" : "not_observed",
+    session: opened.length ? "observed" : "not_observed",
+    privilege_action: actions.length ? "observed" : "not_observed",
+    authorization: grants.length + denials.length ? "observed" : "not_observed",
+    session_starts: opened.length, linked_actions: attributed.length,
+    unlinked_actions: unattributed.length + ambiguous.length,
+    actions: actions.sort((a,b) => a.action - b.action),
+  };
 
   const impactPairs = verdict === VERDICT.CONFIRMED ? denied : verdict === VERDICT.SUSPECTED ? uncovered : [];
   const evidenceRefs = uniqueRefs([

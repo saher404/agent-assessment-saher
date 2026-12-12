@@ -66,7 +66,7 @@
         <div class="metrics">
           <article class="panel metric"><h3>目标主机</h3><div><b id="host-count">—</b>台<svg><use href="#monitor"/></svg></div></article>
           <article class="panel metric"><h3>巡检与应急任务</h3><div><b id="agent-count">—</b>项<svg><use href="#list"/></svg></div></article>
-          <article class="panel metric"><h3>已启用调度</h3><div><b id="scheduler-count">—</b>项<svg><use href="#schedule"/></svg></div></article>
+          <article class="panel metric"><h3>已启用定时任务</h3><div><b id="scheduler-count">—</b>项<svg><use href="#schedule"/></svg></div></article>
           <article class="panel distribution"><h3>运行状态<span id="recent-count"></span></h3><div id="legend"></div><div id="bar"></div></article>
         </div>
         <section class="panel dispatch">
@@ -74,8 +74,8 @@
           <div class="tasks">
             <article><svg><use href="#shield"/></svg><div><h4>基线巡检</h4><span id="baseline-enabled">读取调度状态中…</span></div>
               <button id="run-baseline" class="primary" disabled><svg><use href="#play"/></svg>立即巡检</button></article>
-            <article><svg><use href="#radar"/></svg><div><h4>应急轮询</h4><span id="triage-enabled">读取调度状态中…</span></div>
-              <button id="run-triage" class="outline" disabled><svg><use href="#play"/></svg>立即轮询</button></article>
+            <article><svg><use href="#radar"/></svg><div><h4>应急排查</h4><span id="triage-enabled">读取调度状态中…</span></div>
+              <button title="采集所选主机最近 24 小时的授权日志，独立研判并生成报告" id="run-triage" class="outline" disabled><svg><use href="#play"/></svg><span id="triage-action">立即排查</span></button></article>
           </div>
         </section>
       </section>
@@ -86,7 +86,7 @@
             <div id="run-tabs" role="group" aria-label="任务类型">
               <button data-agent="" aria-pressed="true">全部任务</button>
               <button data-agent="baseline-scanner" aria-pressed="false">基线巡检</button>
-              <button data-agent="host-triage" aria-pressed="false">应急轮询</button>
+              <button data-agent="host-triage" aria-pressed="false">应急排查</button>
             </div>
             <div class="actions">
               <select id="run-status" aria-label="运行状态"><option value="">全部状态</option></select>

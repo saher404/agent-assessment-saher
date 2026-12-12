@@ -15,8 +15,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SAMPLE = path.join(ROOT, "samples", "triage");
 const CASE_ID = "IR-LAB-AUTH-0001";
 const HOST = "lab-a";
-const RULES_VERSION = "triage-rules-v1";
 const RULES = loadTriageRules(path.join(ROOT, "knowledge", "triage-rules.yml"));
+const RULES_VERSION = RULES.version;
 const CASE = JSON.parse(readFileSync(path.join(SAMPLE, "cases", HOST, CASE_ID, "case.json"), "utf8"));
 
 function withStore(fn) {

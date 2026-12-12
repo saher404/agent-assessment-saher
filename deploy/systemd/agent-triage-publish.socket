@@ -1,0 +1,13 @@
+[Unit]
+Description=Local incident evidence publication requests
+
+[Socket]
+ListenStream=/root/agent-assessment/deploy/data/triage-publisher/request.sock
+SocketMode=0600
+DirectoryMode=0700
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

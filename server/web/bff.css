@@ -119,6 +119,8 @@ tbody tr:hover { background: #f4faff; }
 #runs td:first-child, .run-id { color: #546680; font: 13px Consolas, monospace; }
 #runs :is(th,td):nth-child(6), #runs :is(th,td):last-child { text-align: right; }
 #runs .link { margin: 0; }
+.run-reports { display: grid; justify-items: end; gap: 3px; }
+.run-reports .secondary { margin: 0; }
 .secondary, .muted { color: var(--muted); font-size: 12px; }
 .secondary { display: block; margin-top: 2px; font-weight: 400; }
 .report-name { font-weight: 600; }
