@@ -87,14 +87,15 @@ try {
   })`);
   const screenshotDashboard = await shot("bff-dashboard.png");
 
-  const before = dom.runs;
+  const beforeFirst = await evaluate(`document.querySelector('#runs tbody tr')?.textContent ?? ''`);
   await evaluate(`document.getElementById('run-baseline').click()`);
-  let after = before;
+  let afterFirst = beforeFirst;
   for (let i = 0; i < 15; i += 1) {
     await wait(1000);
-    after = await evaluate(`document.querySelectorAll('#runs tbody tr').length`);
-    if (after > before) break;
+    afterFirst = await evaluate(`document.querySelector('#runs tbody tr')?.textContent ?? ''`);
+    if (afterFirst !== beforeFirst) break;
   }
+  const after = await evaluate(`document.querySelectorAll('#runs tbody tr').length`);
   const screenshotAfterRun = await shot("bff-run-triggered.png");
 
   await evaluate(`(() => { const el = document.getElementById('report-q'); el.value = 'host-baseline'; })()`);
@@ -115,10 +116,10 @@ try {
   const screenshotReport = await shot("bff-report-view.png");
 
   const result = {
-    ok: login.status === 201 && dom.appVisible && dom.overview.length > 0 && after > before && filtered.rows > 0 && reportShown && downloadStatus === 200 && exceptions.length === 0,
+    ok: login.status === 201 && dom.appVisible && dom.overview.length > 0 && afterFirst !== beforeFirst && filtered.rows > 0 && reportShown && downloadStatus === 200 && exceptions.length === 0,
     login,
     dom,
-    runTriggered: after > before,
+    runTriggered: afterFirst !== beforeFirst,
     filtered,
     downloadStatus,
     reportShown,
