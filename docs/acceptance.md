@@ -126,7 +126,7 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X01 | 控制面设备注册/审批/撤销、任务状态机、幂等与租约 | 已验证 | `tests/control-*.test.mjs`；[control-plane.md](control-plane.md) |
 | X02 | 任务凭据签名/防重放、RBAC 与 host scope | 已验证 | `tests/control-api.test.mjs`、`tests/control-mtls.test.mjs` |
 | X03 | 设备证书 mTLS 认领与未绑定拒绝（Node/Python 双端） | 已验证 | `tests/control-mtls-launcher.test.mjs`、`tests/test_control_agent_mtls_e2e.py` |
-| X04 | 基线规则 14 条、未知不判 pass、角色/例外到期 | 已验证（Ubuntu 24.04 真实） | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md) |
+| X04 | 基线规则 14 条、未知不判 pass、角色/例外到期 | 已验证（Ubuntu 24.04 真实；CentOS 7.9 控制面 `scope.profile` 例外真机验证 FW-001→excepted） | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md)、[stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md) |
 | X05 | Debian/CentOS 7.9 真实主机兼容与 EOL 决策 | 已验证（Ubuntu 24.04 + CentOS 7.9） | [stage2-centos.md](evidence/stage2-centos.md)、[stage2-devbox.md](evidence/stage2-devbox.md)；Debian 未单独实测 |
 | X06 | 受限调查循环、假设跟踪、双层结论、跨主机守卫/聚合 | 已验证（单元/契约） | [host-triage.md](host-triage.md)；真实两 OS 主机验收未做 |
 | X07 | 告警归一化/降噪/决策库/研判/留出指标 | **暂停（用户决定）**：无人工复核真值，真实盲测暂不可行；构造样本仍在 | [alerts.md](alerts.md)、[stage4-alerts-eval.md](evidence/stage4-alerts-eval.md) |
@@ -134,7 +134,7 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X09 | 跨语言 E2E（Node 控制面 + Python Agent，HTTP 与 mTLS） | 已验证 | `tests/test_control_agent_e2e.py`、`tests/test_control_agent_mtls_e2e.py` |
 | X10 | 云端只回环部署、重启持久化 | 已验证 | [stage5-cloud-control-plane.md](evidence/stage5-cloud-control-plane.md) |
 | X11 | 停旧测试 cron 并保留旧数据 | 已验证（2026-12-12，用户批准） | [stage6-switchover.md](evidence/stage6-switchover.md) |
-| X14 | host-triage 控制面任务闭环（证据采集→规则→手动模型研判→报告/审计） | 已验证（CentOS 7.9 真机，insufficient 案例） | [stage3-control-plane-triage.md](evidence/stage3-control-plane-triage.md)；正常/可疑/证实案例与第二 OS 未做 |
+| X14 | host-triage 控制面任务闭环（证据采集→规则→手动模型研判→报告/审计） | 已验证（CentOS 7.9 真机，insufficient 案例；operator 授权证据 maintenance 真机验证） | [stage3-control-plane-triage.md](evidence/stage3-control-plane-triage.md)、[stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md)；正常/可疑/证实案例与第二 OS 未做 |
 | X13 | 手动模型研判（advisory）：只读事实、结构校验、报告展示、不改变判定 | 已验证（云端真实调用 deepseek-flash） | [stage5-model-advisory.md](evidence/stage5-model-advisory.md) |
 | X12 | 真实多主机试点与范围决策 | 试点已完成并转常驻（Ubuntu 24.04 + CentOS 7.9，公网受限 mTLS；用户确认长期开放与 systemd 常驻）；EOL/范围决策待用户 | [stage7-pilot-mtls.md](evidence/stage7-pilot-mtls.md) |
 

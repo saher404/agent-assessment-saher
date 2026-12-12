@@ -75,8 +75,9 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 用户决定：没有人工复核处置结果，告警降噪真实盲测暂不可行，**Stage 4 标记暂停**（代码与构造样本保留，
 未来有真值再开发）。当前优先 Stage 3 主机应急排查与 Stage 2 基线巡检。
 
-补充：host-triage 支持 operator 提供 `maintenance_authorizations`（补齐授权证据，可到 explained）；
-baseline 任务支持 `scope.profile` 例外（Agent 校验后只降级 fail，报告含 exceptions）。Python 174、Node 220。
+补充并真机验证：baseline `scope.profile` 例外（CentOS FW-001→excepted，counts.excepted=1）；
+host-triage `maintenance_authorizations`（CentOS 任务产出 maintenance 包 1 事件）。Python 174、Node 220。
+证据见 [stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md)。
 
 ### P0-2 完成：host-triage 真实闭环（2026-12-12）
 
