@@ -73,7 +73,7 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 ### 基线新增 LOG-001 审计覆盖（2026-12-12）
 
 采集 `systemctl is-active auditd`、`/var/log/audit` 是否存在、`journalctl --disk-usage`；规则 LOG-001：
-active → pass，inactive/failed → fail，命令不可用 → unknown。基线规则增至 15 条；Python 177（新增 3 条测试）。
+active → pass，inactive/failed → fail，命令不可用 → unknown。基线规则增至 15 条；Python 177（新增 3 条测试）。CentOS 真机验证：LOG-001=pass、coverage.audit=ok、15 条规则（pass 10/fail 4/unknown 1），证据见 [stage2-log-coverage.md](evidence/stage2-log-coverage.md)。
 
 ### 方向调整：告警降噪暂停，优先应急与基线（2026-12-12）
 
