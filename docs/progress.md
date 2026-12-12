@@ -77,6 +77,8 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 - 真实案件 `IR-20261212-10` 经 OctoBus 处理；BFF 确认结案落 Guest `triage_manual_actions`/`triage_case_state`；
 - OctoBus 四层授权与访问日志核对；旧直连控制面/Python Agent 归档（标签 `legacy-control-plane-retired-20261212`），CentOS service 已停用；
 - BFF 浏览器点选验收通过（登录、触发、搜索、下载、查看报告；截图 3 张）；
+- 基线报告升级：15 条规则逐条观测/期望/风险/修复/验证 + Guest `deepseek-flash` 结构化深度分析
+  （P0/P1/P2、分阶段整改、残余风险、下一步），失败时规则库兜底；lab-a 与 bj-centos79 实测；
 - 杭州→北京受控 SSH 通道：专用 ed25519、`from` + `restrict` + forced command、known_hosts 固定；
   每 15 分钟拉取基线/案件，`ssh ... id` 被拒绝（exit 2），案件 `IR-20261212-BJ2` 经通道发布并分析；
 - 第二台真实目标机北京 CentOS 7.9 接入：基线快照 `bj-centos79-000001`，15 规则 pass10/fail4/unknown1；

@@ -41,7 +41,7 @@
 |---|---|---|
 | agent-compose 执行面 | ✅ | daemon v2607.10.0；项目 `baseline-agent`；两个 Guest Agent、scheduler 启用；手动触发与报告留存 |
 | OctoBus 取数 | ✅ | 只读证据服务、capset 授权、Guest 侧 RPC 调用与审计；不向公网发布 |
-| 基线巡检 | ✅ | Guest `baseline-scanner`：主机基线 15 条规则（经 OctoBus 读取 `host_facts` 快照），lab-a + 北京 CentOS 7.9 双机验证；旧资产基线 R01–R04 已退出 |
+| 基线巡检 | ✅ | Guest `baseline-scanner`：15 条规则 + 逐条观测/期望/证据/修复/验证；Guest 模型输出优先级处置、分阶段整改与残余风险；lab-a + 北京 CentOS 7.9 双机验证 |
 | 主机应急 | ✅ | Guest `host-triage`：案件/证据组/登录会话/授权还原，规则结论 + 模型研判 + 报告；支持 confirm/reopen；已在 lab-a 与 bj-centos79 两台真实主机验证 |
 | 前端页面 | ✅ | 登录、运行列表、触发基线/应急、报告查看、案件确认/重开、项目与 Agent 状态 |
 | 告警降噪 | ⏸ 暂停 | 确定性降噪/留出评测代码保留；无人工复核真值，真实盲测暂不可行 |
