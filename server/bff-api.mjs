@@ -64,6 +64,7 @@ export function createBffHandler({
   tokens,
   scheduler,
   dataDir,
+  hosts = ["lab-a", "bj-centos79"],
   sessions = new SessionStore(),
   rateLimiter = new RateLimiter(),
   now = () => new Date().toISOString(),
@@ -141,6 +142,7 @@ export function createBffHandler({
         agents: project?.agents ?? [],
         schedulers: project?.schedulers ?? [],
         runs: recent.runs,
+        hosts,
         generated_at: now(),
       });
     }
@@ -158,7 +160,11 @@ export function createBffHandler({
       if (!["baseline-scanner", "host-triage"].includes(agent)) {
         throw new HttpError(400, "invalid_input", "不支持的 agent");
       }
-      const run = await scheduler.run(agent, body.payload ?? {}, { detach: body.detach === true });
+      const payload = { ...(body.payload ?? {}) };
+      if (payload.host_id !== undefined && !hosts.includes(payload.host_id)) {
+        throw new HttpError(400, "invalid_input", "未知目标主机");
+      }
+      const run = await scheduler.run(agent, payload, { detach: body.detach === true });
       return json(res, 201, { run, requested_by: who.role, requested_at: now() });
     }
 
@@ -196,9 +202,12 @@ export function createBffHandler({
       if (typeof body.reason !== "string" || body.reason.trim().length < 2) {
         throw new HttpError(400, "invalid_input", "必须填写原因");
       }
+      const hostId = body.hostId ?? "lab-a";
+      if (!hosts.includes(hostId)) throw new HttpError(400, "invalid_input", "未知目标主机");
       const run = await scheduler.run("host-triage", {
         action,
         case_id: caseId,
+        host_id: hostId,
         operator: who.name ?? who.role,
         reason: body.reason.trim(),
         ...(Number.isInteger(body.revision) ? { revision: body.revision } : {}),

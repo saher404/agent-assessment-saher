@@ -61,6 +61,16 @@ async function loadOverview() {
     line.textContent = `· ${agent.name}（${agent.image}，scheduler ${agent.scheduler_enabled ? "enabled" : "disabled"}）`;
     wrap.appendChild(line);
   }
+  for (const id of ["run-host", "case-host"]) {
+    const select = $(id);
+    if (select.options.length > 0) continue;
+    for (const host of data.hosts ?? []) {
+      const option = document.createElement("option");
+      option.value = host;
+      option.textContent = host;
+      select.appendChild(option);
+    }
+  }
 }
 
 function runRow(run) {
@@ -86,7 +96,7 @@ async function triggerRun(agent, payload, label) {
   try {
     const data = await jsonApi("/api/v1/runs", {
       method: "POST",
-      body: JSON.stringify({ agent, payload }),
+      body: JSON.stringify({ agent, payload: { ...payload, host_id: $("run-host").value } }),
     });
     const run = data.run ?? {};
     message(`${label} 完成：${run.status ?? "unknown"}（${run.short_id ?? run.id ?? "-"}）`, false);
@@ -141,6 +151,7 @@ async function loadReports() {
 async function submitCase(action, form) {
   const caseId = $("case-id").value.trim();
   const reason = $("case-reason").value.trim();
+  const hostId = $("case-host").value;
   const revision = Number($("case-revision").value) || 1;
   if (!caseId || !reason) {
     message("请填写案件 ID 与原因");
@@ -150,7 +161,7 @@ async function submitCase(action, form) {
   try {
     const data = await jsonApi(`/api/v1/cases/${encodeURIComponent(caseId)}/${action}`, {
       method: "POST",
-      body: JSON.stringify({ reason, revision }),
+      body: JSON.stringify({ reason, revision, hostId }),
     });
     message(`已提交：${data.run?.status ?? "unknown"}`, false);
     await loadRuns();

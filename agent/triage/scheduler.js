@@ -31,12 +31,24 @@ function runTriage(context) {
     throw new Error("缺少 triage capset token：daemon 环境或 scheduler state 未提供");
   }
 
+  const hostId =
+    context.payload && typeof context.payload.host_id === "string" && /^[a-z0-9-]{1,63}$/.test(context.payload.host_id)
+      ? context.payload.host_id
+      : "lab-a";
+  const instance =
+    context.payload && typeof context.payload.instance === "string" && /^[a-z0-9-]{1,63}$/.test(context.payload.instance)
+      ? context.payload.instance
+      : hostId === "bj-centos79"
+        ? "bj-triage"
+        : "lab-triage";
+
   const execResult = scheduler.exec({
     command: "node",
     args: ["/opt/baseline/agent/triage/main.mjs"],
     cwd: "/opt/baseline",
     env: {
-      TRIAGE_HOST_ID: "lab-a",
+      TRIAGE_HOST_ID: hostId,
+      TRIAGE_INSTANCE: instance,
       TRIAGE_STATE_DIR: "/var/lib/triage-agent",
       TRIAGE_REPORTS_DIR: "/var/lib/triage-agent/reports",
       TRIAGE_GATEWAY_URL: "http://octobus:9000",

@@ -422,6 +422,7 @@ export async function runCli(env = process.env) {
     const gateway = createTriageGateway({
       baseUrl: env.TRIAGE_GATEWAY_URL,
       token: env.TRIAGE_CAPSET_TOKEN,
+      instance: env.TRIAGE_INSTANCE || "lab-triage",
       appRunId,
       timeoutMs: Number(env.TRIAGE_GATEWAY_TIMEOUT_MS ?? 5000),
       maxEvidenceBytes: Number(env.TRIAGE_MAX_EVIDENCE_BYTES ?? 1048576),

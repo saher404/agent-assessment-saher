@@ -36,6 +36,7 @@
             <h2>运行概览</h2>
             <div id="overview" class="muted">加载中…</div>
             <div class="actions">
+              <select id="run-host" aria-label="目标主机"></select>
               <button id="run-baseline" type="button">触发基线巡检</button>
               <button id="run-triage" type="button">触发应急轮询</button>
             </div>
@@ -43,6 +44,7 @@
           <div class="card">
             <h2>案件人工动作</h2>
             <form id="case-form">
+              <label>目标主机 <select id="case-host"></select></label>
               <label>案件 ID <input id="case-id" placeholder="IR-..." required /></label>
               <label>Revision <input id="case-revision" type="number" min="1" value="1" /></label>
               <label>原因 <input id="case-reason" placeholder="处置依据" required /></label>

@@ -35,6 +35,11 @@ function runScan(context) {
     throw new Error("缺少 capset token：daemon 环境或 scheduler state 未提供");
   }
 
+  const hostId =
+    context.payload && typeof context.payload.host_id === "string" && /^[a-z0-9-]{1,63}$/.test(context.payload.host_id)
+      ? context.payload.host_id
+      : "lab-a";
+
   const execResult = scheduler.exec({
     command: "node",
     args: ["/opt/baseline/agent/host-baseline/main.mjs"],
@@ -42,7 +47,7 @@ function runScan(context) {
     env: {
       BASELINE_RUN_CONTEXT: JSON.stringify(context),
       BASELINE_AGENT_ROOT: "/opt/baseline",
-      BASELINE_HOST_ID: "lab-a",
+      BASELINE_HOST_ID: hostId,
       BASELINE_STATE_DIR: "/var/lib/baseline-agent",
       BASELINE_REPORTS_DIR: "/var/lib/baseline-agent/reports",
       BASELINE_GATEWAY_URL: "http://octobus:9000",

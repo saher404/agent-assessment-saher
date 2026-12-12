@@ -47,6 +47,7 @@ export function startBff(env = process.env) {
     tokens: config.tokens,
     scheduler: config.scheduler,
     dataDir: config.dataDir,
+    hosts: (env.BFF_HOSTS ?? "lab-a,bj-centos79").split(",").map((item) => item.trim()).filter(Boolean),
   });
   const httpServer = http.createServer(handler);
   httpServer.on("listening", () => {
