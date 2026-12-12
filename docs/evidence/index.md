@@ -42,6 +42,8 @@
 | Ubuntu 24.04 真实基线 | [stage2-devbox.md](stage2-devbox.md) | 13/13 域覆盖、14 条规则、进程路径与文件哈希漂移；pass 11 / fail 3（第二次） |
 | 告警降噪留出评测 | [stage4-alerts-eval.md](stage4-alerts-eval.md) | 8 条构造样本，误抑制 0/6、漏抑制 0/2、高危误抑制 0 |
 | 控制面云端只回环部署 | [stage5-cloud-control-plane.md](stage5-cloud-control-plane.md) | 127.0.0.1:8787、登录/页面/告警 200、容器重启后设备保留 |
+| 迁移与 BFF 验收 | [stage9-migration-and-acceptance.md](stage9-migration-and-acceptance.md) | 15 规则 Guest、cron、真实案件、浏览器点选与截图 |
+| OctoBus 授权审计 | [octobus-authorization-audit.md](octobus-authorization-audit.md) | service/instance/capset/方法/访问日志核对 |
 | 前端 BFF 切换 | [stage8-bff-cutover.md](stage8-bff-cutover.md) | 46443 登录、scheduler 触发、报告读取；直连控制面停用 |
 | 基线审计覆盖 LOG-001 | [stage2-log-coverage.md](stage2-log-coverage.md) | CentOS 真机 15 条规则，LOG-001=pass，coverage.audit=ok |
 | 基线例外 + 应急授权 | [stage2-profile-triage-auth.md](stage2-profile-triage-auth.md) | CentOS 真机 FW-001→excepted；maintenance 授权包 1 事件 |

@@ -5,8 +5,9 @@
 另加一个**前端页面**负责任务触发、运行查看、报告展示与人工确认。
 
 > 当前状态（2026-12-12）：agent-compose daemon、OctoBus、两个 Guest 工作流（baseline-scanner / host-triage）
-> 与前端 BFF 已在云上联调；直连 Agent 的旧控制面路径已停用。测试：Node **225/225**、Python **177**
-> （3 项环境相关跳过）。告警降噪（Stage 4）按用户决定**暂停**。
+> 与前端 BFF 已在云上联调；直连 Agent 的旧控制面路径已停用并归档。主机基线 15 条规则已迁入 Guest，
+> baseline 6 小时 / triage 15 分钟定时触发已恢复；BFF 浏览器点选验收通过。测试：Node **225/225**、
+> Python **177**（3 项环境相关跳过）。告警降噪（Stage 4）按用户决定**暂停**。
 
 ## 架构
 
@@ -15,6 +16,7 @@
   └─ 前端 BFF（HTTPS 46443，登录/RBAC/CSRF）
        ├─ 触发/查询 agent-compose scheduler（daemon）
        └─ 只读展示 Guest 报告（deploy/data）
+  └─ 宿主机定时发布基线事实 / 发布应急案件（只写 OctoBus 证据卷）
              │
              ▼
       agent-compose daemon
@@ -38,7 +40,7 @@
 |---|---|---|
 | agent-compose 执行面 | ✅ | daemon v2607.10.0；项目 `baseline-agent`；两个 Guest Agent、scheduler 启用；手动触发与报告留存 |
 | OctoBus 取数 | ✅ | 只读证据服务、capset 授权、Guest 侧 RPC 调用与审计；不向公网发布 |
-| 基线巡检 | ✅ | Guest `baseline-scanner`：资产/端口发布基线（R01–R04），报告 JSON/Markdown |
+| 基线巡检 | ✅ | Guest `baseline-scanner`：主机基线 15 条规则（经 OctoBus 读取 `host_facts` 快照），报告 JSON/Markdown；旧资产基线 R01–R04 已退出 |
 | 主机应急 | ✅ | Guest `host-triage`：案件/证据组/登录会话/授权还原，规则结论 + 模型研判 + 报告；支持 confirm/reopen |
 | 前端页面 | ✅ | 登录、运行列表、触发基线/应急、报告查看、案件确认/重开、项目与 Agent 状态 |
 | 告警降噪 | ⏸ 暂停 | 确定性降噪/留出评测代码保留；无人工复核真值，真实盲测暂不可行 |
@@ -55,7 +57,7 @@
 ```bash
 docker exec agent-compose agent-compose status --json
 docker exec -w /data/work agent-compose agent-compose ls
-# 预期看到 baseline-scanner / host-triage
+# 预期看到 baseline-scanner / host-triage；scheduler ls 应有两个 cron 触发器
 ```
 
 ### 2. 启动前端 BFF
@@ -101,6 +103,16 @@ docker exec -w /data/work agent-compose agent-compose scheduler run host-triage 
 
 报告目录：`deploy/data/baseline-agent/reports/`、`deploy/data/baseline-triage/reports/`。
 
+主机基线事实发布（宿主机 systemd，6 小时）与应急案件发布：
+
+```bash
+python3 -m collector.publish_host_baseline --root /var/lib/baseline-collector --host-id lab-a
+python3 -m collector.triage_case --collect --case-file /tmp/case.json \
+  --root /var/lib/host-triage --schemas schemas --allowed-hosts knowledge/triage-hosts.yml
+```
+
+启用的 timer：`agent-baseline-publish.timer`；旧 `baseline-collector.timer` 已停用。
+
 ## 测试
 
 ```bash
@@ -122,7 +134,8 @@ node tools/check-doc-links.mjs         # 文档链接
 | `services/baseline-evidence/`、`services/host-evidence/` | OctoBus 只读证据服务（proto + 逻辑 + 入口） |
 | `knowledge/`、`schemas/` | 规则/资产策略/案件知识与 JSON 契约 |
 | `deploy/` | compose、Guest 镜像、bootstrap、数据卷 |
-| `collector/`、`baseline/`、`server/api.mjs` 等 | **已退出产品路径**的独立控制面/主机 Agent 原型，保留参考 |
+| `collector/`、`baseline/` | 证据发布与 Guest 内规则；`baseline/agent*` 等 Agent 入口已归档 |
+| `archive/legacy-control-plane/` | 旧直连控制面/mTLS/Python Agent 归档说明（标签 `legacy-control-plane-retired-20261212`） |
 | `alerts/` | 告警降噪（Stage 4 暂停，保留代码） |
 
 ## 文档地图
@@ -135,7 +148,9 @@ node tools/check-doc-links.mjs         # 文档链接
 | [主机应急](docs/host-triage.md) | 案件、证据组、结论/处置契约 |
 | [基线契约](docs/contracts.md) | 资产基线、报告与状态机 |
 | [验收清单](docs/acceptance.md) | 验收项与证据 |
-| [前端 BFF 切换证据](docs/evidence/stage8-bff-cutover.md) | 46443 登录、触发 scheduler、报告读取与直连路径停用记录 |
+| [BFF 切换](docs/evidence/stage8-bff-cutover.md)、[迁移与验收](docs/evidence/stage9-migration-and-acceptance.md) | 46443 登录、触发、报告下载/筛选、案件动作与截图 |
+| [OctoBus 授权审计](docs/evidence/octobus-authorization-audit.md) | service→instance→capset→token 与方法绑定、访问日志 |
+| [旧链路归档](archive/legacy-control-plane/README.md) | 退出产品路径的组件与回退点 |
 | [进度记录](docs/progress.md)、[证据索引](docs/evidence/index.md) | 每轮变更与真机结果 |
 | [路线图缺口](docs/roadmap-gap-analysis.md) | 当前缺口与优先级（Stage 4 暂停） |
 
@@ -151,7 +166,8 @@ node tools/check-doc-links.mjs         # 文档链接
 ## 已知限制与下一步
 
 - 前端：筛选/分页、运行日志详情、报告下载、操作审计展示待补。
-- 应急：真实正常/可疑/证实案例不足；第二 OS 案件待补。
-- OctoBus：需补齐五层能力说明与授权审计导出，面试演示前做一次巡检。
+- 应急：真实正常/可疑/证实案例不足；第二 OS 案件待补；人工动作以 Guest SQLite 状态为准。
+- 基线：真实主机为控制宿主机 lab-a；第二台目标主机待接入。
+- OctoBus：token 仍为长期静态值，缺轮换/过期与审计导出；已核对方法与实例最小权限。
 - 运维：容器日志未轮转、备份需手动、证书无自动续期/CRL。
 - 告警降噪：暂停，等人工复核真值。

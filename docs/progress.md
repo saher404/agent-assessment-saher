@@ -70,6 +70,15 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### 迁移收口：Guest 主机基线/应急、cron、OctoBus 审计、BFF 验收（2026-12-12）
+
+- 主机基线 15 条规则迁入 Guest（`agent/host-baseline` + `collector/publish_host_baseline.py`，镜像 t09）；
+- 恢复 cron：baseline 6h、triage 15m；
+- 真实案件 `IR-20261212-10` 经 OctoBus 处理；BFF 确认结案落 Guest `triage_manual_actions`/`triage_case_state`；
+- OctoBus 四层授权与访问日志核对；旧直连控制面/Python Agent 归档（标签 `legacy-control-plane-retired-20261212`），CentOS service 已停用；
+- BFF 浏览器点选验收通过（登录、触发、搜索、下载、查看报告；截图 3 张）；
+- 证据见 [stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md)、[octobus-authorization-audit.md](evidence/octobus-authorization-audit.md)。
+
 ### 架构纠偏：BFF over agent-compose + OctoBus（2026-12-12）
 
 用户指出最终产品必须走 agent-compose + OctoBus，新增页面只负责触发与展示。已停止直连控制面容器，
