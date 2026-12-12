@@ -49,6 +49,10 @@ export function startBff(env = process.env) {
     dataDir: config.dataDir,
   });
   const httpServer = http.createServer(handler);
+  httpServer.on("listening", () => {
+    const addr = httpServer.address();
+    console.log(JSON.stringify({ event: "bff_listen", url: `http://${addr.address}:${addr.port}` }));
+  });
   httpServer.listen(config.httpPort, config.httpHost);
 
   let httpsServer = null;
@@ -58,17 +62,15 @@ export function startBff(env = process.env) {
       { key: readFileSync(config.httpsKey), cert: readFileSync(config.httpsCert) },
       handler
     );
+    httpsServer.on("listening", () => {
+      const addr = httpsServer.address();
+      console.log(JSON.stringify({ event: "bff_listen_https", url: `https://${addr.address}:${addr.port}` }));
+    });
     httpsServer.listen(config.httpsPort, config.httpsHost);
   }
   return { httpServer, httpsServer, config };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { httpServer, httpsServer } = startBff();
-  const httpAddr = httpServer.address();
-  console.log(JSON.stringify({ event: "bff_listen", url: `http://${httpAddr.address}:${httpAddr.port}` }));
-  if (httpsServer) {
-    const httpsAddr = httpsServer.address();
-    console.log(JSON.stringify({ event: "bff_listen_https", url: `https://${httpsAddr.address}:${httpsAddr.port}` }));
-  }
+  startBff();
 }
