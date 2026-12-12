@@ -1,0 +1,11 @@
+[Unit]
+Description=BJ evidence pull (15m)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+Persistent=true
+Unit=agent-bj-evidence-pull.service
+
+[Install]
+WantedBy=timers.target
