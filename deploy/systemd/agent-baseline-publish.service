@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish host baseline facts to OctoBus evidence root
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/agent-assessment
+Environment=PYTHONPATH=/root/agent-assessment
+ExecStart=/usr/bin/python3 -m collector.publish_host_baseline --root /var/lib/baseline-collector --host-id lab-a
