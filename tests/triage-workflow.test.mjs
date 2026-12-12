@@ -361,13 +361,14 @@ test("人工确认/重开留痕", async () => {
   });
 });
 
-test("生成的项目文件保留两个手动角色入口且不再注册 cron", () => {
+test("生成的项目文件保留两个角色入口并注册两个 cron", () => {
   const source = readFileSync(path.join(ROOT, "agent-compose.yml"), "utf8");
   assert.ok(source.includes("baseline-scanner"));
   assert.ok(source.includes("host-triage"));
-  assert.ok(source.includes("baseline-guest:t08"));
+  assert.ok(source.includes("baseline-guest:t09"));
+  assert.ok(source.includes("agent/host-baseline/main.mjs"));
   assert.ok(source.includes("function main("));
-  assert.equal(source.includes("scheduler.cron("), false, "测试性 cron 已于 2026-12-12 停用");
+  assert.equal((source.match(/scheduler\.cron\(/g) ?? []).length, 2);
 });
 
 

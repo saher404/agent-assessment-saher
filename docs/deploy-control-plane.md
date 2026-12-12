@@ -1,4 +1,8 @@
-# 控制面部署手册（草稿）
+# 控制面/旧链路部署手册（历史参考）
+
+> 当前产品入口是 **BFF + agent-compose + OctoBus**，部署见 [deploy-bff.md](deploy-bff.md)。
+> 本文的直连 mTLS 控制面已退出产品路径并归档。
+
 
 状态：**本机演示可用；云端已按用户授权完成只回环部署**（见
 [证据](evidence/stage5-cloud-control-plane.md)）。公网暴露、TLS、真实主机接入仍需单独批准。
