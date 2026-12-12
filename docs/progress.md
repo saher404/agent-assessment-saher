@@ -70,6 +70,13 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### 架构纠偏：BFF over agent-compose + OctoBus（2026-12-12）
+
+用户指出最终产品必须走 agent-compose + OctoBus，新增页面只负责触发与展示。已停止直连控制面容器，
+新增 `server/bff-*`：登录/CSRF、触发 scheduler（CLI 或 Docker Engine API）、只读展示 Guest 报告、
+案件 confirm/reopen；46443 已切到 BFF。真实触发 baseline（~6.8s）与 host-triage（~1.0s）成功并读取报告。
+Node 225、Python 177；证据见 [stage8-bff-cutover.md](evidence/stage8-bff-cutover.md)。
+
 ### 基线新增 LOG-001 审计覆盖（2026-12-12）
 
 采集 `systemctl is-active auditd`、`/var/log/audit` 是否存在、`journalctl --disk-usage`；规则 LOG-001：

@@ -1,200 +1,157 @@
 # 安全运营 Agent · 基线巡检与主机应急排查
 
-面向安全运营值班的只读 Agent 平台：一条链路做**主机基线巡检**（规则、例外、漂移），
-另一条链路做**主机应急排查**（授权证据包 → 规则结论 → 手动模型研判 → 报告）。
-由一个多主机控制面统一管理设备、任务、报告、审计与模型调用。
+基于 **agent-compose + OctoBus** 的安全运营 Agent：Guest 工作流通过 OctoBus 只读 RPC 取数，
+在 agent-compose scheduler 中完成基线巡检/主机应急，模型由 Guest 侧模型服务参与；
+另加一个**前端页面**负责任务触发、运行查看、报告展示与人工确认。
 
-> 当前状态（2026-12-12）：控制面、mTLS 设备接入、HTTPS 控制台、Ubuntu/CentOS 基线、
-> host-triage 控制面闭环和手动模型研判均已实测。告警降噪（Stage 4）按用户决定**暂停**，
-> 等待人工复核真值后再开发。测试：Node **220/220**、Python **177**（3 项环境相关跳过）、
-> 文档链接 **211/211**。
+> 当前状态（2026-12-12）：agent-compose daemon、OctoBus、两个 Guest 工作流（baseline-scanner / host-triage）
+> 与前端 BFF 已在云上联调；直连 Agent 的旧控制面路径已停用。测试：Node **225/225**、Python **177**
+> （3 项环境相关跳过）。告警降噪（Stage 4）按用户决定**暂停**。
+
+## 架构
+
+```text
+浏览器
+  └─ 前端 BFF（HTTPS 46443，登录/RBAC/CSRF）
+       ├─ 触发/查询 agent-compose scheduler（daemon）
+       └─ 只读展示 Guest 报告（deploy/data）
+             │
+             ▼
+      agent-compose daemon
+       ├─ baseline-scanner（Guest，baseline-guest:t08）
+       └─ host-triage（Guest，baseline-guest:t08）
+             ├─ OctoBus RPC（service → instance → capset）只读取证
+             ├─ Guest 模型服务（研判/规划，密钥在部署侧）
+             └─ 报告写入持久卷
+```
+
+边界：
+
+- **BFF 不直连 Agent、不直连 OctoBus 后端、不直接调用模型**；只调用 scheduler 与读取报告。
+- Guest 的取数必须经 OctoBus 能力（gRPC/Connect RPC），不允许绕过网关直接访问后端。
+- 模型只在 Guest 工作流内、按任务预算调用；轮询无案件时不调模型。
+- 控制面对外必须登录；当前 BFF 使用操作员令牌换会话，并校验 CSRF。
 
 ## 现在能做什么
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
-| 多主机控制面 | ✅ | 设备注册/审批/撤销、证书指纹、任务状态机、租约、幂等、RBAC、审计、限速、会话/CSRF |
-| 远程访问 | ✅ | HTTP 仅回环；mTLS 8788 供 Agent；HTTPS 控制台 46443（自签 CA，来源限受控地址） |
-| 基线巡检 | ✅ | 15 条规则；Ubuntu 24.04 + CentOS 7.9 真机；角色/例外（`scope.profile`）、进程路径、文件哈希漂移、审计覆盖（LOG-001） |
-| 主机应急排查 | ✅ | `host-triage` 任务：案件/窗口/证据组/允许账号/运维授权；证据包 → `evaluateTriage` → 手动“模型研判” → 报告/审计 |
-| 模型研判 | ✅ 手动 | DeepSeek `deepseek-flash`（OpenAI 兼容）；只对成功任务手动触发；模型不改变规则判定 |
+| agent-compose 执行面 | ✅ | daemon v2607.10.0；项目 `baseline-agent`；两个 Guest Agent、scheduler 启用；手动触发与报告留存 |
+| OctoBus 取数 | ✅ | 只读证据服务、capset 授权、Guest 侧 RPC 调用与审计；不向公网发布 |
+| 基线巡检 | ✅ | Guest `baseline-scanner`：资产/端口发布基线（R01–R04），报告 JSON/Markdown |
+| 主机应急 | ✅ | Guest `host-triage`：案件/证据组/登录会话/授权还原，规则结论 + 模型研判 + 报告；支持 confirm/reopen |
+| 前端页面 | ✅ | 登录、运行列表、触发基线/应急、报告查看、案件确认/重开、项目与 Agent 状态 |
 | 告警降噪 | ⏸ 暂停 | 确定性降噪/留出评测代码保留；无人工复核真值，真实盲测暂不可行 |
-| Web 控制台 | 🟡 | 设备/任务/报告/告警/审计页；筛选分页、基线明细与案件视图待补 |
-| 第二 OS 应急 | 🟡 | CentOS 7.9 已跑通；Ubuntu 侧案件待接入测试机 |
+| 旧直连控制面 | 已退出产品路径 | mTLS Agent 认领/上报、服务器直连模型仅保留代码参考；容器已停用 |
 
-## 架构
+## 快速开始
 
-```text
-浏览器 ──HTTPS 46443──┐
-                      ▼
-              控制面 server/standalone.mjs
-              ├─ HTTP 127.0.0.1:8787（本机/反代）
-              ├─ mTLS 8788（设备证书，来源限制）
-              ├─ SQLite（设备/任务/审计）+ 报告渲染
-              └─ 手动模型研判 ──► OpenAI 兼容 API（DeepSeek）
-                      ▲
-                      │ mTLS（设备证书 + host scope）
-              主机 Agent（Python 3.6+，systemd 常驻）
-              ├─ baseline.agent_cli：轮询认领任务
-              ├─ 基线：/proc /etc systemctl journalctl，只读
-              └─ 应急：journal / secure / 维护授权，按窗口与白名单出证据包
-```
+### 1. 基础设施
 
-> 上图是**当前任务链路**。旧一代 OctoBus + agent-compose 仍在测试环境保留运行，
-> 但已不承接新的 baseline/host-triage 任务，详见下节。
-
-### 旧链路（保留，不在新任务路径）
-
-`OctoBus` + `agent-compose` 是上一代“Gateway + Guest 工作流”执行链，目前仍保留在测试环境：
-
-- 组件：`octobus`（只读证据网关，9000 内部端口）、`agent-compose`（旧调度 daemon，7410 本机端口）、
-  Guest Node 工作流（`agent/`、`services/`）；
-- 状态：调度器已清空，不再接收新的 baseline/host-triage 任务；旧报告、案件和状态卷保留；
-- 关系：当前控制面任务全部走 `server/` → mTLS → `baseline.agent_cli`，**不经过** OctoBus/agent-compose；
-- 退役：不删除、不扩用，迁移/退役需单独评审，记录见
-  [Stage 6 切换证据](docs/evidence/stage6-switchover.md) 与 [路线图](docs/roadmap-multi-host.md)。
-
-要点：
-
-- **只读**：Agent 只做采集与上报，不执行处置；处置由值班确认。
-- **事实与建议分离**：规则判定由代码产生；模型输出是 advisory，必须通过结构校验且不改变判定。
-- **控制面不接触目标机原始日志**：只接收结构化白名单证据包（host-triage 结果上限 256KB）。
-- **模型调用仅手动**：轮询/调度不会自动产生模型费用；单次 baseline advisory 约 1.6k tokens，
-  单次应急研判约 1.5 万 tokens。
-
-## 快速开始（本机）
-
-要求：Node.js ≥ 22.13（`node:sqlite`）；本机跑测试建议 Python 3.10+。
-CentOS 7.9 目标机 Agent 已兼容 Python 3.6。
+需要已部署并运行的 **agent-compose daemon** 与 **OctoBus**（部署步骤见
+[上游固定版本与集成](docs/upstream.md)、[控制面部署](docs/deploy-control-plane.md) 中与旧链路相关的部分）。
+确认：
 
 ```bash
-# Node 回归（220）
-npm test
-
-# Python 回归（177）
-python -m unittest discover -s tests
-
-# 文档链接检查
-node tools/check-doc-links.mjs
+docker exec agent-compose agent-compose status --json
+docker exec -w /data/work agent-compose agent-compose ls
+# 预期看到 baseline-scanner / host-triage
 ```
 
-启动本地控制面：
+### 2. 启动前端 BFF
+
+BFF 是只读展示 + scheduler 调用层，建议以独立容器运行（管理员权限，挂载 docker.sock）：
 
 ```bash
-export CONTROL_SECRET="$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")"
-cat > control-tokens.json <<'JSON'
-[
-  { "token": "operator-token-please-change", "role": "operator" },
-  { "token": "viewer-token-please-change-2", "role": "viewer" }
-]
-JSON
-export CONTROL_TOKENS_FILE="$PWD/control-tokens.json"
-export CONTROL_DB="$PWD/control.db"
-export CONTROL_ALERTS_DIR="$PWD/alerts-reports"
-npm run start:control-plane
-# 打开 http://127.0.0.1:8787，用 operator 令牌登录
+docker run -d --name agent-bff --restart always \
+  -p 127.0.0.1:8790:8790 -p 46443:46443 \
+  -v /root/agent-assessment:/app:ro \
+  -v /root/agent-assessment/deploy/data:/data-reports:ro \
+  -v /root/control-plane/tokens.json:/run/secrets/tokens.json:ro \
+  -v /root/control-plane/pki:/pki:ro \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -w /app \
+  -e BFF_TOKENS_FILE=/run/secrets/tokens.json \
+  -e BFF_DATA_DIR=/data-reports \
+  -e BFF_PORT=8790 -e BFF_HOST=0.0.0.0 \
+  -e BFF_HTTPS_PORT=46443 -e BFF_HTTPS_HOST=0.0.0.0 \
+  -e BFF_HTTPS_KEY=/pki/server/server.key -e BFF_HTTPS_CERT=/pki/server/server.pem \
+  -e BFF_SCHEDULER_TRANSPORT=docker \
+  --entrypoint node baseline-guest:t08 server/bff-standalone.mjs
 ```
 
-`control-tokens.json`、`control.db`、`alerts-reports/` 与 `.env` **不要提交**。
-完整参数（mTLS、HTTPS、非回环）见 [控制面部署手册](docs/deploy-control-plane.md)。
+浏览器打开 `https://<host>:46443`，用 operator 令牌登录。部署细节与安全组要求见
+[前端 BFF 部署](docs/deploy-bff.md)。
 
-## 接入一台主机
-
-1. 控制面签发设备证书（私钥只落在控制面受控目录，再安全分发）：
-   ```bash
-   node tools/issue-cert.mjs --out-dir /root/control-plane/pki --host-id <hostId>
-   ```
-2. 注册设备（带证书指纹）→ 控制台审批；
-3. 目标机安装代码（只读），常驻运行：
-   ```bash
-   python3 -m baseline.agent_cli \
-     --control-url https://<control-plane>:8788 \
-     --host-id <hostId> \
-     --key /etc/agent-assessment/<hostId>.key \
-     --cert /etc/agent-assessment/<hostId>.pem \
-     --ca /etc/agent-assessment/ca.pem \
-     --interval 30
-   ```
-4. systemd 单元、权限与排障见 [目标主机 Agent 接入](docs/agent-onboarding.md)。
-
-## 发布任务
-
-浏览器任务页可直接发布；也可用 API：
+### 3. 手动触发（不经过 BFF 也可）
 
 ```bash
-TOKEN=<operator-token>; BASE=http://127.0.0.1:8787
+# 基线巡检
+docker exec -w /data/work agent-compose \
+  agent-compose scheduler run baseline-scanner --json --payload '{}'
 
-# 基线巡检（可选 scope.profile 例外）
-curl -s -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{"workflow":"baseline","hostIds":["bj-centos79"],"policyVersion":"policy-v1"}' \
-  "$BASE/api/v1/tasks"
+# 应急轮询（无案件时空闲、不调模型）
+docker exec -w /data/work agent-compose \
+  agent-compose scheduler run host-triage --json --payload '{}'
 
-# 主机应急排查（案件窗口、证据组、允许账号、可选运维授权）
-curl -s -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{"workflow":"host-triage","hostIds":["bj-centos79"],"policyVersion":"policy-v1",
-       "scope":{"case_id":"IR-20261212-01","revision":1,
-                "window":{"start":"2026-12-12T01:00:00Z","end":"2026-12-12T07:00:00Z"},
-                "groups":["auth","activity","maintenance"],
-                "allowed_accounts":["root"],
-                "maintenance_authorizations":[
-                  {"operator_ref":"ops","granted_from":"2026-12-12T06:00:00Z",
-                   "granted_to":"2026-12-12T08:00:00Z","action_class":"ssh_login",
-                   "target":"bj-centos79","ticket":"CHG-1","decision":"approved"}]}}' \
-  "$BASE/api/v1/tasks"
+# 单案件 / 人工确认 / 重开
+docker exec -w /data/work agent-compose agent-compose scheduler run host-triage --json \
+  --payload '{"case_id":"IR-...","action":"confirm","operator":"oncall-a","reason":"授权核对完成","revision":1}'
 ```
 
-成功任务可点“模型研判”（或 `POST /api/v1/tasks/{id}/review`），报告：
+报告目录：`deploy/data/baseline-agent/reports/`、`deploy/data/baseline-triage/reports/`。
+
+## 测试
 
 ```bash
-curl -s -H "authorization: Bearer $TOKEN" "$BASE/api/v1/tasks/<taskId>/report?format=md"
+npm test                       # Node 225（含 BFF/调度客户端）
+python -m unittest discover -s tests   # Python 177
+node tools/check-doc-links.mjs         # 文档链接
 ```
 
 ## 代码结构
 
 | 路径 | 说明 |
 |---|---|
-| `server/` | 控制面：API、任务/设备、SQLite、mTLS/HTTPS、报告、模型研判、Web 控制台 |
-| `baseline/` | 主机 Agent 与基线规则：`agent_cli.py`、`collect.py`、`rules.py`、`triage_agent.py` |
-| `collector/` | 证据采集：基线快照、应急案件/证据包（Python 3.6 兼容） |
-| `schemas/` | 快照、triage 计划/研判、报告等 JSON 契约 |
-| `knowledge/` | 基线规则、资产策略、triage 规则与案件知识 |
-| `tests/` | Node + Python 回归；`samples/triage/` 为构造样本 |
-| `tools/` | 证书签发、浏览器冒烟/截图、文档链接检查、备份 |
-| `agent/`、`services/` | 旧一代 OctoBus Guest 工作流与只读证据服务（保留，不在当前任务路径） |
+| `server/bff-api.mjs`、`server/bff-standalone.mjs` | 前端 BFF：登录/会话/CSRF、触发 scheduler、报告查看、案件动作 |
+| `server/scheduler-client.mjs` | 只读调用 agent-compose scheduler（CLI 或 Docker Engine API） |
+| `server/report-store.mjs` | Guest 报告列表/读取（目录固定、文件名白名单） |
+| `server/web/bff.*` | 前端页面 |
+| `agent/scheduler.js`、`agent/triage/scheduler.js` | 生成 `agent-compose.yml` 的调度源码 |
+| `agent/main.mjs`、`agent/triage/main.mjs` | Guest 工作流：取数、规则、模型、报告 |
+| `services/baseline-evidence/`、`services/host-evidence/` | OctoBus 只读证据服务（proto + 逻辑 + 入口） |
+| `knowledge/`、`schemas/` | 规则/资产策略/案件知识与 JSON 契约 |
+| `deploy/` | compose、Guest 镜像、bootstrap、数据卷 |
+| `collector/`、`baseline/`、`server/api.mjs` 等 | **已退出产品路径**的独立控制面/主机 Agent 原型，保留参考 |
 | `alerts/` | 告警降噪（Stage 4 暂停，保留代码） |
-| `agent-compose.yml`、`deploy/compose.yml` | 旧 agent-compose/OctoBus 基础设施（保留，调度已停用） |
-| `docs/` | 契约、部署、验收、进度、证据归档 |
 
 ## 文档地图
 
 | 文档 | 内容 |
 |---|---|
-| [路线图现状](docs/roadmap-multi-host.md)、[缺口分析](docs/roadmap-gap-analysis.md) | 阶段状态、缺口与优先级（Stage 4 已暂停） |
-| [进度记录](docs/progress.md)、[证据索引](docs/evidence/index.md) | 每轮变更、命令、真机结果与证据 |
-| [控制面契约](docs/control-plane.md) | API、RBAC、任务状态机、mTLS/HTTPS、模型研判 |
-| [控制面部署](docs/deploy-control-plane.md) | 本地/云端部署、端口与证书 |
-| [主机基线](docs/host-baseline.md) | 15 条规则、覆盖域、角色/例外 |
-| [主机应急](docs/host-triage.md) | 案件、证据组、结论/处置契约、控制面接入 |
-| [验收清单](docs/acceptance.md) | X01–X14 状态与证据链接 |
-| [Agent 接入](docs/agent-onboarding.md) | 证书、注册、systemd、只读边界 |
-| [Stage 6 切换证据](docs/evidence/stage6-switchover.md) | 旧调度停用、数据保留与当前控制面切换 |
-| [运维手册](docs/operations.md) | 备份、排障、密钥与日志 |
+| [前端 BFF 部署](docs/deploy-bff.md) | BFF 容器、环境变量、端口与安全边界 |
+| [控制面/旧链路部署](docs/deploy-control-plane.md) | agent-compose、OctoBus、证书与历史部署 |
+| [上游与集成](docs/upstream.md) | agent-compose/OctoBus 版本、capset 与 RPC |
+| [主机应急](docs/host-triage.md) | 案件、证据组、结论/处置契约 |
+| [基线契约](docs/contracts.md) | 资产基线、报告与状态机 |
+| [验收清单](docs/acceptance.md) | 验收项与证据 |
+| [前端 BFF 切换证据](docs/evidence/stage8-bff-cutover.md) | 46443 登录、触发 scheduler、报告读取与直连路径停用记录 |
+| [进度记录](docs/progress.md)、[证据索引](docs/evidence/index.md) | 每轮变更与真机结果 |
+| [路线图缺口](docs/roadmap-gap-analysis.md) | 当前缺口与优先级（Stage 4 暂停） |
 
 ## 安全边界
 
-- 仅采集**已授权主机**；应急受案件窗口与证据组限制；不读取与案件无关的账户数据。
-- 不自动处置、不自动结案；模型建议与人工结论、规则判定分开存放。
-- 控制面与 Agent 之间用 mTLS；控制台 HTTPS 为自签 CA，来源地址需限制。
-- 密钥、令牌、私钥、真实日志、未脱敏证据只在受控主机/仓库外；仓库只保留构造样本与脱敏证据。
-- 仓库公开内容不包含可用口令、私钥或真实客户数据；测试环境地址与访问方式见私有交接记录。
+- 仅采集已授权资产/主机；应急受案件窗口与证据组限制。
+- Guest 只经 OctoBus 取数；BFF 不接触原始证据，只读报告。
+- BFF 持有 docker.sock 仅为调用 scheduler，属管理员组件；生产应限制来源地址/网络。
+- 模型建议不改变规则判定；处置需值班确认（confirm/reopen）。
+- 密钥、令牌、私钥、真实日志、未脱敏证据留在仓库外；README 不写口令/私钥。
+- 测试环境访问仅对考官来源开放；控制台必须登录。
 
 ## 已知限制与下一步
 
-- 应急：仅有 CentOS 的 `insufficient` 真实案例；正常/可疑/证实案例与 Ubuntu 第二 OS 待补。
-- 基线：启动项、登录历史域未覆盖；控制台缺规则明细/趋势视图；Debian 未实测。
-- 告警降噪：暂停，等人工复核真值；真实告警样例只做过本地评估，未入库。
-- 旧链路：OctoBus/agent-compose 仍保留运行，调度器为空；退役与数据归档方案待评审。
-- 运维：备份需手动；容器日志未轮转；证书无自动续期/CRL。
-- 控制面为单进程 SQLite，未做多实例共享会话。
-
-具体待办与优先级见 [路线图缺口分析](docs/roadmap-gap-analysis.md)。
+- 前端：筛选/分页、运行日志详情、报告下载、操作审计展示待补。
+- 应急：真实正常/可疑/证实案例不足；第二 OS 案件待补。
+- OctoBus：需补齐五层能力说明与授权审计导出，面试演示前做一次巡检。
+- 运维：容器日志未轮转、备份需手动、证书无自动续期/CRL。
+- 告警降噪：暂停，等人工复核真值。
