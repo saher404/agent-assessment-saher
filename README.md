@@ -7,7 +7,7 @@
 > 当前状态（2026-12-12）：控制面、mTLS 设备接入、HTTPS 控制台、Ubuntu/CentOS 基线、
 > host-triage 控制面闭环和手动模型研判均已实测。告警降噪（Stage 4）按用户决定**暂停**，
 > 等待人工复核真值后再开发。测试：Node **220/220**、Python **177**（3 项环境相关跳过）、
-> 文档链接 **208/208**。
+> 文档链接 **211/211**。
 
 ## 现在能做什么
 
@@ -39,6 +39,20 @@
               ├─ 基线：/proc /etc systemctl journalctl，只读
               └─ 应急：journal / secure / 维护授权，按窗口与白名单出证据包
 ```
+
+> 上图是**当前任务链路**。旧一代 OctoBus + agent-compose 仍在测试环境保留运行，
+> 但已不承接新的 baseline/host-triage 任务，详见下节。
+
+### 旧链路（保留，不在新任务路径）
+
+`OctoBus` + `agent-compose` 是上一代“Gateway + Guest 工作流”执行链，目前仍保留在测试环境：
+
+- 组件：`octobus`（只读证据网关，9000 内部端口）、`agent-compose`（旧调度 daemon，7410 本机端口）、
+  Guest Node 工作流（`agent/`、`services/`）；
+- 状态：调度器已清空，不再接收新的 baseline/host-triage 任务；旧报告、案件和状态卷保留；
+- 关系：当前控制面任务全部走 `server/` → mTLS → `baseline.agent_cli`，**不经过** OctoBus/agent-compose；
+- 退役：不删除、不扩用，迁移/退役需单独评审，记录见
+  [Stage 6 切换证据](docs/evidence/stage6-switchover.md) 与 [路线图](docs/roadmap-multi-host.md)。
 
 要点：
 
@@ -146,7 +160,9 @@ curl -s -H "authorization: Bearer $TOKEN" "$BASE/api/v1/tasks/<taskId>/report?fo
 | `knowledge/` | 基线规则、资产策略、triage 规则与案件知识 |
 | `tests/` | Node + Python 回归；`samples/triage/` 为构造样本 |
 | `tools/` | 证书签发、浏览器冒烟/截图、文档链接检查、备份 |
-| `agent/`、`services/`、`alerts/` | 旧 Node 工作流 / OctoBus 服务 / 告警降噪（保留，不是当前控制面主路径） |
+| `agent/`、`services/` | 旧一代 OctoBus Guest 工作流与只读证据服务（保留，不在当前任务路径） |
+| `alerts/` | 告警降噪（Stage 4 暂停，保留代码） |
+| `agent-compose.yml`、`deploy/compose.yml` | 旧 agent-compose/OctoBus 基础设施（保留，调度已停用） |
 | `docs/` | 契约、部署、验收、进度、证据归档 |
 
 ## 文档地图
@@ -161,6 +177,7 @@ curl -s -H "authorization: Bearer $TOKEN" "$BASE/api/v1/tasks/<taskId>/report?fo
 | [主机应急](docs/host-triage.md) | 案件、证据组、结论/处置契约、控制面接入 |
 | [验收清单](docs/acceptance.md) | X01–X14 状态与证据链接 |
 | [Agent 接入](docs/agent-onboarding.md) | 证书、注册、systemd、只读边界 |
+| [Stage 6 切换证据](docs/evidence/stage6-switchover.md) | 旧调度停用、数据保留与当前控制面切换 |
 | [运维手册](docs/operations.md) | 备份、排障、密钥与日志 |
 
 ## 安全边界
@@ -176,6 +193,7 @@ curl -s -H "authorization: Bearer $TOKEN" "$BASE/api/v1/tasks/<taskId>/report?fo
 - 应急：仅有 CentOS 的 `insufficient` 真实案例；正常/可疑/证实案例与 Ubuntu 第二 OS 待补。
 - 基线：启动项、登录历史域未覆盖；控制台缺规则明细/趋势视图；Debian 未实测。
 - 告警降噪：暂停，等人工复核真值；真实告警样例只做过本地评估，未入库。
+- 旧链路：OctoBus/agent-compose 仍保留运行，调度器为空；退役与数据归档方案待评审。
 - 运维：备份需手动；容器日志未轮转；证书无自动续期/CRL。
 - 控制面为单进程 SQLite，未做多实例共享会话。
 
