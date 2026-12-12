@@ -61,8 +61,21 @@ exceptions=[]（无前端异常）
 截图：`docs/evidence/ui/bff-dashboard.png`、`bff-run-triggered.png`、`bff-report-view.png`。
 复跑：`node tools/bff-browser-check.mjs`（CDP + `CONSOLE_URL`/`TOKEN_FILE`）。
 
-## 5. 限制
+## 5. 第二台真实目标机：北京 CentOS 7.9
 
-- 真实案件证据来自控制宿主机 lab-a，不是第二台生产主机；
+- 在 `bj-centos79` 上只读采集 15 条规则事实，快照 `bj-centos79-000001` 经证据卷发布到 OctoBus；
+- Guest `baseline-scanner` 以 `{"host_id":"bj-centos79"}` 触发：`succeeded`、904ms，
+  `pass 10 / fail 4 / unknown 1`，报告 `host-baseline-20261212082012336-db4feb3b.*`；
+- 真实应急案件 `IR-20261212-BJ1`（bj-centos79，窗口 00:00–08:20Z）经 OctoBus 处理：
+  `insufficient`，investigation rounds=2、supplement_rpc=2、model_calls=3，
+  报告 `tr-IR-20261212-BJ1-1-triage-rules-v1.*`；
+- OctoBus 新增 `bj-triage` 实例（hostId=bj-centos79），`triage-reader` 绑定其两个方法；
+  `lab-evidence` allowedHosts 扩为 `[lab-a, bj-centos79]`；
+- BFF 主机下拉选择 `bj-centos79` 后触发基线，浏览器验收通过，报告 6 条搜索命中。
+
+## 6. 限制
+
+- 北京机的快照/案件目前通过受控传输落到杭州证据卷（人工/脚本），未做常驻反向发布；
+- 第二 OS 仍指 Ubuntu（当前两台均为 CentOS/Ubuntu 控制机，Ubuntu 目标机未接）；
 - 人工动作未回写 `case.json`（保留发布快照），以 Guest SQLite 状态为权威；
 - token 仍为长期静态值，待轮换/过期策略。

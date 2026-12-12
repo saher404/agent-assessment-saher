@@ -77,6 +77,8 @@ journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行�
 - 真实案件 `IR-20261212-10` 经 OctoBus 处理；BFF 确认结案落 Guest `triage_manual_actions`/`triage_case_state`；
 - OctoBus 四层授权与访问日志核对；旧直连控制面/Python Agent 归档（标签 `legacy-control-plane-retired-20261212`），CentOS service 已停用；
 - BFF 浏览器点选验收通过（登录、触发、搜索、下载、查看报告；截图 3 张）；
+- 第二台真实目标机北京 CentOS 7.9 接入：基线快照 `bj-centos79-000001`，15 规则 pass10/fail4/unknown1；
+  应急案件 `IR-20261212-BJ1`（2 轮调查、3 次模型调用）通过；BFF 下拉选择北京主机触发成功；
 - 证据见 [stage9-migration-and-acceptance.md](evidence/stage9-migration-and-acceptance.md)、[octobus-authorization-audit.md](evidence/octobus-authorization-audit.md)。
 
 ### 架构纠偏：BFF over agent-compose + OctoBus（2026-12-12）

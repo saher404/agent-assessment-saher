@@ -44,6 +44,7 @@ docker run -d --name agent-bff --restart always \
 | `BFF_SCHEDULER_CONTAINER` | 否 | 默认 `agent-compose` |
 | `BFF_SCHEDULER_WORKDIR` | 否 | 默认 `/data/work` |
 | `BFF_SCHEDULER_TIMEOUT_MS` | 否 | 单次 scheduler 调用超时，默认 240000 |
+| `BFF_HOSTS` | 否 | 前端可选目标主机，默认 `lab-a,bj-centos79` |
 
 ## 4. 验证
 

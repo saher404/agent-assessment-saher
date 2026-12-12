@@ -23,8 +23,9 @@ octobus service list      -> baseline-evidence, host-evidence
 
 | instance | service | config 关键项 |
 |---|---|---|
-| `lab-evidence` | baseline-evidence | `evidenceRoot=/srv/evidence`，`allowedHosts=[lab-a]`，`maxEvidenceBytes=1048576` |
+| `lab-evidence` | baseline-evidence | `evidenceRoot=/srv/evidence`，`allowedHosts=[lab-a, bj-centos79]`，`maxEvidenceBytes=1048576` |
 | `lab-triage` | host-evidence | `triageRoot=/srv/triage`，`hostId=lab-a`，`allowedHosts=[lab-a]`，`maxPageSize=100` |
+| `bj-triage` | host-evidence | `triageRoot=/srv/triage`，`hostId=bj-centos79`，`allowedHosts=[bj-centos79]`，`maxPageSize=100` |
 
 实例只挂载只读证据卷；`/srv/evidence`、`/srv/triage` 不写回。实例监听在内部地址，不对公网发布。
 
@@ -37,7 +38,7 @@ octobus service list      -> baseline-evidence, host-evidence
 | `baseline-acceptance` | GetSnapshot |
 | `triage-acceptance` | GetCaseEvidence |
 
-- `baseline-reader` 绑定 `lab-evidence`；`triage-reader` 绑定 `lab-triage`；
+- `baseline-reader` 绑定 `lab-evidence`；`triage-reader` 绑定 `lab-triage` 与 `bj-triage`；
 - `IncludeAllMethods=false`，未出现多余方法；
 - token 清单存在且已脱敏；当前 token 为长期静态值，**没有过期/自动轮换证据**，列为后续整改项。
 

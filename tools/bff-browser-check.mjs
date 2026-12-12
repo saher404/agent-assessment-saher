@@ -87,6 +87,10 @@ try {
   })`);
   const screenshotDashboard = await shot("bff-dashboard.png");
 
+  const runHost = process.env.RUN_HOST;
+  if (runHost) {
+    await evaluate(`(() => { const el = document.getElementById('run-host'); el.value = ${JSON.stringify(runHost)}; el.dispatchEvent(new Event('change')); })()`);
+  }
   const beforeFirst = await evaluate(`document.querySelector('#runs tbody tr')?.textContent ?? ''`);
   await evaluate(`document.getElementById('run-baseline').click()`);
   let afterFirst = beforeFirst;
