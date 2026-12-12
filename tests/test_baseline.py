@@ -58,6 +58,9 @@ def runner_for(overrides=None):
         ("sysctl", "-n", "kernel.randomize_va_space", "net.ipv4.ip_forward", "fs.protected_hardlinks"): "2\n0\n1\n",
         ("ufw", "status"): "Status: active\n",
         ("firewall-cmd", "--state"): "running\n",
+        ("systemctl", "is-active", "auditd"): "active\n",
+        ("test", "-d", "/var/log/audit"): "",
+        ("journalctl", "--disk-usage"): "Archived and active journals take up 120.0M in the file system.\n",
         ("stat", "-c", "%a %U %G %n", "/etc/passwd", "/etc/shadow", "/etc/ssh/sshd_config", "/etc/sudoers"): (
             "644 root root /etc/passwd\n640 root shadow /etc/shadow\n600 root root /etc/ssh/sshd_config\n440 root root /etc/sudoers\n"
         ),
@@ -184,6 +187,9 @@ class RuleTests(unittest.TestCase):
             ("cat", "/etc/os-release"): CENTOS_OS,
             ("ufw", "status"): {"status": "missing", "stdout": "", "stderr": "not found"},
             ("firewall-cmd", "--state"): "running\n",
+        ("systemctl", "is-active", "auditd"): "active\n",
+        ("test", "-d", "/var/log/audit"): "",
+        ("journalctl", "--disk-usage"): "Archived and active journals take up 120.0M in the file system.\n",
         }
         evidence = clean_collector(runner_for(overrides), host_id="lab-c").collect()
         self.assertEqual(evidence["facts"]["firewall"]["manager"], "firewalld")
@@ -231,3 +237,25 @@ class RuleTests(unittest.TestCase):
         by_id = {item["rule_id"]: item["status"] for item in report["findings"]}
         self.assertEqual(by_id["SVC-001"], "fail")
         self.assertEqual(by_id["RES-001"], "fail")
+
+
+class AuditRuleTests(unittest.TestCase):
+    def _finding(self, overrides):
+        collector = Collector(
+            runner_for(overrides),
+            host_id="lab-a",
+            clock=lambda: "2026-12-11T00:00:00Z",
+            process_reader=lambda: {"status": "ok", "scanned": 1, "suspicious": []},
+        )
+        report = evaluate(collector.collect())
+        return next(item for item in report["findings"] if item["rule_id"] == "LOG-001")
+
+    def test_auditd_active_passes(self):
+        self.assertEqual(self._finding({})["status"], "pass")
+
+    def test_auditd_inactive_fails(self):
+        self.assertEqual(self._finding({("systemctl", "is-active", "auditd"): "inactive\n"})["status"], "fail")
+
+    def test_auditd_unknown_is_unknown(self):
+        finding = self._finding({("systemctl", "is-active", "auditd"): {"status": "missing", "stdout": "", "stderr": ""}})
+        self.assertEqual(finding["status"], "unknown")

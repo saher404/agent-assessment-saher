@@ -52,7 +52,7 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(report["result"]["rules_version"], "baseline-rules-v1")
         self.assertEqual(report["result"]["platform"]["id"], "ubuntu")
         self.assertFalse(report["result"]["platform"]["eol"])
-        self.assertEqual(len(report["result"]["findings"]), 14)
+        self.assertEqual(len(report["result"]["findings"]), 15)
         self.assertNotIn("facts", report["result"], "不得回传原始事实/日志")
 
     def test_idle_when_no_task(self):

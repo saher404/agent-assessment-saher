@@ -8,13 +8,13 @@
 |---|---|---|
 | 0 | 数据一致性/发布恢复/来源覆盖修复与回归 | [stage0-baseline.md](evidence/stage0-baseline.md) |
 | 1 | 设备注册审批、任务状态机、任务凭据、RBAC、SQLite、回环 HTTP API、真实 mTLS 证书 | [control-plane.md](control-plane.md) |
-| 2 | 14 条基线规则、Ubuntu/Debian/CentOS 识别、角色/例外、进程路径、文件哈希漂移；Ubuntu 24.04 真实验证 | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md) |
+| 2 | 15 条基线规则（含 LOG-001 审计覆盖）、Ubuntu/Debian/CentOS 识别、角色/例外、进程路径、文件哈希漂移；Ubuntu 24.04 + CentOS 7.9 真实验证 | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md) |
 | 3 | 受限调查循环、跨轮假设、结论/处置契约、跨主机守卫、多主机案件聚合 | [host-triage.md](host-triage.md) |
 | 4 | 告警归一化、确定性降噪、CLI/决策库、模型研判、固定留出评测 | [alerts.md](alerts.md)、[stage4-alerts-eval.md](evidence/stage4-alerts-eval.md) |
 | 5 | 控制台（设备/任务/报告/告警）、cookie 会话 + CSRF、本机启动入口、跨语言 E2E | [deploy-control-plane.md](deploy-control-plane.md) |
 | 6 | 停旧测试调度预案（**未执行**） | [switchover-plan.md](switchover-plan.md) |
 
-测试：Node **220/220**、Python **174**（本机；3 项环境相关跳过）。
+测试：Node **220/220**、Python **177**（本机；3 项环境相关跳过）。
 
 ## 2. 明确未执行（需要授权）
 

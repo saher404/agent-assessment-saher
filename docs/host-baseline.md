@@ -60,6 +60,7 @@
 | FW-001 主机防火墙已启用 | Debian 家族看 ufw、RHEL 家族看 firewalld；active → pass；inactive → fail；工具缺失 → unknown |
 | FILE-001 敏感文件不可全局写 | `/etc/passwd`、`/etc/shadow`、`sshd_config`、`sudoers` 均无 world-writable → pass；否则 fail |
 | FILE-002 关键文件哈希与参考一致 | 首次运行用 `--hash-reference` 创建参考；之后比较 `passwd/shadow/group/sshd_config/sudoers/crontab` 的 SHA-256，变化或缺失 → fail；无参考 → unknown |
+| LOG-001 审计子系统已启用 | `auditd active` → pass；`inactive/failed` → fail；命令不可用 → unknown；报告附 `journalctl --disk-usage` 与 `/var/log/audit` 是否存在 |
 | PROC-001 无可疑可执行路径的进程 | 只读扫描 `/proc/*/exe`；从 `/tmp`、`/var/tmp`、`/dev/shm` 或已删除文件启动 → fail；只记录分类与 PID，不保存完整路径/命令行；`/proc` 不可读 → unknown |
 
 状态集合：`pass / fail / unknown / not_applicable`。**未知与采集失败不得记为 pass**；规则不适用于该平台家族时显式 `not_applicable`。

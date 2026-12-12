@@ -24,6 +24,9 @@ COMMANDS = {
     "enabled_services": ["systemctl", "list-unit-files", "--type=service", "--state=enabled", "--no-legend"],
     "listeners": ["ss", "-lntu"],
     "disk_root": ["df", "-P", "/"],
+    "auditd_active": ["systemctl", "is-active", "auditd"],
+    "audit_log_dir": ["test", "-d", "/var/log/audit"],
+    "journal_disk": ["journalctl", "--disk-usage"],
     "dpkg": ["dpkg-query", "-W", "-f=${Package} ${Version}\n"],
     "rpm": ["rpm", "-qa"],
     "sysctl": ["sysctl", "-n", "kernel.randomize_va_space", "net.ipv4.ip_forward", "fs.protected_hardlinks"],
@@ -81,6 +84,10 @@ class Collector:
         disk = parse_disk(results["disk_root"])
         facts["disk"] = disk
         coverage["disk"] = disk["status"]
+
+        audit = parse_audit(results["auditd_active"], results["audit_log_dir"], results["journal_disk"])
+        facts["audit"] = audit
+        coverage["audit"] = audit["status"]
 
         packages = parse_packages(results["dpkg"], results["rpm"], platform["family"])
         facts["packages"] = packages
@@ -171,6 +178,29 @@ def parse_cron(result):
         if mode_value & 0o002:
             world_writable.append(path)
     return {"status": "ok", "entries": entries, "world_writable": world_writable}
+
+
+def parse_audit(active_result, dir_result, journal_result):
+    state = (active_result.get("stdout") or "").strip().lower()
+    if state in ("active", "activating"):
+        active = True
+    elif state in ("inactive", "failed"):
+        active = False
+    else:
+        active = None
+    if dir_result.get("status") == "ok":
+        log_dir = True
+    elif dir_result.get("status") == "error":
+        log_dir = False
+    else:
+        log_dir = None
+    journal = (journal_result.get("stdout") or "").strip() or None
+    return {
+        "status": "ok" if active is not None else "missing",
+        "active": active,
+        "log_dir": log_dir,
+        "journal_disk": journal,
+    }
 
 
 def parse_services(result):

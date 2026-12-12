@@ -134,6 +134,26 @@ RULE_DISK = {
 }
 
 
+RULE_AUDIT = {
+    "id": "LOG-001",
+    "title": "审计子系统（auditd）已启用",
+    "severity": "high",
+    "families": ["debian", "rhel"],
+}
+
+
+def _audit(facts):
+    audit = facts.get("audit") or {}
+    if audit.get("status") != "ok":
+        return _finding(RULE_AUDIT, "unknown", "审计状态不可用", {"field": "facts.audit.status"})
+    if audit.get("active") is True:
+        detail = "auditd active，日志目录" + ("存在" if audit.get("log_dir") else "缺失")
+        return _finding(RULE_AUDIT, "pass", detail, {"field": "facts.audit.active"})
+    if audit.get("active") is False:
+        return _finding(RULE_AUDIT, "fail", "auditd 未启用", {"field": "facts.audit.active"})
+    return _finding(RULE_AUDIT, "unknown", "未识别 auditd 状态", {"field": "facts.audit.active"})
+
+
 def _empty_password(facts):
     accounts = facts.get("accounts") or {}
     if accounts.get("status") == "missing":
@@ -269,6 +289,7 @@ EVALUATORS = {
     "FILE-001": _file_perms,
     "PROC-001": _processes,
     "FILE-002": lambda facts: _file_hashes(facts, None),
+    "LOG-001": _audit,
 }
 
 RULES = [
@@ -286,6 +307,7 @@ RULES = [
     RULE_FILE_PERMS,
     RULE_PROCESS,
     RULE_FILE_HASH,
+    RULE_AUDIT,
 ]
 
 

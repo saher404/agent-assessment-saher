@@ -126,7 +126,7 @@ octobus logs --capset baseline-reader --instance lab-evidence
 | X01 | 控制面设备注册/审批/撤销、任务状态机、幂等与租约 | 已验证 | `tests/control-*.test.mjs`；[control-plane.md](control-plane.md) |
 | X02 | 任务凭据签名/防重放、RBAC 与 host scope | 已验证 | `tests/control-api.test.mjs`、`tests/control-mtls.test.mjs` |
 | X03 | 设备证书 mTLS 认领与未绑定拒绝（Node/Python 双端） | 已验证 | `tests/control-mtls-launcher.test.mjs`、`tests/test_control_agent_mtls_e2e.py` |
-| X04 | 基线规则 14 条、未知不判 pass、角色/例外到期 | 已验证（Ubuntu 24.04 真实；CentOS 7.9 控制面 `scope.profile` 例外真机验证 FW-001→excepted） | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md)、[stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md) |
+| X04 | 基线规则 15 条（含 LOG-001 审计覆盖）、未知不判 pass、角色/例外到期 | 已验证（Ubuntu 24.04 真实；CentOS 7.9 控制面 `scope.profile` 例外真机验证 FW-001→excepted） | [host-baseline.md](host-baseline.md)、[stage2-devbox.md](evidence/stage2-devbox.md)、[stage2-profile-triage-auth.md](evidence/stage2-profile-triage-auth.md) |
 | X05 | Debian/CentOS 7.9 真实主机兼容与 EOL 决策 | 已验证（Ubuntu 24.04 + CentOS 7.9） | [stage2-centos.md](evidence/stage2-centos.md)、[stage2-devbox.md](evidence/stage2-devbox.md)；Debian 未单独实测 |
 | X06 | 受限调查循环、假设跟踪、双层结论、跨主机守卫/聚合 | 已验证（单元/契约） | [host-triage.md](host-triage.md)；真实两 OS 主机验收未做 |
 | X07 | 告警归一化/降噪/决策库/研判/留出指标 | **暂停（用户决定）**：无人工复核真值，真实盲测暂不可行；构造样本仍在 | [alerts.md](alerts.md)、[stage4-alerts-eval.md](evidence/stage4-alerts-eval.md) |

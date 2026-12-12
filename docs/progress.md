@@ -70,6 +70,11 @@ auth.log 轮转判定改为扫描文件前 50 行中第一条可解析时间戳�
 
 journald 采集新增保留起点探测（`short-unix` 首行，仅读第一行并终止），保留起点晚于案件窗口起点时标记 `rotated` 并写明原因；探测失败保持 `ok`，不臆造完整。宿主轮询在队首案件失败时输出 `case_blocked_at_head` 结构化 stderr，并在返回值中带 `blocked_case{case_id,revision,error_class}`，保留“不跳过失败案件”的语义但让阻塞可观测。新增 3 条 Python 测试与 1 条 Node 断言；Python 60/60。
 
+### 基线新增 LOG-001 审计覆盖（2026-12-12）
+
+采集 `systemctl is-active auditd`、`/var/log/audit` 是否存在、`journalctl --disk-usage`；规则 LOG-001：
+active → pass，inactive/failed → fail，命令不可用 → unknown。基线规则增至 15 条；Python 177（新增 3 条测试）。
+
 ### 方向调整：告警降噪暂停，优先应急与基线（2026-12-12）
 
 用户决定：没有人工复核处置结果，告警降噪真实盲测暂不可行，**Stage 4 标记暂停**（代码与构造样本保留，
