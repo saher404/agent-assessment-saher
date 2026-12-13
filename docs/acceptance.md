@@ -124,7 +124,7 @@ octobus logs --capset baseline-reader --instance lab-evidence
 
 ## 交付复核
 
-2026-12-13 核对考官公钥与服务器授权记录，精确匹配一条。Web 指南使用现行前端和固定样本，覆盖登录、任务、运行与报告关联、基线和应急阅读、案件处置表单。见[复核范围与证据](evidence/delivery-review.md)。
+2026-12-13 核对考官公钥与服务器授权记录，精确匹配一条。[Web 登录地址](../README.md#web-控制台登录地址)已列在 README 开头和使用流程第一步。Web 指南使用现行前端和固定样本，覆盖登录、任务、运行与报告关联、基线和应急阅读、案件处置表单。见[复核范围与证据](evidence/delivery-review.md)。
 
 <a id="extended-acceptance"></a>
 

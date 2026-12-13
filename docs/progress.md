@@ -469,3 +469,4 @@ bj-centos79（北京 CentOS 7.9）。
 
 - 按考核题面在 [README](../README.md#考官-ssh-登录信息) 列出杭州控制机的 SSH 登录地址、用户名、端口和连接示例。私钥由考官保管，Web 访问令牌独立签发。
 - [服务器端复核](evidence/t10-access.md)确认公网地址、公钥授权账户及 SSH 监听端口。控制台在杭州机回环地址返回 HTTP 200。外部 SSH 登录由考官侧核验。本次只更新文档。
+- 在 [README](../README.md#web-控制台登录地址) 开头和登录步骤中加入可点击的 Web 登录地址。已[复核登录页及证书校验结果](evidence/delivery-review.md#web-操作示例)。
