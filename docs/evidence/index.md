@@ -22,7 +22,7 @@
 
 ## 验收矩阵执行状态
 
-应急扩展的 A11–A14 已实施并验证；A01–A06、A08–A09、A11–A14 已验证，A07 为“部分验证（外部视角受限）”，A10（仓库与面试）待 T10。
+A01–A06、A08–A09、A11–A14 已验证。A07 受外部视角限制，仅部分验证。A10 已核对交付文档和服务器端公钥配置，外部登录由考官侧核验。
 
 | 编号 | 验收项 | 状态 | 证据文件 / 位置 | 最近执行（上海时间） |
 |---|---|---|---|---|
@@ -32,10 +32,10 @@
 | A04 | 网关审计 | 已验证（报告 call ID 与 OctoBus access.log 的 User-Agent/方法/时间逐条对应） | [t03-gateway.md](t03-gateway.md)、[t07-workflow.md](t07-workflow.md) | 2026-12-09 16:20 |
 | A05 | 业务闭环 | 已验证（REAL-01 四批真实快照：越界→保留→关闭；前后证据、规则版本、指针齐全） | [t07-workflow.md](t07-workflow.md)、[t07-close-report.json](t07-close-report.json) | 2026-12-09 17:10 |
 | A06 | 经验与消融 | 已验证（基线留出组 13/13，三组消融可见错误关闭/漏报；分母与复跑命令在评测文档） | [evaluation.md](evaluation.md) | 2026-12-10 00:30 |
-| A07 | 网络边界 | 部分验证（外部视角受限）：OctoBus 无宿主端口、控制面仅 `127.0.0.1:7410` 且有鉴权、Guest 无管理令牌/宿主 socket；考官来源 SSH 与安全组规则待 T10 | [access.md](access.md)、[versions.md](../../deploy/versions.md) §12 | 2026-12-10 02:40 |
+| A07 | 网络边界 | 部分验证（外部视角受限）：OctoBus 无宿主端口、控制面仅 `127.0.0.1:7410` 且有鉴权、Guest 无管理令牌/宿主 socket；[已复核服务器端 SSH 配置](t10-access.md)，考官来源的可达性与安全组规则需另行核验 | [access.md](access.md)、[versions.md](../../deploy/versions.md) §12 | 2026-12-10 02:40 |
 | A08 | 重启与持久化 | 已验证（boot `1da70656…`→`803893ae…`；未人工启动，02:15Z 双角色自然 cron 成功，旧发现/报告/token 保留） | [recovery.md](recovery.md) | 2026-12-10 02:20 |
 | A09 | 故障与幂等 | 已验证（坏令牌/网关停/模型不可用/过期快照四类注入与恢复；重复触发不重复开单；回滚与重放） | [t05-state.md](t05-state.md)、[recovery.md](recovery.md) | 2026-12-10 02:30 |
-| A10 | 仓库与面试 | 公钥复核、架构图、Web 图文操作指南和三项实际问题复盘。登录信息单独交付，外部登录由考官侧核验。 | [交付复核](delivery-review.md) | 2026-12-13 |
+| A10 | 仓库与面试 | 公钥复核、架构图、Web 图文操作指南和三项实际问题复盘。[README](../../README.md#考官-ssh-登录信息) 列出 SSH 地址、用户名和端口，外部登录由考官侧核验。 | [交付复核](delivery-review.md) | 2026-12-13 |
 | A11 | 应急开案与取证 | 已验证（演练账户 rev1→4，三组证据、去重、脱敏、摘要；两套 capset 双向交叉拒绝） | [ir-t1-triage.md](ir-t1-triage.md)、[ir-t2-triage-service.md](ir-t2-triage-service.md) | 2026-12-09 22:40 |
 | A12 | 研判与处置建议 | 已验证（IR01–IR04 四类结论、证据引用校验、人工确认/重开；真实案件 explained） | [ir-t3-triage-rules.md](ir-t3-triage-rules.md)、[host-triage.md](host-triage.md) | 2026-12-10 00:15 |
 | A13 | 双工作流和恢复 | 已验证（两角色注册、空队列不调模型、重复递交不重复建案、失败恢复、重启后游标保留） | [host-triage.md](host-triage.md)、[recovery.md](recovery.md) | 2026-12-10 02:20 |

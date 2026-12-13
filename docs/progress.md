@@ -29,7 +29,7 @@
 | K01 | 已完成（知识沉淀，非任务卡） | 新增 `knowledge/login-attribution.md`、`knowledge/incident-patterns.md`；`knowledge/cases.md` 增补数据依据；采集器加 `source_scope`，研判加 `signals.source_scopes/failed_then_success/login_baseline`；`README` 增经验来源节 | 外部数据：7739 条告警中 107 条登录类逐条判定、7 份应急报告；Node **119/119**、Python **38/38**；提交 `4b30fd1`；云端报告 signals 正常落库 | `knowledge/*.md`、`docs/evidence/index.md` K01 行 | 107 条明细 CSV 未做逐条回算，阈值仍来自方法文档；真实数据不外推 |
 | P01 | 已完成（提示词重构，非任务卡） | 基线与应急**规划**提示词重写为契约式（字段表、枚举、长度、互斥、选择顺序、禁令、示例、自检）；新增 `tests/prompt-contract.test.mjs`；README 增四份提示词索引 | `node --test tests/prompt-contract.test.mjs` → **3/3**；全量 Node **119/119**；云端真实模型规划调用成功；提交 `9164b1d` | `agent/prompts/triage.md`、`agent/triage/prompts/triage.md` | 规划输出非法时暂无“带错误重试一次”的修复回路，仍按 incomplete 交下一轮 |
 | M01 | 已完成（两段式研判，非任务卡） | 新增 `schemas/{baseline,triage}-analysis.schema.json`、`agent/prompts/analysis.md`、`agent/triage/prompts/analysis.md`、`agent/migrations/002.sql`；基线/应急增加研判阶段与报告“模型研判”章节；应急支持 `proposed_verdict` 与 `verdict_alignment`；代码校验资产覆盖/暴露一致性/证据子集/影响级别 | Node **119/119**、Python **38/38**；云端基线 `model_analysis.ok=true`；应急 `IR-LIVE-20261209-01` rev6：`proposed_verdict=insufficient`、`analysis_error=null`、`verdict_alignment.agrees=true`；提交 `296f41f` | `docs/evidence/index.md` M01 行、`docs/contracts.md` §5–§6、`docs/host-triage.md` | 研判失败目前只记录 `analysis_error`，不自动修复重试；基线报告尚无独立 JSON Schema（分析 schema 单独校验） |
-| T10 | 交付材料复核 | 公开 README 提供运行架构和操作说明。服务器登录信息由项目负责人单独提供。 | 2026-12-13 再次从所提供的公钥比对，授权记录精确匹配 1 条 | [公钥核对](evidence/t10-access.md)、[交付复核](evidence/delivery-review.md) | 外部登录由考官侧核实 |
+| T10 | 交付材料复核 | README 提供考官 SSH 登录地址、用户名、端口、运行架构和操作说明。 | 2026-12-13 再次从所提供的公钥比对，授权记录精确匹配 1 条 | [公钥核对](evidence/t10-access.md)、[交付复核](evidence/delivery-review.md) | 外部登录由考官侧核实 |
 
 ### Stage 0：签名覆盖修复（2026-12-11）
 
@@ -462,5 +462,10 @@ bj-centos79（北京 CentOS 7.9）。
 
 ## 交付材料与公钥复核（2026-12-13，北京时间）
 
-- [README](../README.md) 按场景介绍运行架构、用法、判据、部署和问题复盘。七张页面截图使用实际前端和离线样本，覆盖从运行编号找报告到按案件编号填写处置表单的流程。服务器访问资料独立交付。
+- [README](../README.md) 按场景介绍运行架构、用法、判据、部署和问题复盘。七张页面截图使用实际前端和离线样本，覆盖从运行编号找报告到按案件编号填写处置表单的流程。Web 访问令牌单独签发。
 - 公钥指纹与服务器授权记录匹配 1 条。Edge 验证单次排查、自动打开、按主机与编号检索、下载链接一致。杭州隔离回归 Node 256/256、Python 180/180，调度配置与文档路径检查通过。三次实际运行对应的 9 次调用均匹配网关审计。详见[复核记录](evidence/delivery-review.md)。
+
+## A10 考官登录信息（2026-12-13，北京时间）
+
+- 按考核题面在 [README](../README.md#考官-ssh-登录信息) 列出杭州控制机的 SSH 登录地址、用户名、端口和连接示例。私钥由考官保管，Web 访问令牌独立签发。
+- [服务器端复核](evidence/t10-access.md)确认公网地址、公钥授权账户及 SSH 监听端口。控制台在杭州机回环地址返回 HTTP 200。外部 SSH 登录由考官侧核验。本次只更新文档。
