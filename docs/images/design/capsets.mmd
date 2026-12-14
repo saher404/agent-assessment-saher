@@ -1,0 +1,14 @@
+flowchart LR
+    A1["基线巡检 Agent"] --> C1["baseline-reader"]
+    A2["应急排查 Agent"] --> C2["triage-reader"]
+    C1 --> I1["lab-evidence"]
+    C2 --> I2["lab-triage"]
+    C2 --> I3["bj-triage"]
+    I1 --> M1["GetSnapshot"]
+    I1 --> M2["GetChangeRecord"]
+    I2 --> M3["ListCases"]
+    I2 --> M4["GetCaseEvidence"]
+    I3 --> M5["ListCases"]
+    I3 --> M6["GetCaseEvidence"]
+    style C1 fill:#dbeafe,stroke:#2563eb,color:#17365e
+    style C2 fill:#dcfce7,stroke:#16a34a,color:#14532d

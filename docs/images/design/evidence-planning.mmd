@@ -1,0 +1,17 @@
+flowchart TB
+    A["认证证据 · auth"] --> R["规则评估 · 整理证据缺口"]
+    R -->|最多两轮| M["模型提出补证建议"]
+    M --> V{"建议有效且动作获准？"}
+    V -->|是| S{"下一步动作"}
+    S -->|read_activity| O1["经 OctoBus 读取<br/>会话与特权操作"]
+    S -->|read_maintenance| O2["经 OctoBus 读取<br/>维护授权"]
+    O1 --> R
+    O2 --> R
+    S -->|总结或转人工| C["结束规划"]
+    V -->|无效或规划失败| C
+    R -->|已满两轮| C
+    C --> E["经 OctoBus 补取剩余证据组"]
+    E -->|取证成功| FINAL["规则判定 · 模型研判与建议"]
+    style M fill:#f3e8ff,stroke:#9333ea,color:#581c87
+    style V fill:#fef3c7,stroke:#d97706,color:#78350f
+    style FINAL fill:#dcfce7,stroke:#16a34a,color:#14532d

@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant G as 应急 Guest
+    participant O as OctoBus
+    participant S as 证据服务实例
+    participant D as 已发布证据目录
+    G->>O: GetCaseEvidence（Connect RPC）
+    O->>O: 校验凭据、能力集、实例和方法授权
+    O->>S: 转发已授权的请求
+    S->>S: 核对主机、案件、修订和证据组
+    S->>D: 只读获取对应证据包
+    D-->>S: 返回证据内容
+    S-->>O: 返回证据包及 SHA-256 摘要
+    O->>O: 记录访问审计
+    O-->>G: 返回调用结果
+    G->>G: 校验摘要和证据归属
+    G->>G: 进入规则分析

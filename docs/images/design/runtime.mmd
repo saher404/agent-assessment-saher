@@ -1,0 +1,53 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 22
+    rankSpacing: 42
+    padding: 8
+---
+flowchart TB
+    U["安全运营人员"] --> WEB["Web 浏览器"]
+    WEB -->|HTTPS 46443| BFF
+    subgraph HZ["杭州 · Ubuntu 24.04 控制机"]
+        BFF["前端 BFF<br/>身份校验 · 调度 · 报告展示"] -->|Scheduler CLI| AC["agent-compose Daemon"]
+        CRON["每 6 小时"] -->|定时| S1
+        AC -->|手动| S1["基线巡检 Scheduler<br/>baseline-scanner"]
+        AC -->|手动| S2["应急排查 Scheduler<br/>host-triage"]
+        S1 -->|scheduler.exec| G1["基线 Guest<br/>Node.js + Python"]
+        S2 -->|scheduler.exec| G2["应急 Guest<br/>Node.js + SQLite"]
+        BFF -->|只读| REPORT[("报告目录")]
+        G1 --> REPORT
+        G2 --> REPORT
+        G1 --> LLM["agent-compose<br/>模型桥接"]
+        G2 --> LLM
+        G1 -->|Connect RPC| OB["OctoBus 能力网关<br/>授权 · 路由 · 审计"]
+        G2 -->|Connect RPC| OB
+        G2 --> DB[("案件状态<br/>SQLite")]
+        G2 -.->|通知发布| PUB["宿主机发布器"]
+        OB --> I2["lab-triage"]
+        OB --> I1["lab-evidence"]
+        OB --> I3["bj-triage"]
+        I2 --> D2[("杭州应急证据")]
+        I1 --> D1[("双主机基线快照")]
+        I3 --> D3[("北京应急证据")]
+        PUB --> COL1["杭州采集器"]
+        COL1 --> D2
+        COL1 --> D1
+    end
+    LLM ----> MODEL["外部大语言模型"]
+    subgraph BJ["北京 · CentOS 7.9"]
+        COL2["北京采集器"]
+    end
+    PUB -->|受控通道| COL2
+    COL2 --> D1
+    COL2 --> D3
+    style BJ fill:#f8fafc,stroke:#94a3b8,color:#334155
+    style HZ fill:#f8fafc,stroke:#94a3b8,color:#334155
+    classDef control fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#17365e
+    classDef gateway fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef guest fill:#fef3c7,stroke:#d97706,color:#78350f
+    class AC control
+    class OB gateway
+    class G1,G2 guest
+    style MODEL fill:#f3e8ff,stroke:#9333ea,color:#581c87
+    style BFF fill:#e0e7ff,stroke:#4f46e5,color:#312e81

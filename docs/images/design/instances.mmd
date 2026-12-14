@@ -1,0 +1,12 @@
+flowchart TB
+    S1["Service<br/>baseline-evidence"] --> I1["Instance<br/>lab-evidence"]
+    S2["Service<br/>host-evidence"] --> I2["Instance<br/>lab-triage"]
+    S2 --> I3["Instance<br/>bj-triage"]
+    I1 --> H1["杭州 · lab-a<br/>基线快照"]
+    I1 --> H2["北京 · bj-centos79<br/>基线快照"]
+    I2 --> H3["杭州 · lab-a<br/>应急证据"]
+    I3 --> H4["北京 · bj-centos79<br/>应急证据"]
+    classDef service fill:#dbeafe,stroke:#2563eb,color:#17365e
+    classDef instance fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class S1,S2 service
+    class I1,I2,I3 instance
