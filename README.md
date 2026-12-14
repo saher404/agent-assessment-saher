@@ -2,7 +2,7 @@
 
 值班人员可以在同一个 Web 控制台识别需要优先整改的主机配置，也能查清一次成功登录之后的操作是否有授权依据。通过运行编号，可以从任务找到对应报告，再核对证据和网关审计。
 
-[运行架构](#21-当前实际运行架构) · [Web 使用流程](#3-web-控制台使用流程) · [研判依据](#4-研判依据) · [部署与复验](#5-部署与复验) · [问题复盘](#6-实际问题与处理)
+[系统设计](#2-系统设计) · [Web 使用流程](#3-web-控制台使用流程) · [研判依据](#4-研判依据) · [部署与复验](#5-部署与复验) · [问题复盘](#6-实际问题与处理)
 
 ## Web 控制台登录地址
 
@@ -37,23 +37,169 @@ ssh -p 22 root@120.26.184.224
 
 ## 2. 系统设计
 
+[运行架构](#21-当前实际运行架构) · [服务实例](#22-服务实例-instance) · [能力集](#23-能力集-capset-与工作流权限) · [取证时序](#24-一次取证请求如何完成) · [补证规划](#25-模型如何参与补证规划)
+
 ### 2.1 当前实际运行架构
 
-![安全运营人员经浏览器、前端 BFF 和 agent-compose 调度基线巡检与应急排查。两个 Guest 分别经 OctoBus 只读访问杭州和北京主机证据。](docs/images/architecture.svg)
+操作员通过 Web 控制台手动发起任务。唯一的业务定时任务 `baseline-scan` 每天按北京时间 00:00、06:00、12:00、18:00 巡检杭州主机 `lab-a`。北京主机 `bj-centos79` 可手动选择。两条工作流都在 Guest 内发起模型请求，并通过 OctoBus 只读获取证据。
 
-- **调度与展示**　浏览器只访问[前端 BFF](server/bff-api.mjs)。BFF 验证会话和权限，通过[调度客户端](server/scheduler-client.mjs)查询、触发任务，从只读报告卷展示结果。它不直连 Agent、取证后端或模型。
-- **计算与研判**　`agent-compose` 根据[项目配置](agent-compose.yml)启动两个 Guest 工作流。代码负责统计、规则判定、证据归属和引用校验。模型调用仅在 Guest 内发起，用于补证规划、解释事实和提出建议。模型不能改写检查事实或执行主机处置。
-- **按需采集**　[应急 Guest](agent/triage/publication.mjs) 通过本地 Unix 套接字通知[采集器](collector/triage_publish_request.py)发布证据。请求只携带授权主机和新案件编号，回执只有成功或失败。Guest 随后通过 OctoBus 读取本案清单和证据包。后台同步主机证据不会触发应急排查。
-- **只读取证**　两个角色分别使用独立的能力集、访问凭据和状态卷。OctoBus 不发布宿主机端口，按实例和方法授权。调用编号可以在[网关审计](docs/evidence/octobus-authorization-audit.md)中核对。
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 22
+    rankSpacing: 42
+    padding: 8
+---
+flowchart TB
+    U["安全运营人员"] --> WEB["Web 浏览器"]
+    WEB -->|HTTPS 46443| BFF
+    subgraph HZ["杭州 · Ubuntu 24.04 控制机"]
+        BFF["前端 BFF<br/>身份校验 · 调度 · 报告展示"] -->|Scheduler CLI| AC["agent-compose Daemon"]
+        CRON["每 6 小时"] -->|定时| S1
+        AC -->|手动| S1["基线巡检 Scheduler<br/>baseline-scanner"]
+        AC -->|手动| S2["应急排查 Scheduler<br/>host-triage"]
+        S1 -->|scheduler.exec| G1["基线 Guest<br/>Node.js + Python"]
+        S2 -->|scheduler.exec| G2["应急 Guest<br/>Node.js + SQLite"]
+        BFF -->|只读| REPORT[("报告目录")]
+        G1 --> REPORT
+        G2 --> REPORT
+        G1 --> LLM["agent-compose<br/>模型桥接"]
+        G2 --> LLM
+        G1 -->|Connect RPC| OB["OctoBus 能力网关<br/>授权 · 路由 · 审计"]
+        G2 -->|Connect RPC| OB
+        G2 --> DB[("案件状态<br/>SQLite")]
+        G2 -.->|通知发布| PUB["宿主机发布器"]
+        OB --> I2["lab-triage"]
+        OB --> I1["lab-evidence"]
+        OB --> I3["bj-triage"]
+        I2 --> D2[("杭州应急证据")]
+        I1 --> D1[("双主机基线快照")]
+        I3 --> D3[("北京应急证据")]
+        PUB --> COL1["杭州采集器"]
+        COL1 --> D2
+        COL1 --> D1
+    end
+    LLM ----> MODEL["外部大语言模型"]
+    subgraph BJ["北京 · CentOS 7.9"]
+        COL2["北京采集器"]
+    end
+    PUB -->|受控通道| COL2
+    COL2 --> D1
+    COL2 --> D3
+    style BJ fill:#f8fafc,stroke:#94a3b8,color:#334155
+    style HZ fill:#f8fafc,stroke:#94a3b8,color:#334155
+    classDef control fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#17365e
+    classDef gateway fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef guest fill:#fef3c7,stroke:#d97706,color:#78350f
+    class AC control
+    class OB gateway
+    class G1,G2 guest
+    style MODEL fill:#f3e8ff,stroke:#9333ea,color:#581c87
+    style BFF fill:#e0e7ff,stroke:#4f46e5,color:#312e81
+```
 
-### 2.2 工作流与权限
+[查看简版架构图（SVG）](docs/images/architecture.svg)
+
+- **调度与展示**　[前端 BFF](server/bff-api.mjs) 校验会话和权限，通过[调度客户端](server/scheduler-client.mjs)查询和触发任务，从只读报告卷展示结果。BFF 不直连 Agent、证据服务或模型。
+- **计算与研判**　`agent-compose` 按[项目配置](agent-compose.yml)启动 Guest 工作流。代码负责统计、规则判定、证据归属和引用校验。模型负责规划补证、解释事实和提出建议，不能改写检查事实或执行主机处置。
+- **按需采集**　[应急 Guest](agent/triage/publication.mjs) 通过本地 Unix 套接字通知[采集器](collector/triage_publish_request.py)发布新证据。通知只含授权主机和新案件编号，回执只表示成功或失败。北京采集器经受控通道将证据同步到杭州。后台同步不会触发应急排查。
+
+### 2.2 服务实例 Instance
+
+一个服务包定义一组可调用的方法，实例配置限定它可以读取哪些主机的证据。基线服务的一个实例按主机编号区分两台主机的快照。应急服务复用同一套代码，分别为杭州和北京配置实例。
+
+```mermaid
+flowchart TB
+    S1["Service<br/>baseline-evidence"] --> I1["Instance<br/>lab-evidence"]
+    S2["Service<br/>host-evidence"] --> I2["Instance<br/>lab-triage"]
+    S2 --> I3["Instance<br/>bj-triage"]
+    I1 --> H1["杭州 · lab-a<br/>基线快照"]
+    I1 --> H2["北京 · bj-centos79<br/>基线快照"]
+    I2 --> H3["杭州 · lab-a<br/>应急证据"]
+    I3 --> H4["北京 · bj-centos79<br/>应急证据"]
+    classDef service fill:#dbeafe,stroke:#2563eb,color:#17365e
+    classDef instance fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class S1,S2 service
+    class I1,I2,I3 instance
+```
+
+### 2.3 能力集 Capset 与工作流权限
+
+每个 Guest 角色使用独立的能力集凭据和状态卷。`baseline-reader` 只能读取基线快照与变更记录。`triage-reader` 可访问两个应急实例，每个实例只接受与自身配置匹配的主机编号。
+
+```mermaid
+flowchart LR
+    A1["基线巡检 Agent"] --> C1["baseline-reader"]
+    A2["应急排查 Agent"] --> C2["triage-reader"]
+    C1 --> I1["lab-evidence"]
+    C2 --> I2["lab-triage"]
+    C2 --> I3["bj-triage"]
+    I1 --> M1["GetSnapshot"]
+    I1 --> M2["GetChangeRecord"]
+    I2 --> M3["ListCases"]
+    I2 --> M4["GetCaseEvidence"]
+    I3 --> M5["ListCases"]
+    I3 --> M6["GetCaseEvidence"]
+    style C1 fill:#dbeafe,stroke:#2563eb,color:#17365e
+    style C2 fill:#dcfce7,stroke:#16a34a,color:#14532d
+```
 
 | Guest 工作流 | 能力集 | 服务与实例 | 允许的 Connect RPC |
 | --- | --- | --- | --- |
 | [基线巡检](agent/host-baseline/main.mjs) | `baseline-reader` | [baseline-evidence](services/baseline-evidence/) → `lab-evidence` | `GetSnapshot`、`GetChangeRecord` |
 | [应急排查](agent/triage/main.mjs) | `triage-reader` | [host-evidence](services/host-evidence/) → `lab-triage`、`bj-triage` | `ListCases`、`GetCaseEvidence` |
 
-`lab-a` 对应杭州 Ubuntu 24.04 主机，`bj-centos79` 对应北京 CentOS 7.9 主机。基线证据按主机区分，应急实例各自限定一台授权主机。已启用的唯一 cron 是 `baseline-scan`，每天按北京时间 00:00、06:00、12:00、18:00 运行。
+### 2.4 一次取证请求如何完成
+
+以应急排查读取一组证据为例。Guest 通过内部网络向 OctoBus 发起 `GetCaseEvidence` 请求。OctoBus 不向宿主机发布端口。
+
+```mermaid
+sequenceDiagram
+    participant G as 应急 Guest
+    participant O as OctoBus
+    participant S as 证据服务实例
+    participant D as 已发布证据目录
+    G->>O: GetCaseEvidence（Connect RPC）
+    O->>O: 校验凭据、能力集、实例和方法授权
+    O->>S: 转发已授权的请求
+    S->>S: 核对主机、案件、修订和证据组
+    S->>D: 只读获取对应证据包
+    D-->>S: 返回证据内容
+    S-->>O: 返回证据包及 SHA-256 摘要
+    O->>O: 记录访问审计
+    O-->>G: 返回调用结果
+    G->>G: 校验摘要和证据归属
+    G->>G: 进入规则分析
+```
+
+[基线客户端](agent/gateway.mjs)和[应急客户端](agent/triage/gateway.mjs)将工作流运行编号 `app_run_id` 和调用编号 `call_id` 写入请求的 `User-Agent`，可从报告追溯到[网关审计](docs/evidence/octobus-authorization-audit.md)。[双主机实测](docs/evidence/delivery-review.md#在线运行与审计)中，每次独立排查都对应一次 `ListCases` 和三次 `GetCaseEvidence`。
+
+### 2.5 模型如何参与补证规划
+
+点击「立即排查」后，Guest 核对新案件，再读取认证证据 `auth`。规则引擎据此给出初判和证据缺口，模型在允许的动作中建议下一步。Guest 校验建议并执行取证，最多规划两轮。
+
+```mermaid
+flowchart TB
+    A["认证证据 · auth"] --> R["规则评估 · 整理证据缺口"]
+    R -->|最多两轮| M["模型提出补证建议"]
+    M --> V{"建议有效且动作获准？"}
+    V -->|是| S{"下一步动作"}
+    S -->|read_activity| O1["经 OctoBus 读取<br/>会话与特权操作"]
+    S -->|read_maintenance| O2["经 OctoBus 读取<br/>维护授权"]
+    O1 --> R
+    O2 --> R
+    S -->|总结或转人工| C["结束规划"]
+    V -->|无效或规划失败| C
+    R -->|已满两轮| C
+    C --> E["经 OctoBus 补取剩余证据组"]
+    E -->|取证成功| FINAL["规则判定 · 模型研判与建议"]
+    style M fill:#f3e8ff,stroke:#9333ea,color:#581c87
+    style V fill:#fef3c7,stroke:#d97706,color:#78350f
+    style FINAL fill:#dcfce7,stroke:#16a34a,color:#14532d
+```
+
+[规划循环](agent/triage/investigation.mjs)在模型建议总结、转人工、重复选择已读取的组或达到轮次上限时结束。即使规划失败或提前结束，[独立调查](agent/triage/main.mjs)仍会尝试补取剩余证据组。**取得三组证据包不代表日志覆盖完整**，覆盖不足时规则仍可判为「证据不足」。取证失败时调查中止，模型研判失败时报告保留规则结论。
 
 ## 3. Web 控制台使用流程
 
@@ -158,7 +304,7 @@ docker exec octobus octobus capset list-instances baseline-reader
 docker exec octobus octobus capset list-instances triage-reader
 ```
 
-预期可见项目 `baseline-agent`、两个执行角色、一个生效的基线 cron，以及上表中的三个能力实例。已有报告可从「报告中心」按运行编号查询，无需重新发起调查。
+预期可见项目 `baseline-agent`、两个执行角色、一个生效的基线 cron，以及[服务实例图](#22-服务实例-instance)中的三个能力实例。已有报告可从「报告中心」按运行编号查询，无需重新发起调查。
 
 <details>
 <summary>运维命令示例 · 手动调度、案件处置与证据发布</summary>

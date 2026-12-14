@@ -34,6 +34,14 @@
 
 两次执行前后的证据内容一致。该实验没有改写线上规则。另用 `node evaluation/run.mjs --workflow host-triage --split all --variant all` 复跑固定样本。完整输入判定一致 9/9，去掉会话字段后为 6/9，清空授权记录后为 7/9。后两项改变的是输入材料。样本用于验证规则行为，不能外推为生产准确率。
 
+## 系统设计图复核
+
+2026-12-14 在本地浏览器使用 Mermaid 11.12.2 渲染 [README 第 2 节](../../README.md#2-系统设计)的四张流程图和一张时序图。五张图均生成 SVG。复核范围如下。
+
+- 对照[基线调度](../../agent/scheduler.js)和[应急调度](../../agent/triage/scheduler.js)，确认只有基线注册定时任务。两个 Guest 通过 OctoBus 读取证据，模型请求均由 Guest 发起。
+- 对照[网关授权和审计记录](octobus-authorization-audit.md)，核对两个服务包、三个实例、两个业务能力集和四个只读方法。取证时序以 `GetCaseEvidence` 成功读取一组证据为例。
+- 对照[规划循环](../../agent/triage/investigation.mjs)和[独立排查入口](../../agent/triage/main.mjs)，核对模型补证的两轮上限及提前停止后补取剩余证据组的分支。
+
 ## 发布边界
 
 [考官 SSH 登录信息](../../README.md#考官-ssh-登录信息)列出杭州控制机的地址、用户名和端口。[服务器端复核](t10-access.md)已确认公钥授权与端口监听。考官使用自己持有的私钥验证外部登录。Web 控制台使用单独签发的访问令牌。私钥和令牌均不入库。此次文档整理沿用已验证的 [X22](manual-triage.md)、[X23](independent-triage.md)、[X24](triage-depth.md) 部署，不改变调度、服务或业务数据。
