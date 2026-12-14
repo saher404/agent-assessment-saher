@@ -37,17 +37,17 @@ ssh -p 22 root@120.26.184.224
 
 ## 2. 系统设计
 
+[![整体系统功能架构图：安全运营人员通过控制台和 BFF 调度基线巡检与应急排查，两条工作流经 OctoBus 只读获取主机证据](docs/images/architecture.png)](docs/images/architecture.svg)
+
 [运行架构](#21-当前实际运行架构) · [服务实例](#22-服务实例-instance) · [能力集](#23-能力集-capset-与工作流权限) · [取证时序](#24-一次取证请求如何完成) · [补证规划](#25-模型如何参与补证规划)
 
-点击图片可查看高清原图。[图表源文件](docs/images/design/)
+点击上方总览图可查看 SVG 原图。下方五张详图也可点击放大。[详图源文件](docs/images/design/)
 
 ### 2.1 当前实际运行架构
 
 操作员通过 Web 控制台手动发起任务。唯一的业务定时任务 `baseline-scan` 每天按北京时间 00:00、06:00、12:00、18:00 巡检杭州主机 `lab-a`。北京主机 `bj-centos79` 可手动选择。两条工作流都在 Guest 内发起模型请求，并通过 OctoBus 只读获取证据。
 
 [![运行架构：从浏览器和定时调度到 Guest 工作流、只读取证与模型研判](docs/images/design/runtime.png)](docs/images/design/runtime.png)
-
-[查看简版架构图（SVG）](docs/images/architecture.svg)
 
 - **调度与展示**　[前端 BFF](server/bff-api.mjs) 校验会话和权限，通过[调度客户端](server/scheduler-client.mjs)查询和触发任务，从只读报告卷展示结果。BFF 不直连 Agent、证据服务或模型。
 - **计算与研判**　`agent-compose` 按[项目配置](agent-compose.yml)启动 Guest 工作流。代码负责统计、规则判定、证据归属和引用校验。模型负责规划补证、解释事实和提出建议，不能改写检查事实或执行主机处置。
